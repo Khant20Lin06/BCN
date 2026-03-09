@@ -21,6 +21,7 @@ ItemDto _$ItemDtoFromJson(Map<String, dynamic> json) => ItemDto(
   isFixedAsset: json['is_fixed_asset'],
   valuationRate: json['valuation_rate'] as num?,
   standardRate: json['standard_rate'] as num?,
+  currency: json['currency'] as String?,
   modified: json['modified'] == null
       ? null
       : DateTime.parse(json['modified'] as String),
@@ -41,5 +42,6 @@ Map<String, dynamic> _$ItemDtoToJson(ItemDto instance) => <String, dynamic>{
   'is_fixed_asset': instance.isFixedAsset,
   'valuation_rate': instance.valuationRate,
   'standard_rate': instance.standardRate,
+  'currency': instance.currency,
   'modified': instance.modified?.toIso8601String(),
 };

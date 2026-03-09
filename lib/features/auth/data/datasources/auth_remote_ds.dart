@@ -22,6 +22,8 @@ class AuthRemoteDataSource {
   static const Map<AppModule, List<String>> _moduleDocTypes =
       <AppModule, List<String>>{
         AppModule.items: <String>['Item'],
+        AppModule.itemGroups: <String>['Item Group'],
+        AppModule.suppliers: <String>['Supplier'],
         AppModule.customers: <String>['Customer'],
         AppModule.salesInvoices: <String>['Sales Invoice'],
         AppModule.itemPrices: <String>['Item Price'],
@@ -36,6 +38,8 @@ class AuthRemoteDataSource {
   static const Map<AppModule, List<String>> _moduleReadDocTypes =
       <AppModule, List<String>>{
         AppModule.items: <String>['Item'],
+        AppModule.itemGroups: <String>['Item Group'],
+        AppModule.suppliers: <String>['Supplier'],
         AppModule.customers: <String>['Customer'],
         AppModule.salesInvoices: <String>['Sales Invoice'],
         AppModule.itemPrices: <String>['Item Price'],

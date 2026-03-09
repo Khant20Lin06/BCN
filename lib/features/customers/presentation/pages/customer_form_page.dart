@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/customers_controller.dart';
 
 class CustomerFormPage extends ConsumerStatefulWidget {
@@ -121,11 +123,13 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
         _territoryController.text = territory;
       }
 
-      if (_customerGroupController.text.trim().isEmpty &&
+      if (widget.isEdit &&
+          _customerGroupController.text.trim().isEmpty &&
           _customerGroupOptions.isNotEmpty) {
         _customerGroupController.text = _customerGroupOptions.first;
       }
-      if (_territoryController.text.trim().isEmpty &&
+      if (widget.isEdit &&
+          _territoryController.text.trim().isEmpty &&
           _territoryOptions.isNotEmpty) {
         _territoryController.text = _territoryOptions.first;
       }
@@ -194,6 +198,12 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(authControllerProvider).session;
+    final bool canSubmit = AppPermissionResolver.canSubmitForm(
+      session,
+      AppModule.customers,
+      isEdit: widget.isEdit,
+    );
     final bool isBusy = _loading || _submitting;
     final List<String> customerTypeOptions = _customerTypeOptions();
 
@@ -218,7 +228,7 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                 ),
               ),
               FilledButton(
-                onPressed: isBusy ? null : _save,
+                onPressed: canSubmit && !isBusy ? _save : null,
                 child: isBusy
                     ? const SizedBox(
                         width: 16,
@@ -235,168 +245,171 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        if (_errorMessage != null)
-                          AppLoadErrorReporter(
-                            message: _errorMessage!,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Text(
-                                _errorMessage!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
+                  child: IgnorePointer(
+                    ignoring: !canSubmit || isBusy,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (_errorMessage != null)
+                            AppLoadErrorReporter(
+                              message: _errorMessage!,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                  _errorMessage!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        if (!widget.isEdit) ...<Widget>[
-                          const _FieldLabel(label: 'Customer ID (optional)'),
-                          TextFormField(
-                            controller: _customerIdController,
-                            decoration: const InputDecoration(
-                              hintText: 'Auto generated if blank',
+                          if (!widget.isEdit) ...<Widget>[
+                            const _FieldLabel(label: 'Customer ID (optional)'),
+                            TextFormField(
+                              controller: _customerIdController,
+                              decoration: const InputDecoration(
+                                hintText: 'Auto generated if blank',
+                              ),
                             ),
+                            const SizedBox(height: 14),
+                          ],
+                          const _FieldLabel(label: 'Customer Name *'),
+                          TextFormField(
+                            controller: _customerNameController,
+                            decoration: const InputDecoration(
+                              hintText: 'Customer name',
+                            ),
+                            validator: (String? value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Customer name is required';
+                              }
+                              return null;
+                            },
                           ),
                           const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Customer Type *'),
+                          DropdownButtonFormField<String>(
+                            key: ValueKey<String?>(_customerType),
+                            initialValue: _customerType,
+                            decoration: const InputDecoration(),
+                            items: customerTypeOptions
+                                .map(
+                                  (String value) => DropdownMenuItem<String>(
+                                    value: value,
+                                    child: Text(value),
+                                  ),
+                                )
+                                .toList(growable: false),
+                            onChanged: isBusy
+                                ? null
+                                : (String? value) {
+                                    setState(() {
+                                      _customerType = value;
+                                    });
+                                  },
+                            validator: (String? value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Customer type is required';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Customer Group *'),
+                          if (_customerGroupOptions.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              key: ValueKey<String>(
+                                'group-${_selectedCustomerGroup ?? ''}-${_customerGroupOptions.length}',
+                              ),
+                              initialValue: _selectedCustomerGroup,
+                              decoration: const InputDecoration(),
+                              items: _customerGroupOptions
+                                  .map(
+                                    (String value) => DropdownMenuItem<String>(
+                                      value: value,
+                                      child: Text(value),
+                                    ),
+                                  )
+                                  .toList(growable: false),
+                              onChanged: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _selectedCustomerGroup = value;
+                                        _customerGroupController.text =
+                                            (value ?? '').trim();
+                                      });
+                                    },
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Customer group is required';
+                                }
+                                return null;
+                              },
+                            )
+                          else
+                            TextFormField(
+                              controller: _customerGroupController,
+                              decoration: const InputDecoration(
+                                hintText: 'Customer Group',
+                              ),
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Customer group is required';
+                                }
+                                return null;
+                              },
+                            ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Territory *'),
+                          if (_territoryOptions.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              key: ValueKey<String>(
+                                'territory-${_selectedTerritory ?? ''}-${_territoryOptions.length}',
+                              ),
+                              initialValue: _selectedTerritory,
+                              decoration: const InputDecoration(),
+                              items: _territoryOptions
+                                  .map(
+                                    (String value) => DropdownMenuItem<String>(
+                                      value: value,
+                                      child: Text(value),
+                                    ),
+                                  )
+                                  .toList(growable: false),
+                              onChanged: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _selectedTerritory = value;
+                                        _territoryController.text =
+                                            (value ?? '').trim();
+                                      });
+                                    },
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Territory is required';
+                                }
+                                return null;
+                              },
+                            )
+                          else
+                            TextFormField(
+                              controller: _territoryController,
+                              decoration: const InputDecoration(
+                                hintText: 'Territory',
+                              ),
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Territory is required';
+                                }
+                                return null;
+                              },
+                            ),
                         ],
-                        const _FieldLabel(label: 'Customer Name *'),
-                        TextFormField(
-                          controller: _customerNameController,
-                          decoration: const InputDecoration(
-                            hintText: 'Customer name',
-                          ),
-                          validator: (String? value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Customer name is required';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Customer Type *'),
-                        DropdownButtonFormField<String>(
-                          key: ValueKey<String?>(_customerType),
-                          initialValue: _customerType,
-                          decoration: const InputDecoration(),
-                          items: customerTypeOptions
-                              .map(
-                                (String value) => DropdownMenuItem<String>(
-                                  value: value,
-                                  child: Text(value),
-                                ),
-                              )
-                              .toList(growable: false),
-                          onChanged: isBusy
-                              ? null
-                              : (String? value) {
-                                  setState(() {
-                                    _customerType = value;
-                                  });
-                                },
-                          validator: (String? value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Customer type is required';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Customer Group *'),
-                        if (_customerGroupOptions.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            key: ValueKey<String>(
-                              'group-${_selectedCustomerGroup ?? ''}-${_customerGroupOptions.length}',
-                            ),
-                            initialValue: _selectedCustomerGroup,
-                            decoration: const InputDecoration(),
-                            items: _customerGroupOptions
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(value),
-                                  ),
-                                )
-                                .toList(growable: false),
-                            onChanged: isBusy
-                                ? null
-                                : (String? value) {
-                                    setState(() {
-                                      _selectedCustomerGroup = value;
-                                      _customerGroupController.text =
-                                          (value ?? '').trim();
-                                    });
-                                  },
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Customer group is required';
-                              }
-                              return null;
-                            },
-                          )
-                        else
-                          TextFormField(
-                            controller: _customerGroupController,
-                            decoration: const InputDecoration(
-                              hintText: 'Customer Group',
-                            ),
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Customer group is required';
-                              }
-                              return null;
-                            },
-                          ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Territory *'),
-                        if (_territoryOptions.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            key: ValueKey<String>(
-                              'territory-${_selectedTerritory ?? ''}-${_territoryOptions.length}',
-                            ),
-                            initialValue: _selectedTerritory,
-                            decoration: const InputDecoration(),
-                            items: _territoryOptions
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(value),
-                                  ),
-                                )
-                                .toList(growable: false),
-                            onChanged: isBusy
-                                ? null
-                                : (String? value) {
-                                    setState(() {
-                                      _selectedTerritory = value;
-                                      _territoryController.text = (value ?? '')
-                                          .trim();
-                                    });
-                                  },
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Territory is required';
-                              }
-                              return null;
-                            },
-                          )
-                        else
-                          TextFormField(
-                            controller: _territoryController,
-                            decoration: const InputDecoration(
-                              hintText: 'Territory',
-                            ),
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Territory is required';
-                              }
-                              return null;
-                            },
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

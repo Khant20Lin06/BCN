@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/users_controller.dart';
 
 class UserFormPage extends ConsumerStatefulWidget {
@@ -207,7 +209,15 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(authControllerProvider).session;
     final bool isBusy = _loading || _submitting || _uploadingImage;
+    final bool canSubmit =
+        !widget.isProfileMode ||
+        AppPermissionResolver.canSubmitForm(
+          session,
+          AppModule.profile,
+          isEdit: widget.isEdit,
+        );
 
     return Column(
       children: <Widget>[
@@ -232,7 +242,7 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
                 ),
               ),
               FilledButton(
-                onPressed: isBusy ? null : _save,
+                onPressed: canSubmit && !isBusy ? _save : null,
                 child: isBusy
                     ? const SizedBox(
                         width: 16,
@@ -249,118 +259,121 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        if (_errorMessage != null)
-                          AppLoadErrorReporter(
-                            message: _errorMessage!,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Text(
-                                _errorMessage!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
+                  child: IgnorePointer(
+                    ignoring: !canSubmit || isBusy,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (_errorMessage != null)
+                            AppLoadErrorReporter(
+                              message: _errorMessage!,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                  _errorMessage!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          _ImageSection(
+                            pickedImagePath: _pickedImagePath,
+                            existingImageUrl: _removeImage
+                                ? null
+                                : ref
+                                      .read(usersControllerProvider.notifier)
+                                      .resolveImageUrl(_existingImage),
+                            onPick: isBusy ? null : _pickImage,
+                            onRemove: isBusy ? null : _onRemoveImage,
+                          ),
+                          const SizedBox(height: 14),
+                          _FieldLabel(label: 'Email *'),
+                          TextFormField(
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              hintText: 'user@example.com',
+                            ),
+                            validator: (String? value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Email is required';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          _FieldLabel(label: 'First Name *'),
+                          TextFormField(
+                            controller: _firstNameController,
+                            decoration: const InputDecoration(
+                              hintText: 'First name',
+                            ),
+                            validator: (String? value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'First name is required';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          _FieldLabel(label: 'Last Name'),
+                          TextFormField(
+                            controller: _lastNameController,
+                            decoration: const InputDecoration(
+                              hintText: 'Last name',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _FieldLabel(label: 'Username'),
+                          TextFormField(
+                            controller: _usernameController,
+                            decoration: const InputDecoration(
+                              hintText: 'Optional username',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _FieldLabel(
+                            label: widget.isEdit
+                                ? 'New Password (optional)'
+                                : 'Password (optional)',
+                          ),
+                          TextFormField(
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            decoration: InputDecoration(
+                              hintText: widget.isEdit
+                                  ? 'Leave blank to keep current password'
+                                  : 'Set initial password',
+                              suffixIcon: IconButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _obscurePassword = !_obscurePassword;
+                                  });
+                                },
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
                                 ),
                               ),
                             ),
                           ),
-                        _ImageSection(
-                          pickedImagePath: _pickedImagePath,
-                          existingImageUrl: _removeImage
-                              ? null
-                              : ref
-                                    .read(usersControllerProvider.notifier)
-                                    .resolveImageUrl(_existingImage),
-                          onPick: isBusy ? null : _pickImage,
-                          onRemove: isBusy ? null : _onRemoveImage,
-                        ),
-                        const SizedBox(height: 14),
-                        _FieldLabel(label: 'Email *'),
-                        TextFormField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            hintText: 'user@example.com',
+                          const SizedBox(height: 16),
+                          SwitchListTile.adaptive(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Enabled'),
+                            value: _enabled,
+                            onChanged: (bool value) {
+                              setState(() {
+                                _enabled = value;
+                              });
+                            },
                           ),
-                          validator: (String? value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Email is required';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        _FieldLabel(label: 'First Name *'),
-                        TextFormField(
-                          controller: _firstNameController,
-                          decoration: const InputDecoration(
-                            hintText: 'First name',
-                          ),
-                          validator: (String? value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'First name is required';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        _FieldLabel(label: 'Last Name'),
-                        TextFormField(
-                          controller: _lastNameController,
-                          decoration: const InputDecoration(
-                            hintText: 'Last name',
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        _FieldLabel(label: 'Username'),
-                        TextFormField(
-                          controller: _usernameController,
-                          decoration: const InputDecoration(
-                            hintText: 'Optional username',
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        _FieldLabel(
-                          label: widget.isEdit
-                              ? 'New Password (optional)'
-                              : 'Password (optional)',
-                        ),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          decoration: InputDecoration(
-                            hintText: widget.isEdit
-                                ? 'Leave blank to keep current password'
-                                : 'Set initial password',
-                            suffixIcon: IconButton(
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Enabled'),
-                          value: _enabled,
-                          onChanged: (bool value) {
-                            setState(() {
-                              _enabled = value;
-                            });
-                          },
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

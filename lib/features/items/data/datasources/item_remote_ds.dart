@@ -35,7 +35,8 @@ class ItemRemoteDataSource {
         final List<ItemDto> items = response.data
             .map(ItemDto.fromJson)
             .toList(growable: false);
-        final Map<String, double> priceByCode = await _fetchItemPriceMap(items);
+        final Map<String, _ItemPriceData> priceByCode =
+            await _fetchItemPriceMap(items);
         final List<ItemDto> merged = _mergeItemPrices(items, priceByCode);
         if (query.sortField == ItemSortField.price) {
           merged.sort(
@@ -76,9 +77,8 @@ class ItemRemoteDataSource {
         final Map<String, dynamic> data =
             (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
         final ItemDto dto = ItemDto.fromJson(data);
-        final Map<String, double> priceByCode = await _fetchItemPriceMap(
-          <ItemDto>[dto],
-        );
+        final Map<String, _ItemPriceData> priceByCode =
+            await _fetchItemPriceMap(<ItemDto>[dto]);
         return _mergeItemPrices(<ItemDto>[dto], priceByCode).first;
       } on DioException catch (error) {
         final String? blockedField = _extractBlockedField(error);
@@ -230,7 +230,9 @@ class ItemRemoteDataSource {
     return raw.toString();
   }
 
-  Future<Map<String, double>> _fetchItemPriceMap(List<ItemDto> items) async {
+  Future<Map<String, _ItemPriceData>> _fetchItemPriceMap(
+    List<ItemDto> items,
+  ) async {
     final Set<String> codes = items
         .map((ItemDto item) {
           final String code = (item.itemCode ?? '').trim();
@@ -239,12 +241,13 @@ class ItemRemoteDataSource {
         .where((String value) => value.isNotEmpty)
         .toSet();
     if (codes.isEmpty) {
-      return const <String, double>{};
+      return const <String, _ItemPriceData>{};
     }
 
     final List<String> fields = <String>[
       'item_code',
       'price_list_rate',
+      'currency',
       'selling',
       'modified',
     ];
@@ -276,7 +279,7 @@ class ItemRemoteDataSource {
 
         final List<dynamic> raw =
             (json['data'] as List<dynamic>?) ?? <dynamic>[];
-        final Map<String, double> result = <String, double>{};
+        final Map<String, _ItemPriceData> result = <String, _ItemPriceData>{};
         for (final Map<String, dynamic> row
             in raw.whereType<Map<String, dynamic>>()) {
           final String code = (row['item_code'] as String? ?? '').trim();
@@ -290,13 +293,16 @@ class ItemRemoteDataSource {
           if (rate == null) {
             continue;
           }
-          result[code] = rate;
+          result[code] = _ItemPriceData(
+            rate: rate,
+            currency: (row['currency'] as String?)?.trim(),
+          );
         }
         return result;
       } on DioException catch (error) {
         final String? blockedField = _extractBlockedField(error);
         if (blockedField == null) {
-          return const <String, double>{};
+          return const <String, _ItemPriceData>{};
         }
         if (fields.remove(blockedField)) {
           continue;
@@ -305,16 +311,16 @@ class ItemRemoteDataSource {
           includeSellingFilter = false;
           continue;
         }
-        return const <String, double>{};
+        return const <String, _ItemPriceData>{};
       } catch (_) {
-        return const <String, double>{};
+        return const <String, _ItemPriceData>{};
       }
     }
   }
 
   List<ItemDto> _mergeItemPrices(
     List<ItemDto> items,
-    Map<String, double> priceByCode,
+    Map<String, _ItemPriceData> priceByCode,
   ) {
     if (priceByCode.isEmpty) {
       return items;
@@ -323,8 +329,10 @@ class ItemRemoteDataSource {
         .map((ItemDto item) {
           final String itemCode = (item.itemCode ?? '').trim();
           final String code = itemCode.isEmpty ? item.id.trim() : itemCode;
-          final double? overrideRate = code.isEmpty ? null : priceByCode[code];
-          if (overrideRate == null) {
+          final _ItemPriceData? priceData = code.isEmpty
+              ? null
+              : priceByCode[code];
+          if (priceData == null) {
             return item;
           }
           return ItemDto(
@@ -341,7 +349,8 @@ class ItemRemoteDataSource {
             maintainStock: item.maintainStock,
             isFixedAsset: item.isFixedAsset,
             valuationRate: item.valuationRate,
-            standardRate: overrideRate,
+            standardRate: priceData.rate,
+            currency: priceData.currency,
             modified: item.modified,
           );
         })
@@ -354,4 +363,11 @@ class ItemRemoteDataSource {
     final int base = left.compareTo(right);
     return ascending ? base : -base;
   }
+}
+
+class _ItemPriceData {
+  const _ItemPriceData({required this.rate, this.currency});
+
+  final double rate;
+  final String? currency;
 }

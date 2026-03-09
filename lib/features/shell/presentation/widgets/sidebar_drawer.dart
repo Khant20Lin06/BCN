@@ -31,9 +31,19 @@ class SidebarDrawer extends ConsumerWidget {
       AppModule.profile,
       PermissionAction.read,
     );
+    final bool canReadItemGroups = AppPermissionResolver.can(
+      session,
+      AppModule.itemGroups,
+      PermissionAction.read,
+    );
     final bool canReadCustomers = AppPermissionResolver.can(
       session,
       AppModule.customers,
+      PermissionAction.read,
+    );
+    final bool canReadSuppliers = AppPermissionResolver.can(
+      session,
+      AppModule.suppliers,
       PermissionAction.read,
     );
     final bool canReadSalesInvoices = AppPermissionResolver.can(
@@ -106,6 +116,16 @@ class SidebarDrawer extends ConsumerWidget {
                     context.go('/items');
                   },
                 ),
+              if (canReadItemGroups)
+                _NavTile(
+                  icon: Icons.category_outlined,
+                  title: 'Item Groups',
+                  selected: location.startsWith('/item-groups'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    context.go('/item-groups');
+                  },
+                ),
               if (canReadProfile)
                 _NavTile(
                   icon: Icons.people_alt_outlined,
@@ -114,6 +134,16 @@ class SidebarDrawer extends ConsumerWidget {
                   onTap: () {
                     Navigator.pop(context);
                     context.go('/profile');
+                  },
+                ),
+              if (canReadSuppliers)
+                _NavTile(
+                  icon: Icons.local_shipping_outlined,
+                  title: 'Suppliers',
+                  selected: location.startsWith('/suppliers'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    context.go('/suppliers');
                   },
                 ),
               if (canReadCustomers)

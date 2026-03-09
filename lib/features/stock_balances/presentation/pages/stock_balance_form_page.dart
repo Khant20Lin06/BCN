@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/stock_balance_entity.dart';
 import '../controllers/stock_balances_controller.dart';
 
@@ -150,14 +152,19 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
         _valuationRateController.text = valuationRate;
       }
 
-      if (_itemCodeController.text.trim().isEmpty && _itemOptions.isNotEmpty) {
+      if (widget.isEdit &&
+          _itemCodeController.text.trim().isEmpty &&
+          _itemOptions.isNotEmpty) {
         _itemCodeController.text = _itemOptions.first.value;
       }
-      if (_warehouseController.text.trim().isEmpty &&
+      if (widget.isEdit &&
+          _warehouseController.text.trim().isEmpty &&
           _warehouseOptions.isNotEmpty) {
         _warehouseController.text = _warehouseOptions.first;
       }
-      if (_uomController.text.trim().isEmpty && _uomOptions.isNotEmpty) {
+      if (widget.isEdit &&
+          _uomController.text.trim().isEmpty &&
+          _uomOptions.isNotEmpty) {
         _uomController.text = _uomOptions.first;
       }
 
@@ -250,7 +257,13 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(authControllerProvider).session;
     final bool isBusy = _loading || _submitting;
+    final bool canSubmit = AppPermissionResolver.canSubmitForm(
+      session,
+      AppModule.stockBalances,
+      isEdit: widget.isEdit,
+    );
 
     return Column(
       children: <Widget>[
@@ -273,7 +286,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                 ),
               ),
               FilledButton(
-                onPressed: isBusy ? null : _save,
+                onPressed: canSubmit && !isBusy ? _save : null,
                 child: isBusy
                     ? const SizedBox(
                         width: 16,
@@ -290,275 +303,280 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        if (_errorMessage != null)
-                          AppLoadErrorReporter(
-                            message: _errorMessage!,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Text(
-                                _errorMessage!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
+                  child: IgnorePointer(
+                    ignoring: !canSubmit || isBusy,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (_errorMessage != null)
+                            AppLoadErrorReporter(
+                              message: _errorMessage!,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                  _errorMessage!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        if (!widget.isEdit) ...<Widget>[
-                          const _FieldLabel(
-                            label: 'Stock Balance ID (optional)',
-                          ),
-                          TextFormField(
-                            controller: _stockBalanceIdController,
-                            decoration: const InputDecoration(
-                              hintText: 'Auto generated if blank',
+                          if (!widget.isEdit) ...<Widget>[
+                            const _FieldLabel(
+                              label: 'Stock Balance ID (optional)',
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-                        const _FieldLabel(label: 'Item Code *'),
-                        if (widget.isEdit)
-                          TextFormField(
-                            controller: _itemCodeController,
-                            readOnly: true,
-                            decoration: const InputDecoration(
-                              hintText: 'Item code',
+                            TextFormField(
+                              controller: _stockBalanceIdController,
+                              decoration: const InputDecoration(
+                                hintText: 'Auto generated if blank',
+                              ),
                             ),
-                          )
-                        else if (_itemOptions.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            key: ValueKey<String>(
-                              'item-${_selectedItemCode ?? ''}-${_itemOptions.length}',
-                            ),
-                            initialValue: _selectedItemCode,
-                            isExpanded: true,
-                            decoration: const InputDecoration(),
-                            selectedItemBuilder: (BuildContext context) {
-                              return _itemOptions
-                                  .map(
-                                    (StockItemOption option) => Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        option.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  )
-                                  .toList(growable: false);
-                            },
-                            items: _itemOptions
-                                .map(
-                                  (StockItemOption option) =>
-                                      DropdownMenuItem<String>(
-                                        value: option.value,
+                            const SizedBox(height: 14),
+                          ],
+                          const _FieldLabel(label: 'Item Code *'),
+                          if (widget.isEdit)
+                            TextFormField(
+                              controller: _itemCodeController,
+                              readOnly: true,
+                              decoration: const InputDecoration(
+                                hintText: 'Item code',
+                              ),
+                            )
+                          else if (_itemOptions.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              key: ValueKey<String>(
+                                'item-${_selectedItemCode ?? ''}-${_itemOptions.length}',
+                              ),
+                              initialValue: _selectedItemCode,
+                              isExpanded: true,
+                              decoration: const InputDecoration(),
+                              selectedItemBuilder: (BuildContext context) {
+                                return _itemOptions
+                                    .map(
+                                      (StockItemOption option) => Align(
+                                        alignment: Alignment.centerLeft,
                                         child: Text(
                                           option.label,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                )
-                                .toList(growable: false),
-                            onChanged: isBusy
-                                ? null
-                                : (String? value) {
-                                    setState(() {
-                                      _selectedItemCode = value;
-                                      _itemCodeController.text = (value ?? '')
-                                          .trim();
-                                      _itemNameController.text =
-                                          _resolveItemName(value);
-                                      final StockItemOption? selected =
-                                          _itemOptions
-                                              .cast<StockItemOption?>()
-                                              .firstWhere(
-                                                (StockItemOption? option) =>
-                                                    option?.value == value,
-                                                orElse: () => null,
-                                              );
-                                      if (selected != null &&
-                                          selected.uom.trim().isNotEmpty) {
-                                        _uomController.text = selected.uom
+                                    )
+                                    .toList(growable: false);
+                              },
+                              items: _itemOptions
+                                  .map(
+                                    (StockItemOption option) =>
+                                        DropdownMenuItem<String>(
+                                          value: option.value,
+                                          child: Text(
+                                            option.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                  )
+                                  .toList(growable: false),
+                              onChanged: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _selectedItemCode = value;
+                                        _itemCodeController.text = (value ?? '')
                                             .trim();
-                                        _selectedUom = selected.uom.trim();
-                                      }
-                                      if (selected != null &&
-                                          selected.valuationRate != null) {
-                                        _valuationRateController.text = selected
-                                            .valuationRate!
-                                            .toString();
-                                      }
-                                    });
-                                  },
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Item code is required';
-                              }
-                              return null;
-                            },
-                          )
-                        else
-                          TextFormField(
-                            controller: _itemCodeController,
-                            decoration: const InputDecoration(
-                              hintText: 'Item code',
+                                        _itemNameController.text =
+                                            _resolveItemName(value);
+                                        final StockItemOption? selected =
+                                            _itemOptions
+                                                .cast<StockItemOption?>()
+                                                .firstWhere(
+                                                  (StockItemOption? option) =>
+                                                      option?.value == value,
+                                                  orElse: () => null,
+                                                );
+                                        if (selected != null &&
+                                            selected.uom.trim().isNotEmpty) {
+                                          _uomController.text = selected.uom
+                                              .trim();
+                                          _selectedUom = selected.uom.trim();
+                                        }
+                                        if (selected != null &&
+                                            selected.valuationRate != null) {
+                                          _valuationRateController.text =
+                                              selected.valuationRate!
+                                                  .toString();
+                                        }
+                                      });
+                                    },
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Item code is required';
+                                }
+                                return null;
+                              },
+                            )
+                          else
+                            TextFormField(
+                              controller: _itemCodeController,
+                              decoration: const InputDecoration(
+                                hintText: 'Item code',
+                              ),
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Item code is required';
+                                }
+                                return null;
+                              },
                             ),
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Item code is required';
-                              }
-                              return null;
-                            },
-                          ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Item Name'),
-                        TextFormField(
-                          controller: _itemNameController,
-                          readOnly: true,
-                          decoration: const InputDecoration(
-                            hintText: 'Read from Item',
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Warehouse *'),
-                        if (widget.isEdit)
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Item Name'),
                           TextFormField(
-                            controller: _warehouseController,
+                            controller: _itemNameController,
                             readOnly: true,
                             decoration: const InputDecoration(
-                              hintText: 'Warehouse',
+                              hintText: 'Read from Item',
                             ),
-                          )
-                        else if (_warehouseOptions.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            key: ValueKey<String>(
-                              'warehouse-${_selectedWarehouse ?? ''}-${_warehouseOptions.length}',
-                            ),
-                            initialValue: _selectedWarehouse,
-                            isExpanded: true,
-                            decoration: const InputDecoration(),
-                            items: _warehouseOptions
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(
-                                      value,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Warehouse *'),
+                          if (widget.isEdit)
+                            TextFormField(
+                              controller: _warehouseController,
+                              readOnly: true,
+                              decoration: const InputDecoration(
+                                hintText: 'Warehouse',
+                              ),
+                            )
+                          else if (_warehouseOptions.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              key: ValueKey<String>(
+                                'warehouse-${_selectedWarehouse ?? ''}-${_warehouseOptions.length}',
+                              ),
+                              initialValue: _selectedWarehouse,
+                              isExpanded: true,
+                              decoration: const InputDecoration(),
+                              items: _warehouseOptions
+                                  .map(
+                                    (String value) => DropdownMenuItem<String>(
+                                      value: value,
+                                      child: Text(
+                                        value,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                                )
-                                .toList(growable: false),
-                            onChanged: isBusy
-                                ? null
-                                : (String? value) {
-                                    setState(() {
-                                      _selectedWarehouse = value;
-                                      _warehouseController.text = (value ?? '')
-                                          .trim();
-                                    });
-                                  },
+                                  )
+                                  .toList(growable: false),
+                              onChanged: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _selectedWarehouse = value;
+                                        _warehouseController.text =
+                                            (value ?? '').trim();
+                                      });
+                                    },
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Warehouse is required';
+                                }
+                                return null;
+                              },
+                            )
+                          else
+                            TextFormField(
+                              controller: _warehouseController,
+                              decoration: const InputDecoration(
+                                hintText: 'Warehouse',
+                              ),
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Warehouse is required';
+                                }
+                                return null;
+                              },
+                            ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Valuation Rate *'),
+                          TextFormField(
+                            controller: _valuationRateController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Warehouse is required';
+                              final String text = (value ?? '').trim();
+                              if (text.isEmpty) {
+                                return 'Valuation Rate is required';
+                              }
+                              final double? parsed = double.tryParse(text);
+                              if (parsed == null || parsed <= 0) {
+                                return 'Valuation Rate must be greater than 0';
                               }
                               return null;
                             },
-                          )
-                        else
+                          ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Actual Qty *'),
                           TextFormField(
-                            controller: _warehouseController,
-                            decoration: const InputDecoration(
-                              hintText: 'Warehouse',
+                            controller: _actualQtyController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                              signed: true,
                             ),
                             validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Warehouse is required';
+                              final String text = (value ?? '').trim();
+                              if (text.isEmpty) {
+                                return 'Actual Qty is required';
+                              }
+                              if (double.tryParse(text) == null) {
+                                return 'Actual Qty must be a valid number';
                               }
                               return null;
                             },
                           ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Valuation Rate *'),
-                        TextFormField(
-                          controller: _valuationRateController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          validator: (String? value) {
-                            final String text = (value ?? '').trim();
-                            if (text.isEmpty) {
-                              return 'Valuation Rate is required';
-                            }
-                            final double? parsed = double.tryParse(text);
-                            if (parsed == null || parsed <= 0) {
-                              return 'Valuation Rate must be greater than 0';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Actual Qty *'),
-                        TextFormField(
-                          controller: _actualQtyController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                            signed: true,
-                          ),
-                          validator: (String? value) {
-                            final String text = (value ?? '').trim();
-                            if (text.isEmpty) {
-                              return 'Actual Qty is required';
-                            }
-                            if (double.tryParse(text) == null) {
-                              return 'Actual Qty must be a valid number';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'UOM'),
-                        if (_uomOptions.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            key: ValueKey<String>(
-                              'uom-${_selectedUom ?? ''}-${_uomOptions.length}',
-                            ),
-                            initialValue: _selectedUom,
-                            isExpanded: true,
-                            decoration: const InputDecoration(),
-                            items: _uomOptions
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(
-                                      value,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'UOM'),
+                          if (_uomOptions.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              key: ValueKey<String>(
+                                'uom-${_selectedUom ?? ''}-${_uomOptions.length}',
+                              ),
+                              initialValue: _selectedUom,
+                              isExpanded: true,
+                              decoration: const InputDecoration(),
+                              items: _uomOptions
+                                  .map(
+                                    (String value) => DropdownMenuItem<String>(
+                                      value: value,
+                                      child: Text(
+                                        value,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                                )
-                                .toList(growable: false),
-                            onChanged: isBusy
-                                ? null
-                                : (String? value) {
-                                    setState(() {
-                                      _selectedUom = value;
-                                      _uomController.text = (value ?? '')
-                                          .trim();
-                                    });
-                                  },
-                          )
-                        else
-                          TextFormField(
-                            controller: _uomController,
-                            decoration: const InputDecoration(hintText: 'UOM'),
-                          ),
-                      ],
+                                  )
+                                  .toList(growable: false),
+                              onChanged: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _selectedUom = value;
+                                        _uomController.text = (value ?? '')
+                                            .trim();
+                                      });
+                                    },
+                            )
+                          else
+                            TextFormField(
+                              controller: _uomController,
+                              decoration: const InputDecoration(
+                                hintText: 'UOM',
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

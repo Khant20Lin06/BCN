@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/item_price_entity.dart';
@@ -167,6 +168,20 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
         ),
         itemBuilder: (BuildContext context, int index) {
           final ItemPriceEntity itemPrice = state.itemPrices[index];
+          final Widget rateChip = Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              _rateText(itemPrice),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.onSecondaryContainer,
+              ),
+            ),
+          );
           return ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 8,
@@ -185,62 +200,48 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(_subtitle(itemPrice)),
             ),
-            trailing: PopupMenuButton<String>(
-              onSelected: (String action) => _onAction(
-                context,
-                action,
-                itemPrice,
-                canRead: canRead,
-                canWrite: canWrite,
-                canDelete: canDelete,
-              ),
-              itemBuilder: (BuildContext context) {
-                final List<PopupMenuEntry<String>> entries =
-                    <PopupMenuEntry<String>>[];
-                if (canRead) {
-                  entries.add(
-                    const PopupMenuItem<String>(
-                      value: 'view',
-                      child: Text('View'),
+            trailing: canRead || canWrite || canDelete
+                ? PopupMenuButton<String>(
+                    onSelected: (String action) => _onAction(
+                      context,
+                      action,
+                      itemPrice,
+                      canRead: canRead,
+                      canWrite: canWrite,
+                      canDelete: canDelete,
                     ),
-                  );
-                }
-                if (canWrite) {
-                  entries.add(
-                    const PopupMenuItem<String>(
-                      value: 'edit',
-                      child: Text('Edit'),
-                    ),
-                  );
-                }
-                if (canDelete) {
-                  entries.add(
-                    const PopupMenuItem<String>(
-                      value: 'delete',
-                      child: Text('Delete'),
-                    ),
-                  );
-                }
-                return entries;
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  _rateText(itemPrice),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  ),
-                ),
-              ),
-            ),
+                    itemBuilder: (BuildContext context) {
+                      final List<PopupMenuEntry<String>> entries =
+                          <PopupMenuEntry<String>>[];
+                      if (canRead) {
+                        entries.add(
+                          const PopupMenuItem<String>(
+                            value: 'view',
+                            child: Text('View'),
+                          ),
+                        );
+                      }
+                      if (canWrite) {
+                        entries.add(
+                          const PopupMenuItem<String>(
+                            value: 'edit',
+                            child: Text('Edit'),
+                          ),
+                        );
+                      }
+                      if (canDelete) {
+                        entries.add(
+                          const PopupMenuItem<String>(
+                            value: 'delete',
+                            child: Text('Delete'),
+                          ),
+                        );
+                      }
+                      return entries;
+                    },
+                    child: rateChip,
+                  )
+                : rateChip,
           );
         },
       ),
@@ -263,6 +264,10 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
     if (priceList.isNotEmpty) {
       parts.add(priceList);
     }
+    final String currency = itemPrice.currency.trim();
+    if (currency.isNotEmpty) {
+      parts.add(currency);
+    }
     if (validFrom != '-') {
       parts.add(validFrom);
     }
@@ -273,7 +278,12 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
   }
 
   String _rateText(ItemPriceEntity itemPrice) {
-    return itemPrice.priceListRate?.toStringAsFixed(2) ?? '-';
+    final String rate = NumberDisplay.amount(itemPrice.priceListRate);
+    final String currency = itemPrice.currency.trim();
+    if (rate == '-' || currency.isEmpty) {
+      return rate;
+    }
+    return '$currency $rate';
   }
 
   String _formatDate(DateTime? value) {

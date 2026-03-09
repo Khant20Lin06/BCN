@@ -3,6 +3,8 @@ import 'permission_flags.dart';
 
 enum AppModule {
   items,
+  itemGroups,
+  suppliers,
   customers,
   salesInvoices,
   itemPrices,
@@ -16,6 +18,10 @@ extension AppModuleX on AppModule {
     switch (this) {
       case AppModule.items:
         return 'items';
+      case AppModule.itemGroups:
+        return 'item_groups';
+      case AppModule.suppliers:
+        return 'suppliers';
       case AppModule.customers:
         return 'customers';
       case AppModule.salesInvoices:
@@ -35,6 +41,10 @@ extension AppModuleX on AppModule {
     switch (this) {
       case AppModule.items:
         return '/items';
+      case AppModule.itemGroups:
+        return '/item-groups';
+      case AppModule.suppliers:
+        return '/suppliers';
       case AppModule.customers:
         return '/customers';
       case AppModule.salesInvoices:
@@ -54,6 +64,10 @@ extension AppModuleX on AppModule {
     switch (this) {
       case AppModule.items:
         return 'Items';
+      case AppModule.itemGroups:
+        return 'Item Groups';
+      case AppModule.suppliers:
+        return 'Suppliers';
       case AppModule.customers:
         return 'Customers';
       case AppModule.salesInvoices:
@@ -91,6 +105,18 @@ class AppPermissionResolver {
       case PermissionAction.delete:
         return permission.delete;
     }
+  }
+
+  static bool canSubmitForm(
+    SessionEntity? session,
+    AppModule module, {
+    required bool isEdit,
+  }) {
+    return can(
+      session,
+      module,
+      isEdit ? PermissionAction.write : PermissionAction.create,
+    );
   }
 
   static PermissionFlags permissionForModule(
@@ -138,6 +164,8 @@ class AppPermissionResolver {
   static String firstAllowedHome(SessionEntity? session) {
     for (final AppModule module in <AppModule>[
       AppModule.items,
+      AppModule.itemGroups,
+      AppModule.suppliers,
       AppModule.customers,
       AppModule.salesInvoices,
       AppModule.itemPrices,
@@ -168,6 +196,41 @@ class AppPermissionResolver {
         return const _RoutePermission(AppModule.items, PermissionAction.write);
       }
       return const _RoutePermission(AppModule.items, PermissionAction.read);
+    }
+
+    if (location == '/item-groups' || location.startsWith('/item-groups/')) {
+      if (location == '/item-groups/new') {
+        return const _RoutePermission(
+          AppModule.itemGroups,
+          PermissionAction.create,
+        );
+      }
+      if (location.contains('/edit')) {
+        return const _RoutePermission(
+          AppModule.itemGroups,
+          PermissionAction.write,
+        );
+      }
+      return const _RoutePermission(
+        AppModule.itemGroups,
+        PermissionAction.read,
+      );
+    }
+
+    if (location == '/suppliers' || location.startsWith('/suppliers/')) {
+      if (location == '/suppliers/new') {
+        return const _RoutePermission(
+          AppModule.suppliers,
+          PermissionAction.create,
+        );
+      }
+      if (location.contains('/edit')) {
+        return const _RoutePermission(
+          AppModule.suppliers,
+          PermissionAction.write,
+        );
+      }
+      return const _RoutePermission(AppModule.suppliers, PermissionAction.read);
     }
 
     if (location == '/customers' || location.startsWith('/customers/')) {
@@ -300,6 +363,42 @@ class AppPermissionResolver {
         }
         if (hasRoleContaining('sales') || hasRoleContaining('accounts')) {
           return const PermissionFlags(select: true, read: true, report: true);
+        }
+        break;
+      case AppModule.itemGroups:
+        if (hasRoleContaining('stock')) {
+          return const PermissionFlags(
+            select: true,
+            read: true,
+            create: true,
+            write: true,
+            delete: true,
+            report: true,
+          );
+        }
+        if (hasRoleContaining('sales') || hasRoleContaining('accounts')) {
+          return const PermissionFlags(select: true, read: true, report: true);
+        }
+        break;
+      case AppModule.suppliers:
+        if (hasRoleContaining('purchase') ||
+            hasRoleContaining('buying') ||
+            hasRoleContaining('accounts')) {
+          final bool canManage =
+              hasRoleContaining('manager') ||
+              normalizedRoles.contains('purchase user') ||
+              normalizedRoles.contains('buying user');
+          return PermissionFlags(
+            select: true,
+            read: true,
+            create: canManage,
+            write: canManage,
+            delete: hasRoleContaining('manager'),
+            report: true,
+            print: true,
+            email: true,
+            share: canManage,
+          );
         }
         break;
       case AppModule.customers:

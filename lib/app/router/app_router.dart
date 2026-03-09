@@ -12,12 +12,18 @@ import '../../core/permissions/app_permission_resolver.dart';
 import '../../features/items/presentation/pages/item_detail_page.dart';
 import '../../features/items/presentation/pages/item_form_page.dart';
 import '../../features/items/presentation/pages/item_list_page.dart';
+import '../../features/item_groups/presentation/pages/item_group_detail_page.dart';
+import '../../features/item_groups/presentation/pages/item_group_form_page.dart';
+import '../../features/item_groups/presentation/pages/item_group_list_page.dart';
 import '../../features/shell/presentation/pages/app_shell_page.dart';
 import '../../features/shell/presentation/pages/reports_page.dart';
 import '../../features/shell/presentation/pages/theme_customization_page.dart';
 import '../../features/customers/presentation/pages/customer_detail_page.dart';
 import '../../features/customers/presentation/pages/customer_form_page.dart';
 import '../../features/customers/presentation/pages/customer_list_page.dart';
+import '../../features/suppliers/presentation/pages/supplier_detail_page.dart';
+import '../../features/suppliers/presentation/pages/supplier_form_page.dart';
+import '../../features/suppliers/presentation/pages/supplier_list_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_detail_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_form_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_list_page.dart';
@@ -54,6 +60,8 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
   const String loginPath = '/login';
   const String forgotPasswordPath = '/forgot-password';
   const String itemsPath = '/items';
+  const String itemGroupsPath = '/item-groups';
+  const String suppliersPath = '/suppliers';
   const String profilePath = '/profile';
   const String customersPath = '/customers';
   const String salesInvoicesPath = '/sales-invoices';
@@ -92,9 +100,11 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
         final session =
             authState.session ?? await secureStorageService.getSession();
         if (session == null) {
-          ref.read(authControllerProvider.notifier).setUnauthenticated(
-            message: 'Session expired. Please log in again.',
-          );
+          ref
+              .read(authControllerProvider.notifier)
+              .setUnauthenticated(
+                message: 'Session expired. Please log in again.',
+              );
           return goingLogin ? null : loginPath;
         }
 
@@ -163,6 +173,70 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                     builder: (BuildContext context, GoRouterState state) {
                       final String id = state.pathParameters['id']!;
                       return ItemFormPage(itemId: id);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: itemGroupsPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const ItemGroupListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const ItemGroupFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return ItemGroupDetailPage(
+                    itemGroupId: Uri.decodeComponent(id),
+                  );
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return ItemGroupFormPage(
+                        itemGroupId: Uri.decodeComponent(id),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: suppliersPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const SupplierListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const SupplierFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return SupplierDetailPage(
+                    supplierId: Uri.decodeComponent(id),
+                  );
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return SupplierFormPage(
+                        supplierId: Uri.decodeComponent(id),
+                      );
                     },
                   ),
                 ],

@@ -30,11 +30,14 @@ final itemPriceDetailProvider = FutureProvider.family<ItemPriceEntity, String>((
   Ref ref,
   String id,
 ) async {
-  return ref.watch(itemPricesControllerProvider.notifier).getItemPriceDetail(id);
+  return ref
+      .watch(itemPricesControllerProvider.notifier)
+      .getItemPriceDetail(id);
 });
 
 class ItemPricesController extends StateNotifier<ItemPricesState> {
-  ItemPricesController(this._apiClient) : super(const ItemPricesState.initial());
+  ItemPricesController(this._apiClient)
+    : super(const ItemPricesState.initial());
 
   final FrappeApiClient _apiClient;
   Timer? _searchDebounce;
@@ -98,7 +101,8 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
   Future<List<ItemPriceItemOption>> fetchItemOptions() async {
     const int pageSize = 200;
     int offset = 0;
-    final Map<String, ItemPriceItemOption> byCode = <String, ItemPriceItemOption>{};
+    final Map<String, ItemPriceItemOption> byCode =
+        <String, ItemPriceItemOption>{};
 
     while (true) {
       final Map<String, dynamic> json = await _getWithFieldFallback(
@@ -161,6 +165,10 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
     );
   }
 
+  Future<List<String>> fetchCurrencyOptions() async {
+    return _fetchAllNameOptions(endpoint: ApiConstants.currencyPath);
+  }
+
   Future<List<String>> fetchUomOptions() async {
     return _fetchAllNameOptions(endpoint: ApiConstants.uomPath);
   }
@@ -171,6 +179,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
     required String itemName,
     required String uom,
     required String priceList,
+    required String currency,
     required String validFrom,
     required double rate,
   }) async {
@@ -182,6 +191,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
         if (itemName.trim().isNotEmpty) 'item_name': itemName.trim(),
         if (uom.trim().isNotEmpty) 'uom': uom.trim(),
         'price_list': priceList.trim(),
+        'currency': currency.trim(),
         'valid_from': validFrom.trim(),
         'price_list_rate': rate,
       };
@@ -199,6 +209,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
     required String itemName,
     required String uom,
     required String priceList,
+    required String currency,
     required String validFrom,
     required double rate,
   }) async {
@@ -207,6 +218,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
         if (itemName.trim().isNotEmpty) 'item_name': itemName.trim(),
         if (uom.trim().isNotEmpty) 'uom': uom.trim(),
         'price_list': priceList.trim(),
+        'currency': currency.trim(),
         'valid_from': validFrom.trim(),
         'price_list_rate': rate,
       };
@@ -297,7 +309,9 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
       final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
       final List<String> batch = raw
           .whereType<Map<String, dynamic>>()
-          .map((Map<String, dynamic> row) => (row['name'] as String? ?? '').trim())
+          .map(
+            (Map<String, dynamic> row) => (row['name'] as String? ?? '').trim(),
+          )
           .where((String value) => value.isNotEmpty)
           .toList(growable: false);
       values.addAll(batch);
@@ -330,6 +344,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
         <dynamic>['item_code', 'like', '%$value%'],
         <dynamic>['item_name', 'like', '%$value%'],
         <dynamic>['price_list', 'like', '%$value%'],
+        <dynamic>['currency', 'like', '%$value%'],
       ]),
     };
   }
@@ -341,6 +356,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
       itemName: (data['item_name'] as String? ?? '').trim(),
       uom: (data['uom'] as String? ?? '').trim(),
       priceList: (data['price_list'] as String? ?? '').trim(),
+      currency: (data['currency'] as String? ?? '').trim(),
       validFrom: _toDate(data['valid_from']),
       priceListRate: _toDouble(data['price_list_rate']),
       creation: _toDate(data['creation']),

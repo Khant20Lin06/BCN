@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/item_price_entity.dart';
 import '../controllers/item_prices_controller.dart';
 
@@ -25,15 +27,18 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
   late final TextEditingController _nameController;
   late final TextEditingController _uomController;
   late final TextEditingController _priceListController;
+  late final TextEditingController _currencyController;
   late final TextEditingController _validFromController;
   late final TextEditingController _rateController;
 
   List<ItemPriceItemOption> _itemOptions = const <ItemPriceItemOption>[];
   List<String> _uomOptions = const <String>[];
   List<String> _priceListOptions = const <String>[];
+  List<String> _currencyOptions = const <String>[];
   String? _selectedItemCode;
   String? _selectedUom;
   String? _selectedPriceList;
+  String? _selectedCurrency;
   bool _loading = false;
   bool _submitting = false;
   String? _errorMessage;
@@ -46,6 +51,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     _nameController = TextEditingController();
     _uomController = TextEditingController();
     _priceListController = TextEditingController();
+    _currencyController = TextEditingController();
     _validFromController = TextEditingController();
     _rateController = TextEditingController();
     _loading = true;
@@ -59,6 +65,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     _nameController.dispose();
     _uomController.dispose();
     _priceListController.dispose();
+    _currencyController.dispose();
     _validFromController.dispose();
     _rateController.dispose();
     super.dispose();
@@ -72,6 +79,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     List<ItemPriceItemOption> itemOptions = const <ItemPriceItemOption>[];
     List<String> uomOptions = const <String>[];
     List<String> priceListOptions = const <String>[];
+    List<String> currencyOptions = const <String>[];
     String? errorMessage;
 
     try {
@@ -89,12 +97,18 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     } catch (_) {
       priceListOptions = const <String>['Standard Selling'];
     }
+    try {
+      currencyOptions = await controller.fetchCurrencyOptions();
+    } catch (_) {
+      currencyOptions = const <String>[];
+    }
 
     String id = '';
     String itemCode = '';
     String itemName = '';
     String uom = '';
     String priceList = '';
+    String currency = '';
     String validFrom = '';
     String rate = '';
 
@@ -108,6 +122,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
         itemName = itemPrice.itemName;
         uom = itemPrice.uom;
         priceList = itemPrice.priceList;
+        currency = itemPrice.currency;
         validFrom = _formatDate(itemPrice.validFrom);
         rate = itemPrice.priceListRate?.toString() ?? '';
       } catch (error) {
@@ -126,12 +141,20 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
       uom,
     );
     final List<String> mergedUoms = _mergeStrings(uomOptions, uom);
-    final List<String> mergedPriceLists = _mergeStrings(priceListOptions, priceList);
+    final List<String> mergedPriceLists = _mergeStrings(
+      priceListOptions,
+      priceList,
+    );
+    final List<String> mergedCurrencies = _mergeStrings(
+      currencyOptions,
+      currency,
+    );
 
     setState(() {
       _itemOptions = mergedItemOptions;
       _uomOptions = mergedUoms;
       _priceListOptions = mergedPriceLists;
+      _currencyOptions = mergedCurrencies;
 
       if (widget.isEdit && errorMessage == null) {
         _priceIdController.text = id;
@@ -139,23 +162,36 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
         _nameController.text = itemName;
         _uomController.text = uom;
         _priceListController.text = priceList;
+        _currencyController.text = currency;
         _validFromController.text = validFrom;
         _rateController.text = rate;
       }
 
-      if (_itemCodeController.text.trim().isEmpty && _itemOptions.isNotEmpty) {
+      if (widget.isEdit &&
+          _itemCodeController.text.trim().isEmpty &&
+          _itemOptions.isNotEmpty) {
         final ItemPriceItemOption first = _itemOptions.first;
         _itemCodeController.text = first.value;
         _nameController.text = first.itemName;
-        if (_uomController.text.trim().isEmpty && first.stockUom.trim().isNotEmpty) {
+        if (_uomController.text.trim().isEmpty &&
+            first.stockUom.trim().isNotEmpty) {
           _uomController.text = first.stockUom.trim();
         }
       }
-      if (_uomController.text.trim().isEmpty && _uomOptions.isNotEmpty) {
+      if (widget.isEdit &&
+          _uomController.text.trim().isEmpty &&
+          _uomOptions.isNotEmpty) {
         _uomController.text = _uomOptions.first;
       }
-      if (_priceListController.text.trim().isEmpty && _priceListOptions.isNotEmpty) {
+      if (widget.isEdit &&
+          _priceListController.text.trim().isEmpty &&
+          _priceListOptions.isNotEmpty) {
         _priceListController.text = _priceListOptions.first;
+      }
+      if (widget.isEdit &&
+          _currencyController.text.trim().isEmpty &&
+          _currencyOptions.isNotEmpty) {
+        _currencyController.text = _currencyOptions.first;
       }
       if (_validFromController.text.trim().isEmpty) {
         _validFromController.text = _todayIsoDate();
@@ -170,6 +206,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
       _selectedPriceList = _priceListController.text.trim().isEmpty
           ? null
           : _priceListController.text.trim();
+      _selectedCurrency = _currencyController.text.trim().isEmpty
+          ? null
+          : _currencyController.text.trim();
       _loading = false;
       _errorMessage = errorMessage;
     });
@@ -217,6 +256,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
             itemName: _nameController.text,
             uom: _uomController.text,
             priceList: _priceListController.text,
+            currency: _currencyController.text,
             validFrom: _validFromController.text,
             rate: rate,
           )
@@ -226,6 +266,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
             itemName: _nameController.text,
             uom: _uomController.text,
             priceList: _priceListController.text,
+            currency: _currencyController.text,
             validFrom: _validFromController.text,
             rate: rate,
           );
@@ -251,7 +292,13 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(authControllerProvider).session;
     final bool isBusy = _loading || _submitting;
+    final bool canSubmit = AppPermissionResolver.canSubmitForm(
+      session,
+      AppModule.itemPrices,
+      isEdit: widget.isEdit,
+    );
 
     return Column(
       children: <Widget>[
@@ -267,11 +314,14 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
               Expanded(
                 child: Text(
                   widget.isEdit ? 'Edit Item Price' : 'Create Item Price',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               FilledButton(
-                onPressed: isBusy ? null : _save,
+                onPressed: canSubmit && !isBusy ? _save : null,
                 child: isBusy
                     ? const SizedBox(
                         width: 16,
@@ -288,202 +338,160 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        if (_errorMessage != null)
-                          AppLoadErrorReporter(
-                            message: _errorMessage!,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Text(
-                                _errorMessage!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
+                  child: IgnorePointer(
+                    ignoring: !canSubmit || isBusy,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (_errorMessage != null)
+                            AppLoadErrorReporter(
+                              message: _errorMessage!,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                  _errorMessage!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        if (!widget.isEdit) ...<Widget>[
-                          const _FieldLabel(label: 'Item Price ID (optional)'),
-                          TextFormField(
-                            controller: _priceIdController,
-                            decoration: const InputDecoration(
-                              hintText: 'Auto generated if blank',
+                          if (!widget.isEdit) ...<Widget>[
+                            const _FieldLabel(
+                              label: 'Item Price ID (optional)',
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-                        const _FieldLabel(label: 'Item Code *'),
-                        if (widget.isEdit)
-                          TextFormField(
-                            controller: _itemCodeController,
-                            readOnly: true,
-                            decoration: const InputDecoration(
-                              hintText: 'Item code',
+                            TextFormField(
+                              controller: _priceIdController,
+                              decoration: const InputDecoration(
+                                hintText: 'Auto generated if blank',
+                              ),
                             ),
-                          )
-                        else if (_itemOptions.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            key: ValueKey<String>(
-                              'item-${_selectedItemCode ?? ''}-${_itemOptions.length}',
-                            ),
-                            initialValue: _selectedItemCode,
-                            isExpanded: true,
-                            decoration: const InputDecoration(),
-                            selectedItemBuilder: (BuildContext context) {
-                              return _itemOptions
-                                  .map(
-                                    (ItemPriceItemOption option) => Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        option.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  )
-                                  .toList(growable: false);
-                            },
-                            items: _itemOptions
-                                .map(
-                                  (ItemPriceItemOption option) =>
-                                      DropdownMenuItem<String>(
-                                        value: option.value,
+                            const SizedBox(height: 14),
+                          ],
+                          const _FieldLabel(label: 'Item Code *'),
+                          if (widget.isEdit)
+                            TextFormField(
+                              controller: _itemCodeController,
+                              readOnly: true,
+                              decoration: const InputDecoration(
+                                hintText: 'Item code',
+                              ),
+                            )
+                          else if (_itemOptions.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              key: ValueKey<String>(
+                                'item-${_selectedItemCode ?? ''}-${_itemOptions.length}',
+                              ),
+                              initialValue: _selectedItemCode,
+                              isExpanded: true,
+                              decoration: const InputDecoration(),
+                              selectedItemBuilder: (BuildContext context) {
+                                return _itemOptions
+                                    .map(
+                                      (ItemPriceItemOption option) => Align(
+                                        alignment: Alignment.centerLeft,
                                         child: Text(
                                           option.label,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                )
-                                .toList(growable: false),
-                            onChanged: isBusy
-                                ? null
-                                : (String? value) {
-                                    setState(() {
-                                      _selectedItemCode = value;
-                                      _itemCodeController.text =
-                                          (value ?? '').trim();
-                                      final ItemPriceItemOption? selected = _itemOptions
-                                          .cast<ItemPriceItemOption?>()
-                                          .firstWhere(
-                                            (ItemPriceItemOption? option) =>
-                                                option?.value == value,
-                                            orElse: () => null,
-                                          );
-                                      _nameController.text =
-                                          selected?.itemName ?? '';
-                                      if ((selected?.stockUom ?? '')
-                                          .trim()
-                                          .isNotEmpty) {
-                                        _uomController.text =
-                                            selected!.stockUom.trim();
-                                        _selectedUom =
-                                            selected.stockUom.trim();
-                                      }
-                                    });
-                                  },
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Item code is required';
-                              }
-                              return null;
-                            },
-                          )
-                        else
-                          TextFormField(
-                            controller: _itemCodeController,
-                            decoration: const InputDecoration(
-                              hintText: 'Item code',
-                            ),
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Item code is required';
-                              }
-                              return null;
-                            },
-                          ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Name *'),
-                        TextFormField(
-                          controller: _nameController,
-                          readOnly: true,
-                          decoration: const InputDecoration(
-                            hintText: 'Read from item',
-                          ),
-                          validator: (String? value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Name is required';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'UOM *'),
-                        if (_uomOptions.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            key: ValueKey<String>(
-                              'uom-${_selectedUom ?? ''}-${_uomOptions.length}',
-                            ),
-                            initialValue: _selectedUom,
-                            isExpanded: true,
-                            decoration: const InputDecoration(),
-                            items: _uomOptions
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(
-                                      value,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(growable: false),
-                            onChanged: isBusy
-                                ? null
-                                : (String? value) {
-                                    setState(() {
-                                      _selectedUom = value;
-                                      _uomController.text = (value ?? '').trim();
-                                    });
-                                  },
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'UOM is required';
-                              }
-                              return null;
-                            },
-                          )
-                        else
-                          TextFormField(
-                            controller: _uomController,
-                            decoration: const InputDecoration(hintText: 'UOM'),
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'UOM is required';
-                              }
-                              return null;
-                            },
-                          ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Price List *'),
-                        if (_priceListOptions.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            key: ValueKey<String>(
-                              'price-list-${_selectedPriceList ?? ''}-${_priceListOptions.length}',
-                            ),
-                            initialValue: _selectedPriceList,
-                            isExpanded: true,
-                            decoration: const InputDecoration(),
-                            selectedItemBuilder: (BuildContext context) {
-                              return _priceListOptions
+                                    )
+                                    .toList(growable: false);
+                              },
+                              items: _itemOptions
                                   .map(
-                                    (String value) => Align(
-                                      alignment: Alignment.centerLeft,
+                                    (ItemPriceItemOption option) =>
+                                        DropdownMenuItem<String>(
+                                          value: option.value,
+                                          child: Text(
+                                            option.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                  )
+                                  .toList(growable: false),
+                              onChanged: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _selectedItemCode = value;
+                                        _itemCodeController.text = (value ?? '')
+                                            .trim();
+                                        final ItemPriceItemOption? selected =
+                                            _itemOptions
+                                                .cast<ItemPriceItemOption?>()
+                                                .firstWhere(
+                                                  (
+                                                    ItemPriceItemOption? option,
+                                                  ) => option?.value == value,
+                                                  orElse: () => null,
+                                                );
+                                        _nameController.text =
+                                            selected?.itemName ?? '';
+                                        if ((selected?.stockUom ?? '')
+                                            .trim()
+                                            .isNotEmpty) {
+                                          _uomController.text = selected!
+                                              .stockUom
+                                              .trim();
+                                          _selectedUom = selected.stockUom
+                                              .trim();
+                                        }
+                                      });
+                                    },
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Item code is required';
+                                }
+                                return null;
+                              },
+                            )
+                          else
+                            TextFormField(
+                              controller: _itemCodeController,
+                              decoration: const InputDecoration(
+                                hintText: 'Item code',
+                              ),
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Item code is required';
+                                }
+                                return null;
+                              },
+                            ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Name *'),
+                          TextFormField(
+                            controller: _nameController,
+                            readOnly: true,
+                            decoration: const InputDecoration(
+                              hintText: 'Read from item',
+                            ),
+                            validator: (String? value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Name is required';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'UOM *'),
+                          if (_uomOptions.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              key: ValueKey<String>(
+                                'uom-${_selectedUom ?? ''}-${_uomOptions.length}',
+                              ),
+                              initialValue: _selectedUom,
+                              isExpanded: true,
+                              decoration: const InputDecoration(),
+                              items: _uomOptions
+                                  .map(
+                                    (String value) => DropdownMenuItem<String>(
+                                      value: value,
                                       child: Text(
                                         value,
                                         maxLines: 1,
@@ -491,92 +499,196 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                       ),
                                     ),
                                   )
-                                  .toList(growable: false);
-                            },
-                            items: _priceListOptions
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(
-                                      value,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                  .toList(growable: false),
+                              onChanged: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _selectedUom = value;
+                                        _uomController.text = (value ?? '')
+                                            .trim();
+                                      });
+                                    },
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'UOM is required';
+                                }
+                                return null;
+                              },
+                            )
+                          else
+                            TextFormField(
+                              controller: _uomController,
+                              decoration: const InputDecoration(
+                                hintText: 'UOM',
+                              ),
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'UOM is required';
+                                }
+                                return null;
+                              },
+                            ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Price List *'),
+                          if (_priceListOptions.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              key: ValueKey<String>(
+                                'price-list-${_selectedPriceList ?? ''}-${_priceListOptions.length}',
+                              ),
+                              initialValue: _selectedPriceList,
+                              isExpanded: true,
+                              decoration: const InputDecoration(),
+                              selectedItemBuilder: (BuildContext context) {
+                                return _priceListOptions
+                                    .map(
+                                      (String value) => Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          value,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    )
+                                    .toList(growable: false);
+                              },
+                              items: _priceListOptions
+                                  .map(
+                                    (String value) => DropdownMenuItem<String>(
+                                      value: value,
+                                      child: Text(
+                                        value,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                                )
-                                .toList(growable: false),
-                            onChanged: isBusy
-                                ? null
-                                : (String? value) {
-                                    setState(() {
-                                      _selectedPriceList = value;
-                                      _priceListController.text =
-                                          (value ?? '').trim();
-                                    });
-                                  },
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Price list is required';
-                              }
-                              return null;
-                            },
-                          )
-                        else
+                                  )
+                                  .toList(growable: false),
+                              onChanged: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _selectedPriceList = value;
+                                        _priceListController.text =
+                                            (value ?? '').trim();
+                                      });
+                                    },
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Price list is required';
+                                }
+                                return null;
+                              },
+                            )
+                          else
+                            TextFormField(
+                              controller: _priceListController,
+                              decoration: const InputDecoration(
+                                hintText: 'Price List',
+                              ),
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Price list is required';
+                                }
+                                return null;
+                              },
+                            ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Currency *'),
+                          if (_currencyOptions.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              key: ValueKey<String>(
+                                'currency-${_selectedCurrency ?? ''}-${_currencyOptions.length}',
+                              ),
+                              initialValue: _selectedCurrency,
+                              isExpanded: true,
+                              decoration: const InputDecoration(),
+                              items: _currencyOptions
+                                  .map(
+                                    (String value) => DropdownMenuItem<String>(
+                                      value: value,
+                                      child: Text(
+                                        value,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(growable: false),
+                              onChanged: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _selectedCurrency = value;
+                                        _currencyController.text = (value ?? '')
+                                            .trim();
+                                      });
+                                    },
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Currency is required';
+                                }
+                                return null;
+                              },
+                            )
+                          else
+                            TextFormField(
+                              controller: _currencyController,
+                              decoration: const InputDecoration(
+                                hintText: 'Currency',
+                              ),
+                              validator: (String? value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Currency is required';
+                                }
+                                return null;
+                              },
+                            ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Valid From *'),
                           TextFormField(
-                            controller: _priceListController,
-                            decoration: const InputDecoration(
-                              hintText: 'Price List',
+                            controller: _validFromController,
+                            readOnly: true,
+                            decoration: InputDecoration(
+                              hintText: 'YYYY-MM-DD',
+                              suffixIcon: IconButton(
+                                onPressed: isBusy ? null : _pickValidFromDate,
+                                icon: const Icon(Icons.calendar_today_outlined),
+                              ),
                             ),
                             validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Price list is required';
+                              final String text = (value ?? '').trim();
+                              if (text.isEmpty) {
+                                return 'Valid From is required';
+                              }
+                              if (_parseDate(text) == null) {
+                                return 'Valid From must be a valid date';
                               }
                               return null;
                             },
                           ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Valid From *'),
-                        TextFormField(
-                          controller: _validFromController,
-                          readOnly: true,
-                          decoration: InputDecoration(
-                            hintText: 'YYYY-MM-DD',
-                            suffixIcon: IconButton(
-                              onPressed: isBusy ? null : _pickValidFromDate,
-                              icon: const Icon(Icons.calendar_today_outlined),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Rate *'),
+                          TextFormField(
+                            controller: _rateController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
                             ),
+                            validator: (String? value) {
+                              final String text = (value ?? '').trim();
+                              if (text.isEmpty) {
+                                return 'Rate is required';
+                              }
+                              final double? parsed = double.tryParse(text);
+                              if (parsed == null || parsed < 0) {
+                                return 'Rate must be a valid number';
+                              }
+                              return null;
+                            },
                           ),
-                          validator: (String? value) {
-                            final String text = (value ?? '').trim();
-                            if (text.isEmpty) {
-                              return 'Valid From is required';
-                            }
-                            if (_parseDate(text) == null) {
-                              return 'Valid From must be a valid date';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        const _FieldLabel(label: 'Rate *'),
-                        TextFormField(
-                          controller: _rateController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          validator: (String? value) {
-                            final String text = (value ?? '').trim();
-                            if (text.isEmpty) {
-                              return 'Rate is required';
-                            }
-                            final double? parsed = double.tryParse(text);
-                            if (parsed == null || parsed < 0) {
-                              return 'Rate must be a valid number';
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -595,9 +707,11 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     final String name = currentName.trim();
     final String uom = currentUom.trim();
 
-    final Map<String, ItemPriceItemOption> byCode = <String, ItemPriceItemOption>{
-      for (final ItemPriceItemOption option in options) option.value: option,
-    };
+    final Map<String, ItemPriceItemOption> byCode =
+        <String, ItemPriceItemOption>{
+          for (final ItemPriceItemOption option in options)
+            option.value: option,
+        };
     if (code.isNotEmpty && !byCode.containsKey(code)) {
       byCode[code] = ItemPriceItemOption(
         value: code,
@@ -607,7 +721,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
       );
     }
 
-    final List<ItemPriceItemOption> merged = byCode.values.toList(growable: false);
+    final List<ItemPriceItemOption> merged = byCode.values.toList(
+      growable: false,
+    );
     merged.sort(
       (ItemPriceItemOption a, ItemPriceItemOption b) =>
           a.label.toLowerCase().compareTo(b.label.toLowerCase()),

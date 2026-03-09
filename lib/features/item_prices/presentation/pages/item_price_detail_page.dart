@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/item_price_entity.dart';
 import '../controllers/item_prices_controller.dart';
@@ -114,13 +115,18 @@ class ItemPriceDetailPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
+                      label: 'Currency',
+                      value: itemPrice.currency,
+                    ),
+                    const SizedBox(height: 14),
+                    _ReadOnlyField(
                       label: 'Valid From',
                       value: _formatDate(itemPrice.validFrom),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
                       label: 'Rate',
-                      value: itemPrice.priceListRate?.toStringAsFixed(2) ?? '-',
+                      value: NumberDisplay.amount(itemPrice.priceListRate),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(

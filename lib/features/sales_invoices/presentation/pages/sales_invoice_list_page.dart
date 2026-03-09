@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
@@ -39,6 +40,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
     final SalesInvoicesState state = ref.watch(salesInvoicesControllerProvider);
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
@@ -76,10 +78,12 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Sales Invoice',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               if (canCreate)
@@ -164,100 +168,60 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
 
     return RefreshIndicator(
       onRefresh: controller.loadSalesInvoices,
-      child: ListView.separated(
+      child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-        itemCount: state.salesInvoices.length,
-        separatorBuilder: (BuildContext context, int index) => Divider(
-          height: 1,
-          color: Theme.of(context).colorScheme.outlineVariant,
-        ),
-        itemBuilder: (BuildContext context, int index) {
-          final SalesInvoiceEntity invoice = state.salesInvoices[index];
-          final String postingDate = invoice.postingDate == null
-              ? '-'
-              : DateFormat('yyyy-MM-dd').format(invoice.postingDate!);
-          final String statusText = invoice.status.trim().isEmpty
-              ? '-'
-              : invoice.status.trim();
-
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 4,
-            ),
-            onTap: canRead
-                ? () => context.push(
-                    '/sales-invoices/${Uri.encodeComponent(invoice.id)}',
-                  )
-                : null,
-            title: Text(
-              invoice.id,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                '${invoice.customer.trim().isEmpty ? '-' : invoice.customer.trim()} • $postingDate',
+        children: <Widget>[
+          Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
               ),
             ),
-            trailing: PopupMenuButton<String>(
-              onSelected: (String action) => _onAction(
-                context,
-                action,
-                invoice,
-                canRead: canRead,
-                canWrite: canWrite,
-                canDelete: canDelete,
-              ),
-              itemBuilder: (BuildContext context) {
-                final List<PopupMenuEntry<String>> entries =
-                    <PopupMenuEntry<String>>[];
-                if (canRead) {
-                  entries.add(
-                    const PopupMenuItem<String>(
-                      value: 'view',
-                      child: Text('View'),
-                    ),
+            child: Column(
+              children: <Widget>[
+                const _SalesInvoiceTableHeader(),
+                ...List<Widget>.generate(state.salesInvoices.length, (
+                  int index,
+                ) {
+                  final SalesInvoiceEntity invoice = state.salesInvoices[index];
+                  return Column(
+                    children: <Widget>[
+                      _SalesInvoiceListRow(
+                        invoice: invoice,
+                        canRead: canRead,
+                        canWrite: canWrite,
+                        canDelete: canDelete,
+                        onTap: canRead
+                            ? () => context.push(
+                                '/sales-invoices/${Uri.encodeComponent(invoice.id)}',
+                              )
+                            : null,
+                        onAction: (String action) => _onAction(
+                          context,
+                          action,
+                          invoice,
+                          canRead: canRead,
+                          canWrite: canWrite,
+                          canDelete: canDelete,
+                        ),
+                      ),
+                      if (index != state.salesInvoices.length - 1)
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.outlineVariant.withValues(alpha: 0.75),
+                        ),
+                    ],
                   );
-                }
-                if (canWrite) {
-                  entries.add(
-                    const PopupMenuItem<String>(
-                      value: 'edit',
-                      child: Text('Edit'),
-                    ),
-                  );
-                }
-                if (canDelete) {
-                  entries.add(
-                    const PopupMenuItem<String>(
-                      value: 'delete',
-                      child: Text('Delete'),
-                    ),
-                  );
-                }
-                return entries;
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  statusText,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  ),
-                ),
-              ),
+                }),
+              ],
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
@@ -332,4 +296,284 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
       context.showAppFailure(failure);
     }
   }
+}
+
+class _SalesInvoiceTableHeader extends StatelessWidget {
+  const _SalesInvoiceTableHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
+      fontWeight: FontWeight.w800,
+      color: theme.colorScheme.onSecondaryContainer,
+      letterSpacing: 0.2,
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.7),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(flex: 4, child: Text('Invoice', style: headerStyle)),
+          Expanded(flex: 4, child: Text('Customer', style: headerStyle)),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text('Amount', style: headerStyle),
+            ),
+          ),
+          const SizedBox(width: 92),
+        ],
+      ),
+    );
+  }
+}
+
+class _SalesInvoiceListRow extends StatelessWidget {
+  const _SalesInvoiceListRow({
+    required this.invoice,
+    required this.canRead,
+    required this.canWrite,
+    required this.canDelete,
+    required this.onAction,
+    this.onTap,
+  });
+
+  final SalesInvoiceEntity invoice;
+  final bool canRead;
+  final bool canWrite;
+  final bool canDelete;
+  final VoidCallback? onTap;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final TextStyle titleStyle = theme.textTheme.titleSmall!.copyWith(
+      fontWeight: FontWeight.w800,
+      height: 1.1,
+    );
+    final TextStyle idStyle = theme.textTheme.labelSmall!.copyWith(
+      fontWeight: FontWeight.w700,
+      color: theme.colorScheme.onSurfaceVariant,
+      letterSpacing: 0.2,
+    );
+    final TextStyle valueStyle = theme.textTheme.labelMedium!.copyWith(
+      fontWeight: FontWeight.w700,
+      color: theme.colorScheme.onSurface,
+    );
+    final TextStyle secondaryStyle = theme.textTheme.labelSmall!.copyWith(
+      fontWeight: FontWeight.w600,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              flex: 4,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    invoice.id,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: titleStyle,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _formatDate(invoice.postingDate),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: idStyle,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 4,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      invoice.customer.trim().isEmpty
+                          ? '-'
+                          : invoice.customer.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: valueStyle,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      invoice.currency.trim().isEmpty
+                          ? '-'
+                          : invoice.currency.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: secondaryStyle,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  NumberDisplay.amount(invoice.grandTotal),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _SalesInvoiceStatusChip(status: invoice.status),
+            const SizedBox(width: 2),
+            SizedBox(
+              width: 32,
+              child: _SalesInvoiceActionButton(
+                canRead: canRead,
+                canWrite: canWrite,
+                canDelete: canDelete,
+                onAction: onAction,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatDate(DateTime? value) {
+    if (value == null) {
+      return '-';
+    }
+    return DateFormat('yyyy-MM-dd').format(value);
+  }
+}
+
+class _SalesInvoiceActionButton extends StatelessWidget {
+  const _SalesInvoiceActionButton({
+    required this.canRead,
+    required this.canWrite,
+    required this.canDelete,
+    required this.onAction,
+  });
+
+  final bool canRead;
+  final bool canWrite;
+  final bool canDelete;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
+    if (canRead) {
+      entries.add(
+        const PopupMenuItem<String>(value: 'view', child: Text('View')),
+      );
+    }
+    if (canWrite) {
+      entries.add(
+        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+      );
+    }
+    if (canDelete) {
+      entries.add(
+        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+      );
+    }
+
+    if (entries.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return PopupMenuButton<String>(
+      padding: EdgeInsets.zero,
+      onSelected: onAction,
+      itemBuilder: (BuildContext context) => entries,
+      icon: Icon(
+        Icons.more_vert_rounded,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+class _SalesInvoiceStatusChip extends StatelessWidget {
+  const _SalesInvoiceStatusChip({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final _StatusTone tone = _resolveStatusTone(theme, status);
+    final String label = status.trim().isEmpty ? 'Draft' : status.trim();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: tone.foreground,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  _StatusTone _resolveStatusTone(ThemeData theme, String status) {
+    final String normalized = status.trim().toLowerCase();
+    if (normalized.contains('paid') || normalized.contains('submit')) {
+      return const _StatusTone(
+        background: Color(0xFFDFF6E8),
+        foreground: Color(0xFF136C3E),
+      );
+    }
+    if (normalized.contains('cancel') || normalized.contains('overdue')) {
+      return const _StatusTone(
+        background: Color(0xFFFBE4E2),
+        foreground: Color(0xFFB03A2E),
+      );
+    }
+    if (normalized.contains('unpaid') || normalized.contains('pending')) {
+      return const _StatusTone(
+        background: Color(0xFFFFF0D9),
+        foreground: Color(0xFF9A5A00),
+      );
+    }
+    return _StatusTone(
+      background: theme.colorScheme.secondaryContainer,
+      foreground: theme.colorScheme.onSecondaryContainer,
+    );
+  }
+}
+
+class _StatusTone {
+  const _StatusTone({required this.background, required this.foreground});
+
+  final Color background;
+  final Color foreground;
 }

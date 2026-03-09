@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/sales_invoices_controller.dart';
@@ -16,6 +17,7 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -67,11 +69,10 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Sales Invoice Detail',
-                      style: TextStyle(
-                        fontSize: 20,
+                      style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -100,6 +101,27 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    _SalesInvoiceOverviewCard(invoice: invoice),
+                    if (invoice.items.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 18),
+                      const _SectionLabel(
+                        title: 'Items',
+                        subtitle:
+                            'Invoice lines shown with quantity and item price.',
+                      ),
+                      const SizedBox(height: 12),
+                      ...invoice.items.map(
+                        (SalesInvoiceLineEntity line) =>
+                            _SalesInvoiceLineCard(line: line),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    const _SectionLabel(
+                      title: 'Commercial Details',
+                      subtitle:
+                          'Core invoice information used for sales and settlement.',
+                    ),
+                    const SizedBox(height: 12),
                     _ReadOnlyField(label: 'Name', value: invoice.id),
                     const SizedBox(height: 14),
                     _ReadOnlyField(label: 'Customer', value: invoice.customer),
@@ -135,16 +157,15 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
                       label: 'Payment Amount',
                       value: invoice.paymentAmount == null
                           ? '-'
-                          : invoice.paymentAmount!.toStringAsFixed(2),
+                          : NumberDisplay.amount(invoice.paymentAmount),
                     ),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(
-                      label: 'Grand Total',
-                      value: invoice.grandTotal.toStringAsFixed(2),
+                    const SizedBox(height: 18),
+                    const _SectionLabel(
+                      title: 'Audit Trail',
+                      subtitle:
+                          'Creation and last modified timestamps from ERPNext.',
                     ),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Status', value: invoice.status),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     _ReadOnlyField(
                       label: 'Creation',
                       value: _formatDateTime(invoice.creation),
@@ -237,6 +258,304 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
   }
 }
 
+class _SalesInvoiceOverviewCard extends StatelessWidget {
+  const _SalesInvoiceOverviewCard({required this.invoice});
+
+  final SalesInvoiceEntity invoice;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: theme.colorScheme.shadow.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      invoice.id,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      invoice.customer.trim().isEmpty
+                          ? '-'
+                          : invoice.customer.trim(),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _SalesInvoiceStatusChip(status: invoice.status),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _SummaryMetric(
+                  label: 'Grand Total',
+                  value: NumberDisplay.amount(invoice.grandTotal),
+                  emphasize: true,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _SummaryMetric(
+                  label: 'Payment',
+                  value: NumberDisplay.amount(invoice.paymentAmount),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _SummaryMetric(
+                  label: 'Mode',
+                  value: invoice.paymentMode.trim().isEmpty
+                      ? (invoice.isPos ? 'POS' : '-')
+                      : invoice.paymentMode.trim(),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryMetric extends StatelessWidget {
+  const _SummaryMetric({
+    required this.label,
+    required this.value,
+    this.emphasize = false,
+  });
+
+  final String label;
+  final String value;
+  final bool emphasize;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: 0.32,
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style:
+                (emphasize
+                        ? theme.textTheme.titleMedium
+                        : theme.textTheme.titleSmall)
+                    ?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: emphasize ? theme.colorScheme.primary : null,
+                    ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          title,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          subtitle,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SalesInvoiceLineCard extends StatelessWidget {
+  const _SalesInvoiceLineCard({required this.line});
+
+  final SalesInvoiceLineEntity line;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  line.itemCode,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Qty ${NumberDisplay.decimal(line.qty)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.secondaryContainer.withValues(
+                alpha: 0.7,
+              ),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              NumberDisplay.amount(line.rate),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSecondaryContainer,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SalesInvoiceStatusChip extends StatelessWidget {
+  const _SalesInvoiceStatusChip({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final _StatusTone tone = _resolveStatusTone(theme, status);
+    final String label = status.trim().isEmpty ? 'Draft' : status.trim();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: tone.foreground,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  _StatusTone _resolveStatusTone(ThemeData theme, String status) {
+    final String normalized = status.trim().toLowerCase();
+    if (normalized.contains('paid') || normalized.contains('submit')) {
+      return const _StatusTone(
+        background: Color(0xFFDFF6E8),
+        foreground: Color(0xFF136C3E),
+      );
+    }
+    if (normalized.contains('cancel') || normalized.contains('overdue')) {
+      return const _StatusTone(
+        background: Color(0xFFFBE4E2),
+        foreground: Color(0xFFB03A2E),
+      );
+    }
+    if (normalized.contains('unpaid') || normalized.contains('pending')) {
+      return const _StatusTone(
+        background: Color(0xFFFFF0D9),
+        foreground: Color(0xFF9A5A00),
+      );
+    }
+    return _StatusTone(
+      background: theme.colorScheme.secondaryContainer,
+      foreground: theme.colorScheme.onSecondaryContainer,
+    );
+  }
+}
+
+class _StatusTone {
+  const _StatusTone({required this.background, required this.foreground});
+
+  final Color background;
+  final Color foreground;
+}
+
 class _ReadOnlyField extends StatelessWidget {
   const _ReadOnlyField({required this.label, required this.value});
 
@@ -254,8 +573,9 @@ class _ReadOnlyField extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            letterSpacing: 1,
+            letterSpacing: 0.3,
             fontWeight: FontWeight.w700,
+            color: theme.colorScheme.primary,
           ),
         ),
         const SizedBox(height: 6),

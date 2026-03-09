@@ -5,6 +5,7 @@ class ItemPriceEntity {
     required this.itemName,
     required this.uom,
     required this.priceList,
+    required this.currency,
     required this.validFrom,
     required this.priceListRate,
     required this.creation,
@@ -16,6 +17,7 @@ class ItemPriceEntity {
   final String itemName;
   final String uom;
   final String priceList;
+  final String currency;
   final DateTime? validFrom;
   final double? priceListRate;
   final DateTime? creation;

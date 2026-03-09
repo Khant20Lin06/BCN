@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/number_display.dart';
 import '../../domain/entities/item_entity.dart';
 
 class ItemCartCard extends StatelessWidget {
@@ -37,17 +38,19 @@ class ItemCartCard extends StatelessWidget {
     );
     final String imageUrl = _resolveImageUrl(item.image);
     final String itemCode = (item.itemCode ?? '').trim();
-    final String qtyText = item.stockQty == null
-        ? '-'
-        : item.stockQty!.toStringAsFixed(0);
-    final String priceText = item.standardRate == null
-        ? '-'
-        : item.standardRate!.toStringAsFixed(2);
+    final String qtyText = NumberDisplay.integer(item.stockQty);
+    final String priceText = NumberDisplay.amount(item.standardRate);
+    final String currencyCode = (item.currency ?? '').trim();
+    final String displayPrice = priceText == '-'
+        ? priceText
+        : currencyCode.isEmpty
+        ? priceText
+        : '$currencyCode $priceText';
 
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
-        child: Container(
+      child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: theme.colorScheme.outlineVariant),
@@ -127,7 +130,7 @@ class ItemCartCard extends StatelessWidget {
               const SizedBox(height: 2),
               Align(
                 alignment: Alignment.centerRight,
-                child: Text('\$$priceText', style: priceStyle),
+                child: Text(displayPrice, style: priceStyle),
               ),
             ],
           ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/number_display.dart';
 import '../../domain/entities/item_entity.dart';
 
 class ItemListTile extends StatelessWidget {
@@ -39,12 +40,14 @@ class ItemListTile extends StatelessWidget {
     );
     final String imageUrl = _resolveImageUrl(item.image);
     final String itemCode = (item.itemCode ?? '').trim();
-    final String qtyText = item.stockQty == null
-        ? '-'
-        : item.stockQty!.toStringAsFixed(0);
-    final String priceText = item.standardRate == null
-        ? '-'
-        : item.standardRate!.toStringAsFixed(2);
+    final String qtyText = NumberDisplay.integer(item.stockQty);
+    final String priceText = NumberDisplay.amount(item.standardRate);
+    final String currencyCode = (item.currency ?? '').trim();
+    final String displayPrice = priceText == '-'
+        ? priceText
+        : currencyCode.isEmpty
+        ? priceText
+        : '$currencyCode $priceText';
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
@@ -146,7 +149,7 @@ class ItemListTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '\$$priceText',
+                    displayPrice,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,

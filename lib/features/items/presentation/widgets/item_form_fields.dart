@@ -57,7 +57,7 @@ class ItemFormFields extends StatelessWidget {
         const SizedBox(height: 12),
         const _FieldLabel(label: 'Item Group', required: true),
         DropdownButtonFormField<String>(
-          key: ValueKey<String?>(selectedItemGroup),
+          key: ValueKey<String>('item-group-${selectedItemGroup ?? ''}'),
           initialValue: selectedItemGroup,
           isExpanded: true,
           items: itemGroupOptions
@@ -78,7 +78,7 @@ class ItemFormFields extends StatelessWidget {
         const SizedBox(height: 12),
         const _FieldLabel(label: 'Default Unit of Measure', required: true),
         DropdownButtonFormField<String>(
-          key: ValueKey<String?>(selectedUom),
+          key: ValueKey<String>('uom-${selectedUom ?? ''}'),
           initialValue: selectedUom,
           isExpanded: true,
           items: uomOptions

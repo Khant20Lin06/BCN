@@ -30,7 +30,7 @@ class AppShellPage extends StatelessWidget {
         onTap: (int index) {
           switch (index) {
             case 0:
-              context.go('/items');
+              context.go('/suppliers');
               break;
             case 1:
               context.go('/items');
@@ -48,9 +48,9 @@ class AppShellPage extends StatelessWidget {
         },
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home_rounded),
-            label: 'Home',
+            icon: Icon(Icons.local_shipping_outlined),
+            activeIcon: Icon(Icons.local_shipping_rounded),
+            label: 'Suppliers',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.inventory_2_outlined),
@@ -78,6 +78,12 @@ class AppShellPage extends StatelessWidget {
   }
 
   int _currentIndex(String location) {
+    if (location.startsWith('/item-groups')) {
+      return 1;
+    }
+    if (location.startsWith('/suppliers')) {
+      return 0;
+    }
     if (location.startsWith('/customers')) {
       return 2;
     }

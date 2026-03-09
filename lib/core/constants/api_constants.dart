@@ -14,12 +14,14 @@ class ApiConstants {
       '/api/resource/Stock Reconciliation';
   static const String userPath = '/api/resource/User';
   static const String customerPath = '/api/resource/Customer';
+  static const String supplierPath = '/api/resource/Supplier';
   static const String salesInvoicePath = '/api/resource/Sales Invoice';
   static const String priceListPath = '/api/resource/Price List';
   static const String currencyPath = '/api/resource/Currency';
   static const String warehousePath = '/api/resource/Warehouse';
   static const String modeOfPaymentPath = '/api/resource/Mode of Payment';
   static const String customerGroupPath = '/api/resource/Customer Group';
+  static const String supplierGroupPath = '/api/resource/Supplier Group';
   static const String territoryPath = '/api/resource/Territory';
   static const String uploadFilePath = '/api/method/upload_file';
   static const String uploadFileV2Path = '/api/v2/method/upload_file';
@@ -74,6 +76,24 @@ class ApiConstants {
     'modified',
   ];
 
+  static const List<String> supplierFields = <String>[
+    'name',
+    'supplier_name',
+    'supplier_group',
+    'disabled',
+    'creation',
+    'modified',
+  ];
+
+  static const List<String> itemGroupFields = <String>[
+    'name',
+    'item_group_name',
+    'parent_item_group',
+    'is_group',
+    'creation',
+    'modified',
+  ];
+
   static const List<String> salesInvoiceFields = <String>[
     'name',
     'customer',
@@ -94,6 +114,7 @@ class ApiConstants {
     'item_name',
     'uom',
     'price_list',
+    'currency',
     'valid_from',
     'price_list_rate',
     'creation',

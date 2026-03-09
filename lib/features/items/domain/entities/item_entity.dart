@@ -14,6 +14,7 @@ class ItemEntity {
     this.isFixedAsset = false,
     required this.valuationRate,
     required this.standardRate,
+    this.currency,
     required this.modified,
   });
 
@@ -31,6 +32,7 @@ class ItemEntity {
   final bool isFixedAsset;
   final double? valuationRate;
   final double? standardRate;
+  final String? currency;
   final DateTime? modified;
 
   ItemEntity copyWith({
@@ -48,6 +50,7 @@ class ItemEntity {
     bool? isFixedAsset,
     double? valuationRate,
     double? standardRate,
+    String? currency,
     DateTime? modified,
   }) {
     return ItemEntity(
@@ -65,6 +68,7 @@ class ItemEntity {
       isFixedAsset: isFixedAsset ?? this.isFixedAsset,
       valuationRate: valuationRate ?? this.valuationRate,
       standardRate: standardRate ?? this.standardRate,
+      currency: currency ?? this.currency,
       modified: modified ?? this.modified,
     );
   }

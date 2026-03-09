@@ -129,9 +129,7 @@ class ItemsController extends StateNotifier<ItemsState> {
       errorMessage: null,
     );
 
-    if (state.itemGroups.isEmpty) {
-      await _loadItemGroups();
-    }
+    await _loadItemGroups();
 
     final result = await _getItemsUseCase.execute(
       state.query.copyWith(offset: 0),

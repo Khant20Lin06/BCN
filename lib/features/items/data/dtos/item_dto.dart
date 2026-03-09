@@ -19,6 +19,7 @@ class ItemDto {
     this.isFixedAsset,
     this.valuationRate,
     this.standardRate,
+    this.currency,
     this.modified,
   });
 
@@ -61,6 +62,8 @@ class ItemDto {
 
   @JsonKey(name: 'standard_rate')
   final num? standardRate;
+
+  final String? currency;
 
   final DateTime? modified;
 

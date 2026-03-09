@@ -25,6 +25,7 @@ class ItemMapper {
       isFixedAsset: _toBool(dto.isFixedAsset),
       valuationRate: dto.valuationRate?.toDouble(),
       standardRate: dto.standardRate?.toDouble(),
+      currency: dto.currency,
       modified: dto.modified,
     );
   }
@@ -45,6 +46,7 @@ class ItemMapper {
       isFixedAsset: false,
       valuationRate: item.valuationRate,
       standardRate: null,
+      currency: null,
       modified: item.modified,
     );
   }

@@ -15,6 +15,7 @@ void main() {
         disabled: 1,
         hasVariants: 0,
         valuationRate: 199,
+        currency: 'USD',
         modified: null,
       );
 
@@ -24,6 +25,7 @@ void main() {
       expect(entity.disabled, isTrue);
       expect(entity.hasVariants, isFalse);
       expect(entity.valuationRate, 199.0);
+      expect(entity.currency, 'USD');
     });
   });
 }

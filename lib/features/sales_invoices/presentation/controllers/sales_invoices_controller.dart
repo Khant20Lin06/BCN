@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
@@ -42,9 +43,6 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     'Draft',
     'Submitted',
     'Paid',
-    'Unpaid',
-    'Overdue',
-    'Cancelled',
   ];
 
   final FrappeApiClient _apiClient;
@@ -156,6 +154,33 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         orderBy: 'name asc',
       );
     }
+  }
+
+  Future<Map<String, String>> fetchPriceListCurrencyMap() async {
+    try {
+      final Map<String, String> sellingEnabled = await _fetchAllFieldValueMap(
+        endpoint: ApiConstants.priceListPath,
+        keyField: 'name',
+        valueField: 'currency',
+        orderBy: 'name asc',
+        filters: const <List<dynamic>>[
+          <dynamic>['Price List', 'selling', '=', 1],
+          <dynamic>['Price List', 'enabled', '=', 1],
+        ],
+      );
+      if (sellingEnabled.isNotEmpty) {
+        return sellingEnabled;
+      }
+    } catch (_) {
+      // Fallback to unfiltered list below.
+    }
+
+    return _fetchAllFieldValueMap(
+      endpoint: ApiConstants.priceListPath,
+      keyField: 'name',
+      valueField: 'currency',
+      orderBy: 'name asc',
+    );
   }
 
   Future<List<String>> fetchWarehouseOptions() async {
@@ -284,23 +309,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   }
 
   Future<List<String>> fetchStatusOptions() async {
-    final Set<String> values = <String>{..._defaultStatusOptions};
-    try {
-      final List<String> dynamicStatuses = await _fetchAllFieldOptions(
-        endpoint: ApiConstants.salesInvoicePath,
-        fieldName: 'status',
-        orderBy: 'status asc',
-      );
-      values.addAll(dynamicStatuses);
-    } catch (_) {
-      // Keep default list when dynamic status fetch fails.
-    }
-
-    final List<String> result = values.toList(growable: false);
-    result.sort(
-      (String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()),
-    );
-    return result;
+    return List<String>.from(_defaultStatusOptions);
   }
 
   Future<Failure?> createSalesInvoice({
@@ -313,6 +322,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     required bool isPos,
     String? paymentMode,
     double? paymentAmount,
+    String? requestedStatus,
     required List<SalesInvoiceLineInput> lines,
   }) async {
     try {
@@ -335,11 +345,19 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         'is_pos': isPos ? 1 : 0,
         if (normalizedWarehouse.isNotEmpty)
           'set_warehouse': normalizedWarehouse,
-        if (isPos) 'payments': _buildPaymentsPayload(paymentMode, paymentAmount),
+        if (isPos)
+          'payments': _buildPaymentsPayload(paymentMode, paymentAmount),
         'items': linePayload,
       };
 
-      await _apiClient.post(ApiConstants.salesInvoicePath, data: payload);
+      final Map<String, dynamic> created = await _apiClient.post(
+        ApiConstants.salesInvoicePath,
+        data: payload,
+      );
+      final String targetId = _extractDocumentName(created, fallback: id);
+      if (_shouldSubmitForStatus(requestedStatus)) {
+        await _submitSalesInvoice(targetId);
+      }
       await loadSalesInvoices();
       return null;
     } catch (error) {
@@ -357,6 +375,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     required bool isPos,
     String? paymentMode,
     double? paymentAmount,
+    String? requestedStatus,
     required List<SalesInvoiceLineInput> lines,
   }) async {
     try {
@@ -387,6 +406,9 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         '${ApiConstants.salesInvoicePath}/${Uri.encodeComponent(id)}',
         data: payload,
       );
+      if (_shouldSubmitForStatus(requestedStatus)) {
+        await _submitSalesInvoice(id);
+      }
       await loadSalesInvoices();
       return null;
     } catch (error) {
@@ -422,6 +444,79 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       );
     }
     return failure;
+  }
+
+  bool _shouldSubmitForStatus(String? requestedStatus) {
+    final String normalized = (requestedStatus ?? '').trim().toLowerCase();
+    return normalized == 'submitted' || normalized == 'paid';
+  }
+
+  String _extractDocumentName(
+    Map<String, dynamic> response, {
+    String fallback = '',
+  }) {
+    final Map<String, dynamic> data =
+        (response['data'] as Map<String, dynamic>?) ??
+        const <String, dynamic>{};
+    final String name = (data['name'] as String? ?? '').trim();
+    if (name.isNotEmpty) {
+      return name;
+    }
+    return fallback.trim();
+  }
+
+  Future<void> _submitSalesInvoice(String name) async {
+    final String normalized = name.trim();
+    if (normalized.isEmpty) {
+      return;
+    }
+
+    for (int attempt = 0; attempt < 3; attempt++) {
+      final Map<String, dynamic> doc = await _fetchSalesInvoiceDoc(normalized);
+      if (_toInt(doc['docstatus']) == 1) {
+        return;
+      }
+      try {
+        await _postSubmitDoc(doc);
+        return;
+      } on DioException catch (error) {
+        if (_isStaleDocumentError(error) && attempt < 2) {
+          continue;
+        }
+        rethrow;
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>> _fetchSalesInvoiceDoc(String name) async {
+    final Map<String, dynamic> json = await _apiClient.get(
+      '${ApiConstants.salesInvoicePath}/${Uri.encodeComponent(name)}',
+    );
+    return (json['data'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+  }
+
+  Future<void> _postSubmitDoc(Map<String, dynamic> doc) async {
+    try {
+      await _apiClient.postRaw(
+        '/api/method/frappe.client.submit',
+        data: <String, dynamic>{'doc': doc},
+      );
+    } on DioException {
+      await _apiClient.postRaw(
+        '/api/method/frappe.client.submit',
+        data: <String, dynamic>{'doc': jsonEncode(doc)},
+      );
+    }
+  }
+
+  bool _isStaleDocumentError(DioException error) {
+    final String payload = <String>[
+      error.message ?? '',
+      _toText(error.response?.data),
+    ].join(' ').toLowerCase();
+    return payload.contains(
+      'document has been modified after you have opened it',
+    );
   }
 
   @override
@@ -533,6 +628,53 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     );
     return result;
   }
+
+  Future<Map<String, String>> _fetchAllFieldValueMap({
+    required String endpoint,
+    required String keyField,
+    required String valueField,
+    required String orderBy,
+    List<List<dynamic>>? filters,
+  }) async {
+    const int pageSize = 200;
+    int offset = 0;
+    final Map<String, String> values = <String, String>{};
+
+    while (true) {
+      final Map<String, dynamic> json = await _apiClient.get(
+        endpoint,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>[keyField, valueField]),
+          'order_by': orderBy,
+          'limit_start': offset,
+          'limit_page_length': pageSize,
+          if (filters != null && filters.isNotEmpty)
+            'filters': jsonEncode(filters),
+        },
+      );
+
+      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+      final List<Map<String, dynamic>> rows = raw
+          .whereType<Map<String, dynamic>>()
+          .toList(growable: false);
+
+      for (final Map<String, dynamic> row in rows) {
+        final String key = (row[keyField] as String? ?? '').trim();
+        final String value = (row[valueField] as String? ?? '').trim();
+        if (key.isEmpty || value.isEmpty) {
+          continue;
+        }
+        values[key] = value;
+      }
+
+      if (rows.length < pageSize) {
+        break;
+      }
+      offset += pageSize;
+    }
+
+    return values;
+  }
 }
 
 List<Map<String, dynamic>> _buildPaymentsPayload(
@@ -603,7 +745,8 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
   double? paymentAmount;
   for (final Map<String, dynamic> row
       in rawPayments.whereType<Map<String, dynamic>>()) {
-    final String candidateMode = (row['mode_of_payment'] as String? ?? '').trim();
+    final String candidateMode = (row['mode_of_payment'] as String? ?? '')
+        .trim();
     final double? candidateAmount = _toDouble(row['amount']);
     if (candidateMode.isEmpty && candidateAmount == null) {
       continue;
@@ -647,6 +790,19 @@ DateTime? _toDate(dynamic value) {
       DateTime.tryParse(normalized.replaceFirst(' ', 'T'));
 }
 
+String _toText(dynamic value) {
+  if (value == null) {
+    return '';
+  }
+  if (value is String) {
+    return value;
+  }
+  if (value is Map) {
+    return value.values.map((dynamic e) => e.toString()).join(' ');
+  }
+  return value.toString();
+}
+
 double? _toDouble(dynamic value) {
   if (value is num) {
     return value.toDouble();
@@ -669,4 +825,17 @@ bool _toBool(dynamic value) {
     return normalized == '1' || normalized == 'true' || normalized == 'yes';
   }
   return false;
+}
+
+int? _toInt(dynamic value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is num) {
+    return value.toInt();
+  }
+  if (value is String) {
+    return int.tryParse(value.trim());
+  }
+  return null;
 }
