@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/suppliers_controller.dart';
 
@@ -26,7 +27,6 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
   late final TextEditingController _supplierGroupController;
 
   List<String> _supplierGroupOptions = const <String>[];
-  String? _selectedSupplierGroup;
   bool _loading = false;
   bool _submitting = false;
   String? _errorMessage;
@@ -102,9 +102,6 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
         _supplierGroupController.text = _supplierGroupOptions.first;
       }
 
-      _selectedSupplierGroup = _supplierGroupController.text.trim().isEmpty
-          ? null
-          : _supplierGroupController.text.trim();
       _loading = false;
       _errorMessage = errorMessage;
     });
@@ -167,36 +164,12 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
 
     return Column(
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  widget.isEdit ? 'Edit Supplier' : 'Create Supplier',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              FilledButton(
-                onPressed: canSubmit && !isBusy ? _save : null,
-                child: isBusy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Save'),
-              ),
-            ],
-          ),
+        AppFormHeader(
+          title: widget.isEdit ? 'Edit Supplier' : 'Create Supplier',
+          busy: isBusy,
+          canSubmit: canSubmit,
+          onBack: () => context.pop(),
+          onSave: _save,
         ),
         Expanded(
           child: _loading
@@ -223,19 +196,7 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
                                 ),
                               ),
                             ),
-                          if (!widget.isEdit) ...<Widget>[
-                            const _FieldLabel(
-                              label: 'Supplier Code (optional)',
-                            ),
-                            TextFormField(
-                              controller: _supplierIdController,
-                              decoration: const InputDecoration(
-                                hintText: 'Auto generated if blank',
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                          ],
-                          const _FieldLabel(label: 'Supplier Name *'),
+                          const AppFieldLabel(label: 'Supplier Name *'),
                           TextFormField(
                             controller: _supplierNameController,
                             decoration: const InputDecoration(
@@ -249,33 +210,22 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Supplier Group *'),
+                          const AppFieldLabel(label: 'Supplier Group *'),
                           if (_supplierGroupOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
-                              key: ValueKey<String>(
-                                'group-${_selectedSupplierGroup ?? ''}-${_supplierGroupOptions.length}',
-                              ),
-                              initialValue: _selectedSupplierGroup,
-                              decoration: const InputDecoration(),
-                              items: _supplierGroupOptions
-                                  .map(
-                                    (String value) => DropdownMenuItem<String>(
-                                      value: value,
-                                      child: Text(value),
-                                    ),
-                                  )
-                                  .toList(growable: false),
-                              onChanged: isBusy
+                            AppSearchableMenuField(
+                              controller: _supplierGroupController,
+                              hintText: 'Supplier group',
+                              options: _supplierGroupOptions,
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
-                                        _selectedSupplierGroup = value;
                                         _supplierGroupController.text =
                                             (value ?? '').trim();
                                       });
                                     },
                               validator: (String? value) {
-                                if (value == null || value.trim().isEmpty) {
+                                if (_supplierGroupController.text.trim().isEmpty) {
                                   return 'Supplier group is required';
                                 }
                                 return null;
@@ -310,25 +260,5 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
       return source;
     }
     return <String>[normalizedCurrent, ...source];
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          letterSpacing: 1,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
   }
 }

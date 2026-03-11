@@ -31,7 +31,7 @@ class ItemCartCard extends StatelessWidget {
       height: 1.15,
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final TextStyle priceStyle = theme.textTheme.titleMedium!.copyWith(
+    final TextStyle priceStyle = theme.textTheme.titleSmall!.copyWith(
       color: theme.colorScheme.primary,
       fontWeight: FontWeight.w900,
       height: 1.0,

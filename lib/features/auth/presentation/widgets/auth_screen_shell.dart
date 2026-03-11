@@ -4,11 +4,7 @@ import '../../../../app/theme/app_theme.dart';
 import 'bcn_logo_mark.dart';
 
 class AuthScreenShell extends StatelessWidget {
-  const AuthScreenShell({
-    super.key,
-    required this.title,
-    required this.child,
-  });
+  const AuthScreenShell({super.key, required this.title, required this.child});
 
   final String title;
   final Widget child;
@@ -29,7 +25,7 @@ class AuthScreenShell extends StatelessWidget {
               child: Column(
                 children: <Widget>[
                   const SizedBox(height: 8),
-                  const BcnLogoMark(size: 66),
+                  BcnLogoMark(size: compact ? 74 : 82),
                   const SizedBox(height: 14),
                   Text(
                     title,

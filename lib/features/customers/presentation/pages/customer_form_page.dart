@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/customers_controller.dart';
 
@@ -23,13 +24,12 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
 
   late final TextEditingController _customerIdController;
   late final TextEditingController _customerNameController;
+  late final TextEditingController _customerTypeController;
   late final TextEditingController _customerGroupController;
   late final TextEditingController _territoryController;
 
   List<String> _customerGroupOptions = const <String>[];
   List<String> _territoryOptions = const <String>[];
-  String? _selectedCustomerGroup;
-  String? _selectedTerritory;
   String? _customerType;
   bool _loading = false;
   bool _submitting = false;
@@ -40,6 +40,7 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
     super.initState();
     _customerIdController = TextEditingController();
     _customerNameController = TextEditingController();
+    _customerTypeController = TextEditingController();
     _customerGroupController = TextEditingController();
     _territoryController = TextEditingController();
     _customerType = 'Company';
@@ -51,6 +52,7 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
   void dispose() {
     _customerIdController.dispose();
     _customerNameController.dispose();
+    _customerTypeController.dispose();
     _customerGroupController.dispose();
     _territoryController.dispose();
     super.dispose();
@@ -119,8 +121,12 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
         _customerIdController.text = customerId;
         _customerNameController.text = customerName;
         _customerType = customerType;
+        _customerTypeController.text = customerType;
         _customerGroupController.text = customerGroup;
         _territoryController.text = territory;
+      }
+      if (!widget.isEdit) {
+        _customerTypeController.text = _customerType ?? 'Company';
       }
 
       if (widget.isEdit &&
@@ -133,13 +139,6 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
           _territoryOptions.isNotEmpty) {
         _territoryController.text = _territoryOptions.first;
       }
-
-      _selectedCustomerGroup = _customerGroupController.text.trim().isEmpty
-          ? null
-          : _customerGroupController.text.trim();
-      _selectedTerritory = _territoryController.text.trim().isEmpty
-          ? null
-          : _territoryController.text.trim();
 
       _loading = false;
       _errorMessage = errorMessage;
@@ -209,36 +208,12 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
 
     return Column(
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  widget.isEdit ? 'Edit Customer' : 'Create Customer',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              FilledButton(
-                onPressed: canSubmit && !isBusy ? _save : null,
-                child: isBusy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Save'),
-              ),
-            ],
-          ),
+        AppFormHeader(
+          title: widget.isEdit ? 'Edit Customer' : 'Create Customer',
+          busy: isBusy,
+          canSubmit: canSubmit,
+          onBack: () => context.pop(),
+          onSave: _save,
         ),
         Expanded(
           child: _loading
@@ -265,17 +240,7 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                                 ),
                               ),
                             ),
-                          if (!widget.isEdit) ...<Widget>[
-                            const _FieldLabel(label: 'Customer ID (optional)'),
-                            TextFormField(
-                              controller: _customerIdController,
-                              decoration: const InputDecoration(
-                                hintText: 'Auto generated if blank',
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                          ],
-                          const _FieldLabel(label: 'Customer Name *'),
+                          const AppFieldLabel(label: 'Customer Name *'),
                           TextFormField(
                             controller: _customerNameController,
                             decoration: const InputDecoration(
@@ -289,61 +254,44 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Customer Type *'),
-                          DropdownButtonFormField<String>(
-                            key: ValueKey<String?>(_customerType),
-                            initialValue: _customerType,
-                            decoration: const InputDecoration(),
-                            items: customerTypeOptions
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(value),
-                                  ),
-                                )
-                                .toList(growable: false),
-                            onChanged: isBusy
+                          const AppFieldLabel(label: 'Customer Type *'),
+                          AppSearchableMenuField(
+                            controller: _customerTypeController,
+                            hintText: 'Customer type',
+                            options: customerTypeOptions,
+                            onSelected: isBusy
                                 ? null
                                 : (String? value) {
                                     setState(() {
                                       _customerType = value;
+                                      _customerTypeController.text =
+                                          (value ?? '').trim();
                                     });
                                   },
                             validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
+                              if ((_customerType ?? '').trim().isEmpty) {
                                 return 'Customer type is required';
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Customer Group *'),
+                          const AppFieldLabel(label: 'Customer Group *'),
                           if (_customerGroupOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
-                              key: ValueKey<String>(
-                                'group-${_selectedCustomerGroup ?? ''}-${_customerGroupOptions.length}',
-                              ),
-                              initialValue: _selectedCustomerGroup,
-                              decoration: const InputDecoration(),
-                              items: _customerGroupOptions
-                                  .map(
-                                    (String value) => DropdownMenuItem<String>(
-                                      value: value,
-                                      child: Text(value),
-                                    ),
-                                  )
-                                  .toList(growable: false),
-                              onChanged: isBusy
+                            AppSearchableMenuField(
+                              controller: _customerGroupController,
+                              hintText: 'Customer group',
+                              options: _customerGroupOptions,
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
-                                        _selectedCustomerGroup = value;
                                         _customerGroupController.text =
                                             (value ?? '').trim();
                                       });
                                     },
                               validator: (String? value) {
-                                if (value == null || value.trim().isEmpty) {
+                                if (_customerGroupController.text.trim().isEmpty) {
                                   return 'Customer group is required';
                                 }
                                 return null;
@@ -363,33 +311,22 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                               },
                             ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Territory *'),
+                          const AppFieldLabel(label: 'Territory *'),
                           if (_territoryOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
-                              key: ValueKey<String>(
-                                'territory-${_selectedTerritory ?? ''}-${_territoryOptions.length}',
-                              ),
-                              initialValue: _selectedTerritory,
-                              decoration: const InputDecoration(),
-                              items: _territoryOptions
-                                  .map(
-                                    (String value) => DropdownMenuItem<String>(
-                                      value: value,
-                                      child: Text(value),
-                                    ),
-                                  )
-                                  .toList(growable: false),
-                              onChanged: isBusy
+                            AppSearchableMenuField(
+                              controller: _territoryController,
+                              hintText: 'Territory',
+                              options: _territoryOptions,
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
-                                        _selectedTerritory = value;
                                         _territoryController.text =
                                             (value ?? '').trim();
                                       });
                                     },
                               validator: (String? value) {
-                                if (value == null || value.trim().isEmpty) {
+                                if (_territoryController.text.trim().isEmpty) {
                                   return 'Territory is required';
                                 }
                                 return null;
@@ -433,25 +370,5 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
       return source;
     }
     return <String>[normalizedCurrent, ...source];
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          letterSpacing: 1,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
   }
 }

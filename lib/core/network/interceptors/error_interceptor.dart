@@ -10,7 +10,7 @@ class ErrorInterceptor extends Interceptor {
     final dynamic rawData = err.response?.data;
     String message = _extractMessage(
       rawData,
-      err.message ?? 'Unexpected request error',
+      _fallbackMessageForStatus(err.response?.statusCode, err.message),
     );
     String? code;
 
@@ -94,61 +94,65 @@ class ErrorInterceptor extends Interceptor {
       return fallback;
     }
 
+    final List<String> candidates = <String>[];
+
     final String? serverMessages = normalized['_server_messages'] as String?;
     if (serverMessages != null && serverMessages.isNotEmpty) {
       try {
         final List<dynamic> parsed =
             jsonDecode(serverMessages) as List<dynamic>;
-        if (parsed.isNotEmpty) {
-          final dynamic first = parsed.first;
-          if (first is String && first.isNotEmpty) {
-            final dynamic nested = jsonDecode(first);
-            if (nested is Map<String, dynamic>) {
-              final String nestedMessage = _extractMessage(nested, '');
-              if (nestedMessage.isNotEmpty) {
-                return _sanitizeMessage(nestedMessage);
-              }
-            }
-            final String cleaned = _extractFromExceptionText(first);
-            if (cleaned.isNotEmpty) {
-              return _sanitizeMessage(cleaned);
-            }
-            return _sanitizeMessage(first);
-          }
-          if (first is Map<String, dynamic>) {
-            final String nestedMessage = _extractMessage(first, '');
-            if (nestedMessage.isNotEmpty) {
-              return _sanitizeMessage(nestedMessage);
-            }
+        for (final dynamic entry in parsed) {
+          final String nestedMessage = _extractMessage(entry, '');
+          if (nestedMessage.isNotEmpty) {
+            candidates.add(_sanitizeMessage(nestedMessage));
           }
         }
       } catch (_) {
         final String cleaned = _extractFromExceptionText(serverMessages);
         if (cleaned.isNotEmpty) {
-          return _sanitizeMessage(cleaned);
+          candidates.add(_sanitizeMessage(cleaned));
+        } else {
+          final String sanitized = _sanitizeMessage(serverMessages);
+          if (sanitized.isNotEmpty) {
+            candidates.add(sanitized);
+          }
         }
-        return _sanitizeMessage(serverMessages);
       }
     }
 
     final String directMessage = _extractMessage(normalized['message'], '');
     if (directMessage.isNotEmpty) {
-      return directMessage;
+      candidates.add(directMessage);
     }
 
     final String exceptionText = _extractMessage(normalized['exception'], '');
     if (exceptionText.isNotEmpty) {
-      return exceptionText;
+      candidates.add(exceptionText);
+    }
+
+    final String excText = _extractMessage(normalized['exc'], '');
+    if (excText.isNotEmpty) {
+      candidates.add(excText);
     }
 
     final String dataText = _extractMessage(normalized['data'], '');
     if (dataText.isNotEmpty) {
-      return dataText;
+      candidates.add(dataText);
+    }
+
+    final String titleText = _extractMessage(normalized['title'], '');
+    if (titleText.isNotEmpty) {
+      candidates.add(titleText);
     }
 
     final String excType = (normalized['exc_type'] as String? ?? '').trim();
     if (excType.isNotEmpty) {
-      return _sanitizeMessage(excType);
+      candidates.add(_sanitizeMessage(excType));
+    }
+
+    final String best = _pickBestMessage(candidates);
+    if (best.isNotEmpty) {
+      return best;
     }
 
     return fallback;
@@ -227,6 +231,8 @@ class ErrorInterceptor extends Interceptor {
         .replaceAll('&lt;', '<')
         .replaceAll('&gt;', '>')
         .replaceAll('&nbsp;', ' ');
+    text = text.replaceAll(RegExp("^[\\'\"`>\\s]+"), '');
+    text = text.replaceAll(RegExp("[\\'\"`\\s]+\$"), '');
     text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     return _normalizeLinkedMessage(text);
   }
@@ -253,6 +259,81 @@ class ErrorInterceptor extends Interceptor {
       return '$normalized Hard delete is blocked.';
     }
 
+    return normalized;
+  }
+
+  String _pickBestMessage(List<String> candidates) {
+    String best = '';
+    int bestScore = -1;
+
+    for (final String candidate in candidates) {
+      final String normalized = _sanitizeMessage(candidate);
+      if (normalized.isEmpty) {
+        continue;
+      }
+
+      final int score = _messageScore(normalized);
+      if (score > bestScore) {
+        best = normalized;
+        bestScore = score;
+      }
+    }
+
+    return best;
+  }
+
+  int _messageScore(String value) {
+    final String normalized = value.trim().toLowerCase();
+    if (normalized.isEmpty) {
+      return -1;
+    }
+
+    int score = normalized.length;
+    score += RegExp(r'[a-z0-9]').allMatches(normalized).length;
+    if (normalized.contains('default account')) {
+      score += 120;
+    }
+    if (normalized.contains('expense claim type')) {
+      score += 120;
+    }
+    if (normalized.contains('payable account')) {
+      score += 80;
+    }
+    if (normalized.contains('validation')) {
+      score += 20;
+    }
+    if (normalized.split(' ').length <= 2) {
+      score -= 120;
+    }
+    if (normalized == 'validationerror' || normalized == 'validation error') {
+      score -= 150;
+    }
+    return score;
+  }
+
+  String _fallbackMessageForStatus(int? statusCode, String? dioMessage) {
+    switch (statusCode) {
+      case 401:
+        return 'Unauthorized';
+      case 403:
+        return 'You do not have permission to perform this action.';
+      case 404:
+        return 'Resource not found';
+      case 409:
+        return 'Conflict';
+      case 417:
+        return 'ERPNext rejected the request. Please check the submitted fields.';
+      default:
+        if (statusCode != null && statusCode >= 500) {
+          return 'Server error';
+        }
+    }
+
+    final String normalized = (dioMessage ?? '').trim();
+    if (normalized.isEmpty ||
+        normalized.contains('This exception was thrown because')) {
+      return 'Unexpected request error';
+    }
     return normalized;
   }
 }

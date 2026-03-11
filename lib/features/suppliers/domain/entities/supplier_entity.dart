@@ -23,5 +23,5 @@ class SupplierEntity {
     return id;
   }
 
-  String get statusLabel => disabled ? 'Inactive' : 'Active';
+  String get statusLabel => disabled ? 'Disabled' : 'Enabled';
 }

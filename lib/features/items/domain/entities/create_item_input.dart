@@ -4,6 +4,7 @@ class CreateItemInput {
     required this.itemName,
     required this.itemGroup,
     required this.stockUom,
+    this.barcode,
     this.image,
     this.description,
     this.disabled = false,
@@ -13,12 +14,14 @@ class CreateItemInput {
     this.valuationRate,
     this.standardRate,
     this.isFixedAsset = false,
+    this.assetCategory,
   });
 
   final String? itemCode;
   final String itemName;
   final String itemGroup;
   final String stockUom;
+  final String? barcode;
   final String? image;
   final String? description;
   final bool disabled;
@@ -28,4 +31,5 @@ class CreateItemInput {
   final double? valuationRate;
   final double? standardRate;
   final bool isFixedAsset;
+  final String? assetCategory;
 }

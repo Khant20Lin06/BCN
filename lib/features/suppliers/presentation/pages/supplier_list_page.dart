@@ -18,9 +18,6 @@ class SupplierListPage extends ConsumerStatefulWidget {
 }
 
 class _SupplierListPageState extends ConsumerState<SupplierListPage> {
-  static const String _allStatusValue = '__all_status__';
-  static const String _allGroupValue = '__all_group__';
-
   late final TextEditingController _searchController;
 
   @override
@@ -100,26 +97,6 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
             controller: _searchController,
             onChanged: controller.onSearchChanged,
             hintText: 'Search by supplier code, name, or group...',
-          ),
-        ),
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: _FilterSection(
-            selectedStatus: state.selectedStatus ?? _allStatusValue,
-            selectedSupplierGroup:
-                state.selectedSupplierGroup ?? _allGroupValue,
-            supplierGroups: state.supplierGroups,
-            onStatusChanged: (String? value) {
-              controller.onStatusChanged(
-                value == null || value == _allStatusValue ? null : value,
-              );
-            },
-            onSupplierGroupChanged: (String? value) {
-              controller.onSupplierGroupChanged(
-                value == null || value == _allGroupValue ? null : value,
-              );
-            },
           ),
         ),
         const SizedBox(height: 10),
@@ -312,126 +289,6 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
     } else {
       context.showAppFailure(failure);
     }
-  }
-}
-
-class _FilterSection extends StatelessWidget {
-  const _FilterSection({
-    required this.selectedStatus,
-    required this.selectedSupplierGroup,
-    required this.supplierGroups,
-    required this.onStatusChanged,
-    required this.onSupplierGroupChanged,
-  });
-
-  static const String _allStatusValue = '__all_status__';
-  static const String _allGroupValue = '__all_group__';
-
-  final String selectedStatus;
-  final String selectedSupplierGroup;
-  final List<String> supplierGroups;
-  final ValueChanged<String?> onStatusChanged;
-  final ValueChanged<String?> onSupplierGroupChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<DropdownMenuItem<String>> statusItems =
-        const <DropdownMenuItem<String>>[
-          DropdownMenuItem<String>(
-            value: _allStatusValue,
-            child: Text('All Statuses'),
-          ),
-          DropdownMenuItem<String>(value: 'Active', child: Text('Active')),
-          DropdownMenuItem<String>(value: 'Inactive', child: Text('Inactive')),
-        ];
-    final List<DropdownMenuItem<String>> groupItems =
-        <DropdownMenuItem<String>>[
-          const DropdownMenuItem<String>(
-            value: _allGroupValue,
-            child: Text('All Groups'),
-          ),
-          ...supplierGroups.map(
-            (String group) =>
-                DropdownMenuItem<String>(value: group, child: Text(group)),
-          ),
-        ];
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final bool singleColumn = constraints.maxWidth < 560;
-        if (singleColumn) {
-          return Column(
-            children: <Widget>[
-              _FilterDropdown(
-                label: 'Status',
-                value: selectedStatus,
-                items: statusItems,
-                onChanged: onStatusChanged,
-              ),
-              const SizedBox(height: 10),
-              _FilterDropdown(
-                label: 'Supplier Group',
-                value: selectedSupplierGroup,
-                items: groupItems,
-                onChanged: onSupplierGroupChanged,
-              ),
-            ],
-          );
-        }
-
-        return Row(
-          children: <Widget>[
-            Expanded(
-              child: _FilterDropdown(
-                label: 'Status',
-                value: selectedStatus,
-                items: statusItems,
-                onChanged: onStatusChanged,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _FilterDropdown(
-                label: 'Supplier Group',
-                value: selectedSupplierGroup,
-                items: groupItems,
-                onChanged: onSupplierGroupChanged,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _FilterDropdown extends StatelessWidget {
-  const _FilterDropdown({
-    required this.label,
-    required this.value,
-    required this.items,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String value;
-  final List<DropdownMenuItem<String>> items;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return DropdownButtonFormField<String>(
-      initialValue: value,
-      decoration: InputDecoration(
-        labelText: label,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
-        ),
-      ),
-      items: items,
-      onChanged: onChanged,
-    );
   }
 }
 

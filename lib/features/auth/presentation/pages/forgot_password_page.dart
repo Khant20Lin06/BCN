@@ -59,6 +59,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   @override
   Widget build(BuildContext context) {
     final palette = context.bcnPalette;
+    final bool compact = MediaQuery.sizeOf(context).width < 390;
     return Scaffold(
       backgroundColor: palette.authPageBackground,
       body: SafeArea(
@@ -69,7 +70,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
               child: Column(
                 children: <Widget>[
-                  const BcnLogoMark(size: 66),
+                  BcnLogoMark(size: compact ? 74 : 82),
                   const SizedBox(height: 16),
                   Text(
                     'Forgot Password',

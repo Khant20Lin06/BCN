@@ -1,6 +1,7 @@
 class SalesInvoiceEntity {
   const SalesInvoiceEntity({
     required this.id,
+    required this.docstatus,
     required this.customer,
     this.postingDate,
     required this.currency,
@@ -17,6 +18,7 @@ class SalesInvoiceEntity {
   });
 
   final String id;
+  final int docstatus;
   final String customer;
   final DateTime? postingDate;
   final String currency;
@@ -30,6 +32,8 @@ class SalesInvoiceEntity {
   final List<SalesInvoiceLineEntity> items;
   final DateTime? creation;
   final DateTime? modified;
+
+  bool get isDraft => docstatus == 0;
 }
 
 class SalesInvoiceLineEntity {

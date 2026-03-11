@@ -9,8 +9,8 @@ import '../../domain/entities/item_entity.dart';
 import '../../domain/value_objects/item_query.dart';
 import '../controllers/items_controller.dart';
 import '../state/items_state.dart';
-import '../widgets/filter_chip_bar.dart';
 import '../widgets/item_cart_card.dart';
+import '../widgets/filter_chip_bar.dart';
 import '../widgets/item_list_tile.dart';
 import '../widgets/search_field.dart';
 import 'item_detail_page.dart';
@@ -90,7 +90,7 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool isTablet = constraints.maxWidth >= 600;
+        final bool isTablet = constraints.maxWidth >= 840;
 
         final Widget listPane = _ListPane(
           state: state,
@@ -106,16 +106,13 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
           onRefresh: () => ref.read(itemsControllerProvider.notifier).refresh(),
           onSearch: (String value) =>
               ref.read(itemsControllerProvider.notifier).onSearchChanged(value),
-          onItemGroupChanged: (String? group) => ref
-              .read(itemsControllerProvider.notifier)
-              .onItemGroupChanged(group),
           baseUrl: baseUrl,
-          onDisabledChanged: (bool? disabled) => ref
-              .read(itemsControllerProvider.notifier)
-              .onDisabledFilterChanged(disabled),
           onViewModeChanged: (ItemListViewMode mode) => ref
               .read(itemsControllerProvider.notifier)
               .onViewModeChanged(mode),
+          onItemGroupChanged: (String? group) => ref
+              .read(itemsControllerProvider.notifier)
+              .onItemGroupChanged(group),
           onSortChanged:
               ({required ItemSortField field, required bool ascending}) => ref
                   .read(itemsControllerProvider.notifier)
@@ -133,9 +130,12 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
           return listPane;
         }
 
+        final double listPaneWidth = (constraints.maxWidth * 0.4)
+            .clamp(360.0, 420.0);
+
         return Row(
           children: <Widget>[
-            SizedBox(width: 420, child: listPane),
+            SizedBox(width: listPaneWidth, child: listPane),
             VerticalDivider(
               width: 1,
               thickness: 1,
@@ -169,10 +169,9 @@ class _ListPane extends StatelessWidget {
     required this.onRetry,
     required this.onRefresh,
     required this.onSearch,
-    required this.onItemGroupChanged,
     required this.baseUrl,
-    required this.onDisabledChanged,
     required this.onViewModeChanged,
+    required this.onItemGroupChanged,
     required this.onSortChanged,
     required this.onSelect,
   });
@@ -188,10 +187,9 @@ class _ListPane extends StatelessWidget {
   final VoidCallback onRetry;
   final Future<void> Function() onRefresh;
   final ValueChanged<String> onSearch;
-  final ValueChanged<String?> onItemGroupChanged;
   final String baseUrl;
-  final ValueChanged<bool?> onDisabledChanged;
   final ValueChanged<ItemListViewMode> onViewModeChanged;
+  final ValueChanged<String?> onItemGroupChanged;
   final void Function({required ItemSortField field, required bool ascending})
   onSortChanged;
   final ValueChanged<String> onSelect;
@@ -241,49 +239,74 @@ class _ListPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool compactHeader = MediaQuery.sizeOf(context).width < 360;
     return Column(
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-          child: Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: onMenuTap,
-                icon: const Icon(Icons.menu_rounded),
-              ),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Items',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          child: compactHeader
+              ? Column(
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        IconButton(
+                          onPressed: onMenuTap,
+                          icon: const Icon(Icons.menu_rounded),
+                        ),
+                        const SizedBox(width: 6),
+                        const Expanded(
+                          child: Text(
+                            'Items',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (canCreate)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton.icon(
+                          onPressed: onAddTap,
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Add'),
+                        ),
+                      ),
+                  ],
+                )
+              : Row(
+                  children: <Widget>[
+                    IconButton(
+                      onPressed: onMenuTap,
+                      icon: const Icon(Icons.menu_rounded),
+                    ),
+                    const SizedBox(width: 6),
+                    const Expanded(
+                      child: Text(
+                        'Items',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (canCreate)
+                      FilledButton.icon(
+                        onPressed: onAddTap,
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Add'),
+                      ),
+                  ],
                 ),
-              ),
-              if (canCreate)
-                FilledButton.icon(
-                  onPressed: onAddTap,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
-                ),
-            ],
-          ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-          child: Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: onScanTap,
-                icon: const Icon(Icons.camera_alt_outlined),
-                tooltip: 'Scan Barcode / QR',
-              ),
-              Expanded(
-                child: SearchField(
-                  controller: searchController,
-                  onChanged: onSearch,
-                ),
-              ),
-              const SizedBox(width: 6),
-              PopupMenuButton<_SortChoice>(
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final bool compactSearch = constraints.maxWidth < 360;
+              final Widget sortButton = PopupMenuButton<_SortChoice>(
                 tooltip: 'Sort',
                 onSelected: (_SortChoice value) {
                   onSortChanged(field: value.field, ascending: value.ascending);
@@ -305,8 +328,49 @@ class _ListPane extends StatelessWidget {
                     color: Theme.of(context).iconTheme.color,
                   ),
                 ),
-              ),
-            ],
+              );
+
+              if (compactSearch) {
+                return Column(
+                  children: <Widget>[
+                    SearchField(
+                      controller: searchController,
+                      onChanged: onSearch,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        IconButton(
+                          onPressed: onScanTap,
+                          icon: const Icon(Icons.camera_alt_outlined),
+                          tooltip: 'Scan Barcode / QR',
+                        ),
+                        const Spacer(),
+                        sortButton,
+                      ],
+                    ),
+                  ],
+                );
+              }
+
+              return Row(
+                children: <Widget>[
+                  IconButton(
+                    onPressed: onScanTap,
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    tooltip: 'Scan Barcode / QR',
+                  ),
+                  Expanded(
+                    child: SearchField(
+                      controller: searchController,
+                      onChanged: onSearch,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  sortButton,
+                ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 6),
@@ -352,9 +416,7 @@ class _ListPane extends StatelessWidget {
           child: FilterChipBar(
             itemGroups: state.itemGroups,
             selectedItemGroup: state.query.itemGroup,
-            selectedDisabled: state.query.disabled,
             onItemGroupChanged: onItemGroupChanged,
-            onDisabledChanged: onDisabledChanged,
           ),
         ),
         const SizedBox(height: 10),

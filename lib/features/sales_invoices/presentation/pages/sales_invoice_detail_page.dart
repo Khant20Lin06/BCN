@@ -77,7 +77,7 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (canWrite)
+                  if (canWrite && invoice.isDraft)
                     FilledButton.tonalIcon(
                       onPressed: () async {
                         final bool? changed = await context.push<bool>(
@@ -176,7 +176,7 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
                       value: _formatDateTime(invoice.modified),
                     ),
                     const SizedBox(height: 20),
-                    if (canDelete)
+                    if (canDelete && invoice.isDraft)
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(
@@ -201,6 +201,11 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
     WidgetRef ref,
     SalesInvoiceEntity invoice,
   ) async {
+    if (!invoice.isDraft) {
+      context.showAppError('Only draft sales invoices can be deleted.');
+      return;
+    }
+
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {

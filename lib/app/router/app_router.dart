@@ -15,6 +15,12 @@ import '../../features/items/presentation/pages/item_list_page.dart';
 import '../../features/item_groups/presentation/pages/item_group_detail_page.dart';
 import '../../features/item_groups/presentation/pages/item_group_form_page.dart';
 import '../../features/item_groups/presentation/pages/item_group_list_page.dart';
+import '../../features/brands/presentation/pages/brand_detail_page.dart';
+import '../../features/brands/presentation/pages/brand_form_page.dart';
+import '../../features/brands/presentation/pages/brand_list_page.dart';
+import '../../features/warehouses/presentation/pages/warehouse_detail_page.dart';
+import '../../features/warehouses/presentation/pages/warehouse_form_page.dart';
+import '../../features/warehouses/presentation/pages/warehouse_list_page.dart';
 import '../../features/shell/presentation/pages/app_shell_page.dart';
 import '../../features/shell/presentation/pages/reports_page.dart';
 import '../../features/shell/presentation/pages/theme_customization_page.dart';
@@ -24,6 +30,15 @@ import '../../features/customers/presentation/pages/customer_list_page.dart';
 import '../../features/suppliers/presentation/pages/supplier_detail_page.dart';
 import '../../features/suppliers/presentation/pages/supplier_form_page.dart';
 import '../../features/suppliers/presentation/pages/supplier_list_page.dart';
+import '../../features/purchase_invoices/presentation/pages/purchase_invoice_detail_page.dart';
+import '../../features/purchase_invoices/presentation/pages/purchase_invoice_form_page.dart';
+import '../../features/purchase_invoices/presentation/pages/purchase_invoice_list_page.dart';
+import '../../features/mode_of_payments/presentation/pages/mode_of_payment_detail_page.dart';
+import '../../features/mode_of_payments/presentation/pages/mode_of_payment_form_page.dart';
+import '../../features/mode_of_payments/presentation/pages/mode_of_payment_list_page.dart';
+import '../../features/pos_profiles/presentation/pages/pos_profile_detail_page.dart';
+import '../../features/pos_profiles/presentation/pages/pos_profile_form_page.dart';
+import '../../features/pos_profiles/presentation/pages/pos_profile_list_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_detail_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_form_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_list_page.dart';
@@ -61,7 +76,12 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
   const String forgotPasswordPath = '/forgot-password';
   const String itemsPath = '/items';
   const String itemGroupsPath = '/item-groups';
+  const String brandsPath = '/brands';
+  const String warehousesPath = '/warehouses';
   const String suppliersPath = '/suppliers';
+  const String purchaseInvoicesPath = '/purchase-invoices';
+  const String modeOfPaymentsPath = '/mode-of-payments';
+  const String posProfilesPath = '/pos-profiles';
   const String profilePath = '/profile';
   const String customersPath = '/customers';
   const String salesInvoicesPath = '/sales-invoices';
@@ -212,6 +232,66 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             ],
           ),
           GoRoute(
+            path: brandsPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const BrandListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const BrandFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return BrandDetailPage(brandId: Uri.decodeComponent(id));
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return BrandFormPage(brandId: Uri.decodeComponent(id));
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: warehousesPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const WarehouseListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const WarehouseFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return WarehouseDetailPage(
+                    warehouseId: Uri.decodeComponent(id),
+                  );
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return WarehouseFormPage(
+                        warehouseId: Uri.decodeComponent(id),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
             path: suppliersPath,
             builder: (BuildContext context, GoRouterState state) =>
                 const SupplierListPage(),
@@ -236,6 +316,102 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                       final String id = state.pathParameters['id'] ?? '';
                       return SupplierFormPage(
                         supplierId: Uri.decodeComponent(id),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: purchaseInvoicesPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const PurchaseInvoiceListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const PurchaseInvoiceFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return PurchaseInvoiceDetailPage(
+                    purchaseInvoiceId: Uri.decodeComponent(id),
+                  );
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return PurchaseInvoiceFormPage(
+                        purchaseInvoiceId: Uri.decodeComponent(id),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: modeOfPaymentsPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const ModeOfPaymentListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const ModeOfPaymentFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return ModeOfPaymentDetailPage(
+                    modeOfPaymentId: Uri.decodeComponent(id),
+                  );
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return ModeOfPaymentFormPage(
+                        modeOfPaymentId: Uri.decodeComponent(id),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: posProfilesPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const PosProfileListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const PosProfileFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return PosProfileDetailPage(
+                    posProfileId: Uri.decodeComponent(id),
+                  );
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return PosProfileFormPage(
+                        posProfileId: Uri.decodeComponent(id),
                       );
                     },
                   ),

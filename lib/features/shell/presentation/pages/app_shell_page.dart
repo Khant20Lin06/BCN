@@ -81,8 +81,23 @@ class AppShellPage extends StatelessWidget {
     if (location.startsWith('/item-groups')) {
       return 1;
     }
+    if (location.startsWith('/brands')) {
+      return 1;
+    }
+    if (location.startsWith('/warehouses')) {
+      return 1;
+    }
     if (location.startsWith('/suppliers')) {
       return 0;
+    }
+    if (location.startsWith('/mode-of-payments')) {
+      return 3;
+    }
+    if (location.startsWith('/purchase-invoices')) {
+      return 3;
+    }
+    if (location.startsWith('/pos-profiles')) {
+      return 3;
     }
     if (location.startsWith('/customers')) {
       return 2;

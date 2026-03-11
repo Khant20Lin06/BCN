@@ -120,20 +120,27 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     return _mapSalesInvoice(data);
   }
 
-  Future<List<String>> fetchCustomerOptions() async {
-    return _fetchAllFieldOptions(
-      endpoint: ApiConstants.customerPath,
-      fieldName: 'name',
-      orderBy: 'name asc',
-    );
+  Future<List<SalesInvoiceCustomerOption>> fetchCustomerOptions() async {
+    return _fetchAllCustomerOptions(orderBy: 'customer_name asc, name asc');
   }
 
   Future<List<String>> fetchCurrencyOptions() async {
-    return _fetchAllFieldOptions(
-      endpoint: ApiConstants.currencyPath,
-      fieldName: 'name',
-      orderBy: 'name asc',
-    );
+    try {
+      return _fetchAllFieldOptions(
+        endpoint: ApiConstants.currencyPath,
+        fieldName: 'name',
+        orderBy: 'name asc',
+        filters: const <List<dynamic>>[
+          <dynamic>['Currency', 'enabled', '=', 1],
+        ],
+      );
+    } catch (_) {
+      return _fetchAllFieldOptions(
+        endpoint: ApiConstants.currencyPath,
+        fieldName: 'name',
+        orderBy: 'name asc',
+      );
+    }
   }
 
   Future<List<String>> fetchPriceListOptions() async {
@@ -629,6 +636,62 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     return result;
   }
 
+  Future<List<SalesInvoiceCustomerOption>> _fetchAllCustomerOptions({
+    required String orderBy,
+  }) async {
+    const int pageSize = 200;
+    int offset = 0;
+    final Map<String, SalesInvoiceCustomerOption> byValue =
+        <String, SalesInvoiceCustomerOption>{};
+
+    while (true) {
+      final Map<String, dynamic> json = await _apiClient.get(
+        ApiConstants.customerPath,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>['name', 'customer_name']),
+          'order_by': orderBy,
+          'limit_start': offset,
+          'limit_page_length': pageSize,
+        },
+      );
+
+      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+      final List<Map<String, dynamic>> rows = raw
+          .whereType<Map<String, dynamic>>()
+          .toList(growable: false);
+
+      for (final Map<String, dynamic> row in rows) {
+        final String value = (row['name'] as String? ?? '').trim();
+        if (value.isEmpty) {
+          continue;
+        }
+        final String customerName =
+            (row['customer_name'] as String? ?? '').trim();
+        final String label = customerName.isNotEmpty && customerName != value
+            ? '$customerName - $value'
+            : value;
+        byValue[value] = SalesInvoiceCustomerOption(
+          value: value,
+          label: label,
+        );
+      }
+
+      if (rows.length < pageSize) {
+        break;
+      }
+      offset += pageSize;
+    }
+
+    final List<SalesInvoiceCustomerOption> result = byValue.values.toList(
+      growable: false,
+    );
+    result.sort(
+      (SalesInvoiceCustomerOption a, SalesInvoiceCustomerOption b) =>
+          a.label.toLowerCase().compareTo(b.label.toLowerCase()),
+    );
+    return result;
+  }
+
   Future<Map<String, String>> _fetchAllFieldValueMap({
     required String endpoint,
     required String keyField,
@@ -700,6 +763,13 @@ class SalesInvoiceItemOption {
   final String label;
 }
 
+class SalesInvoiceCustomerOption {
+  const SalesInvoiceCustomerOption({required this.value, required this.label});
+
+  final String value;
+  final String label;
+}
+
 class SalesInvoiceLineInput {
   const SalesInvoiceLineInput({
     required this.itemCode,
@@ -756,8 +826,15 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
     break;
   }
 
+  final int docstatus = _toInt(data['docstatus']) ?? 0;
+  final String status = _resolveSalesInvoiceStatus(
+    (data['status'] as String? ?? '').trim(),
+    docstatus,
+  );
+
   return SalesInvoiceEntity(
     id: (data['name'] as String?) ?? '',
+    docstatus: docstatus,
     customer: (data['customer'] as String?) ?? '',
     postingDate: _toDate(data['posting_date']),
     currency: (data['currency'] as String? ?? '').trim(),
@@ -767,11 +844,28 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
     paymentMode: paymentMode,
     paymentAmount: paymentAmount,
     grandTotal: _toDouble(data['grand_total']) ?? 0,
-    status: (data['status'] as String?) ?? '',
+    status: status,
     items: items,
     creation: _toDate(data['creation']),
     modified: _toDate(data['modified']),
   );
+}
+
+String _resolveSalesInvoiceStatus(String rawStatus, int docstatus) {
+  final String normalized = rawStatus.trim();
+  if (docstatus == 2) {
+    return 'Cancelled';
+  }
+  if (docstatus == 1) {
+    if (normalized.isEmpty || normalized.toLowerCase() == 'draft') {
+      return 'Submitted';
+    }
+    return normalized;
+  }
+  if (normalized.isEmpty) {
+    return 'Draft';
+  }
+  return normalized;
 }
 
 DateTime? _toDate(dynamic value) {

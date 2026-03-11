@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/item_price_entity.dart';
 import '../controllers/item_prices_controller.dart';
@@ -302,36 +303,12 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
 
     return Column(
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  widget.isEdit ? 'Edit Item Price' : 'Create Item Price',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              FilledButton(
-                onPressed: canSubmit && !isBusy ? _save : null,
-                child: isBusy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Save'),
-              ),
-            ],
-          ),
+        AppFormHeader(
+          title: widget.isEdit ? 'Edit Item Price' : 'Create Item Price',
+          busy: isBusy,
+          canSubmit: canSubmit,
+          onBack: () => context.pop(),
+          onSave: _save,
         ),
         Expanded(
           child: _loading
@@ -358,18 +335,6 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                 ),
                               ),
                             ),
-                          if (!widget.isEdit) ...<Widget>[
-                            const _FieldLabel(
-                              label: 'Item Price ID (optional)',
-                            ),
-                            TextFormField(
-                              controller: _priceIdController,
-                              decoration: const InputDecoration(
-                                hintText: 'Auto generated if blank',
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                          ],
                           const _FieldLabel(label: 'Item Code *'),
                           if (widget.isEdit)
                             TextFormField(
@@ -380,41 +345,21 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                               ),
                             )
                           else if (_itemOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
+                            AppSearchableValueField(
                               key: ValueKey<String>(
                                 'item-${_selectedItemCode ?? ''}-${_itemOptions.length}',
                               ),
-                              initialValue: _selectedItemCode,
-                              isExpanded: true,
-                              decoration: const InputDecoration(),
-                              selectedItemBuilder: (BuildContext context) {
-                                return _itemOptions
-                                    .map(
-                                      (ItemPriceItemOption option) => Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(
-                                          option.label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(growable: false);
-                              },
-                              items: _itemOptions
+                              value: _selectedItemCode,
+                              hintText: 'Select item',
+                              entries: _itemOptions
                                   .map(
-                                    (ItemPriceItemOption option) =>
-                                        DropdownMenuItem<String>(
-                                          value: option.value,
-                                          child: Text(
-                                            option.label,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
+                                    (ItemPriceItemOption option) => AppMenuEntry(
+                                      value: option.value,
+                                      label: option.label,
+                                    ),
                                   )
                                   .toList(growable: false),
-                              onChanged: isBusy
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
@@ -481,26 +426,21 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'UOM *'),
                           if (_uomOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
+                            AppSearchableValueField(
                               key: ValueKey<String>(
                                 'uom-${_selectedUom ?? ''}-${_uomOptions.length}',
                               ),
-                              initialValue: _selectedUom,
-                              isExpanded: true,
-                              decoration: const InputDecoration(),
-                              items: _uomOptions
+                              value: _selectedUom,
+                              hintText: 'UOM',
+                              entries: _uomOptions
                                   .map(
-                                    (String value) => DropdownMenuItem<String>(
+                                    (String value) => AppMenuEntry(
                                       value: value,
-                                      child: Text(
-                                        value,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                      label: value,
                                     ),
                                   )
                                   .toList(growable: false),
-                              onChanged: isBusy
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
@@ -532,40 +472,21 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Price List *'),
                           if (_priceListOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
+                            AppSearchableValueField(
                               key: ValueKey<String>(
                                 'price-list-${_selectedPriceList ?? ''}-${_priceListOptions.length}',
                               ),
-                              initialValue: _selectedPriceList,
-                              isExpanded: true,
-                              decoration: const InputDecoration(),
-                              selectedItemBuilder: (BuildContext context) {
-                                return _priceListOptions
-                                    .map(
-                                      (String value) => Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(
-                                          value,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(growable: false);
-                              },
-                              items: _priceListOptions
+                              value: _selectedPriceList,
+                              hintText: 'Price List',
+                              entries: _priceListOptions
                                   .map(
-                                    (String value) => DropdownMenuItem<String>(
+                                    (String value) => AppMenuEntry(
                                       value: value,
-                                      child: Text(
-                                        value,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                      label: value,
                                     ),
                                   )
                                   .toList(growable: false),
-                              onChanged: isBusy
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
@@ -597,26 +518,21 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Currency *'),
                           if (_currencyOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
+                            AppSearchableValueField(
                               key: ValueKey<String>(
                                 'currency-${_selectedCurrency ?? ''}-${_currencyOptions.length}',
                               ),
-                              initialValue: _selectedCurrency,
-                              isExpanded: true,
-                              decoration: const InputDecoration(),
-                              items: _currencyOptions
+                              value: _selectedCurrency,
+                              hintText: 'Currency',
+                              entries: _currencyOptions
                                   .map(
-                                    (String value) => DropdownMenuItem<String>(
+                                    (String value) => AppMenuEntry(
                                       value: value,
-                                      child: Text(
-                                        value,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                      label: value,
                                     ),
                                   )
                                   .toList(growable: false),
-                              onChanged: isBusy
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
@@ -772,15 +688,6 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          letterSpacing: 1,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
+    return AppFieldLabel(label: label);
   }
 }

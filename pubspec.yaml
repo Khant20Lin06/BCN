@@ -46,5 +46,6 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
-
+  assets:
+    - assets/images/bcn-logo.png
 

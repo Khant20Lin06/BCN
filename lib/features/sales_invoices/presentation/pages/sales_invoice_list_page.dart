@@ -191,8 +191,8 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
                       _SalesInvoiceListRow(
                         invoice: invoice,
                         canRead: canRead,
-                        canWrite: canWrite,
-                        canDelete: canDelete,
+                        canWrite: canWrite && invoice.isDraft,
+                        canDelete: canDelete && invoice.isDraft,
                         onTap: canRead
                             ? () => context.push(
                                 '/sales-invoices/${Uri.encodeComponent(invoice.id)}',
@@ -203,8 +203,8 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
                           action,
                           invoice,
                           canRead: canRead,
-                          canWrite: canWrite,
-                          canDelete: canDelete,
+                          canWrite: canWrite && invoice.isDraft,
+                          canDelete: canDelete && invoice.isDraft,
                         ),
                       ),
                       if (index != state.salesInvoices.length - 1)
@@ -259,6 +259,11 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     BuildContext context,
     SalesInvoiceEntity invoice,
   ) async {
+    if (!invoice.isDraft) {
+      context.showAppError('Only draft sales invoices can be deleted.');
+      return;
+    }
+
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {

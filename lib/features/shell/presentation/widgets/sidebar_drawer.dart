@@ -36,6 +36,16 @@ class SidebarDrawer extends ConsumerWidget {
       AppModule.itemGroups,
       PermissionAction.read,
     );
+    final bool canReadBrands = AppPermissionResolver.can(
+      session,
+      AppModule.brands,
+      PermissionAction.read,
+    );
+    final bool canReadWarehouses = AppPermissionResolver.can(
+      session,
+      AppModule.warehouses,
+      PermissionAction.read,
+    );
     final bool canReadCustomers = AppPermissionResolver.can(
       session,
       AppModule.customers,
@@ -44,6 +54,21 @@ class SidebarDrawer extends ConsumerWidget {
     final bool canReadSuppliers = AppPermissionResolver.can(
       session,
       AppModule.suppliers,
+      PermissionAction.read,
+    );
+    final bool canReadPurchaseInvoices = AppPermissionResolver.can(
+      session,
+      AppModule.purchaseInvoices,
+      PermissionAction.read,
+    );
+    final bool canReadModeOfPayments = AppPermissionResolver.can(
+      session,
+      AppModule.modeOfPayments,
+      PermissionAction.read,
+    );
+    final bool canReadPosProfiles = AppPermissionResolver.can(
+      session,
+      AppModule.posProfiles,
       PermissionAction.read,
     );
     final bool canReadSalesInvoices = AppPermissionResolver.can(
@@ -106,97 +131,153 @@ class SidebarDrawer extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              if (canReadItems)
-                _NavTile(
-                  icon: Icons.inventory_2_rounded,
-                  title: 'Items',
-                  selected: location.startsWith('/items'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/items');
-                  },
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: <Widget>[
+                    if (canReadItems)
+                      _NavTile(
+                        icon: Icons.inventory_2_rounded,
+                        title: 'Items',
+                        selected: location.startsWith('/items'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/items');
+                        },
+                      ),
+                    if (canReadItemGroups)
+                      _NavTile(
+                        icon: Icons.category_outlined,
+                        title: 'Item Groups',
+                        selected: location.startsWith('/item-groups'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/item-groups');
+                        },
+                      ),
+                    if (canReadBrands)
+                      _NavTile(
+                        icon: Icons.branding_watermark_outlined,
+                        title: 'Brands',
+                        selected: location.startsWith('/brands'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/brands');
+                        },
+                      ),
+                    if (canReadWarehouses)
+                      _NavTile(
+                        icon: Icons.warehouse_outlined,
+                        title: 'Warehouses',
+                        selected: location.startsWith('/warehouses'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/warehouses');
+                        },
+                      ),
+                    if (canReadProfile)
+                      _NavTile(
+                        icon: Icons.people_alt_outlined,
+                        title: 'Profile',
+                        selected: location.startsWith('/profile'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/profile');
+                        },
+                      ),
+                    if (canReadSuppliers)
+                      _NavTile(
+                        icon: Icons.local_shipping_outlined,
+                        title: 'Suppliers',
+                        selected: location.startsWith('/suppliers'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/suppliers');
+                        },
+                      ),
+                    if (canReadPurchaseInvoices)
+                      _NavTile(
+                        icon: Icons.shopping_cart_outlined,
+                        title: 'Purchase Invoice',
+                        selected: location.startsWith('/purchase-invoices'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/purchase-invoices');
+                        },
+                      ),
+                    if (canReadModeOfPayments)
+                      _NavTile(
+                        icon: Icons.payments_outlined,
+                        title: 'Mode of Payment',
+                        selected: location.startsWith('/mode-of-payments'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/mode-of-payments');
+                        },
+                      ),
+                    if (canReadPosProfiles)
+                      _NavTile(
+                        icon: Icons.point_of_sale_outlined,
+                        title: 'POS Profiles',
+                        selected: location.startsWith('/pos-profiles'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/pos-profiles');
+                        },
+                      ),
+                    if (canReadCustomers)
+                      _NavTile(
+                        icon: Icons.groups_2_outlined,
+                        title: 'Customers',
+                        selected: location.startsWith('/customers'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/customers');
+                        },
+                      ),
+                    if (canReadSalesInvoices)
+                      _NavTile(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'Sales Invoice',
+                        selected: location.startsWith('/sales-invoices'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/sales-invoices');
+                        },
+                      ),
+                    if (canReadItemPrices)
+                      _NavTile(
+                        icon: Icons.sell_outlined,
+                        title: 'Item Price',
+                        selected: location.startsWith('/item-prices'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/item-prices');
+                        },
+                      ),
+                    if (canReadStockBalances)
+                      _NavTile(
+                        icon: Icons.warehouse_outlined,
+                        title: 'Stock Balance',
+                        selected: location.startsWith('/stock-balances'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/stock-balances');
+                        },
+                      ),
+                    if (canReadReports)
+                      _NavTile(
+                        icon: Icons.palette_outlined,
+                        title: 'Theme',
+                        selected: location.startsWith('/reports/theme'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/reports/theme');
+                        },
+                      ),
+                  ],
                 ),
-              if (canReadItemGroups)
-                _NavTile(
-                  icon: Icons.category_outlined,
-                  title: 'Item Groups',
-                  selected: location.startsWith('/item-groups'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/item-groups');
-                  },
-                ),
-              if (canReadProfile)
-                _NavTile(
-                  icon: Icons.people_alt_outlined,
-                  title: 'Profile',
-                  selected: location.startsWith('/profile'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/profile');
-                  },
-                ),
-              if (canReadSuppliers)
-                _NavTile(
-                  icon: Icons.local_shipping_outlined,
-                  title: 'Suppliers',
-                  selected: location.startsWith('/suppliers'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/suppliers');
-                  },
-                ),
-              if (canReadCustomers)
-                _NavTile(
-                  icon: Icons.groups_2_outlined,
-                  title: 'Customers',
-                  selected: location.startsWith('/customers'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/customers');
-                  },
-                ),
-              if (canReadSalesInvoices)
-                _NavTile(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'Sales Invoice',
-                  selected: location.startsWith('/sales-invoices'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/sales-invoices');
-                  },
-                ),
-              if (canReadItemPrices)
-                _NavTile(
-                  icon: Icons.sell_outlined,
-                  title: 'Item Price',
-                  selected: location.startsWith('/item-prices'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/item-prices');
-                  },
-                ),
-              if (canReadStockBalances)
-                _NavTile(
-                  icon: Icons.warehouse_outlined,
-                  title: 'Stock Balance',
-                  selected: location.startsWith('/stock-balances'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/stock-balances');
-                  },
-                ),
-              if (canReadReports)
-                _NavTile(
-                  icon: Icons.palette_outlined,
-                  title: 'Theme',
-                  selected: location.startsWith('/reports/theme'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/reports/theme');
-                  },
-                ),
-              const Spacer(),
+              ),
               _NavTile(
                 icon: Icons.logout_rounded,
                 title: 'Logout',

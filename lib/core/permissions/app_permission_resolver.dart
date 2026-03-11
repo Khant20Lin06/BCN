@@ -4,7 +4,12 @@ import 'permission_flags.dart';
 enum AppModule {
   items,
   itemGroups,
+  brands,
+  warehouses,
   suppliers,
+  purchaseInvoices,
+  modeOfPayments,
+  posProfiles,
   customers,
   salesInvoices,
   itemPrices,
@@ -20,8 +25,18 @@ extension AppModuleX on AppModule {
         return 'items';
       case AppModule.itemGroups:
         return 'item_groups';
+      case AppModule.brands:
+        return 'brands';
+      case AppModule.warehouses:
+        return 'warehouses';
       case AppModule.suppliers:
         return 'suppliers';
+      case AppModule.purchaseInvoices:
+        return 'purchase_invoices';
+      case AppModule.modeOfPayments:
+        return 'mode_of_payments';
+      case AppModule.posProfiles:
+        return 'pos_profiles';
       case AppModule.customers:
         return 'customers';
       case AppModule.salesInvoices:
@@ -43,8 +58,18 @@ extension AppModuleX on AppModule {
         return '/items';
       case AppModule.itemGroups:
         return '/item-groups';
+      case AppModule.brands:
+        return '/brands';
+      case AppModule.warehouses:
+        return '/warehouses';
       case AppModule.suppliers:
         return '/suppliers';
+      case AppModule.purchaseInvoices:
+        return '/purchase-invoices';
+      case AppModule.modeOfPayments:
+        return '/mode-of-payments';
+      case AppModule.posProfiles:
+        return '/pos-profiles';
       case AppModule.customers:
         return '/customers';
       case AppModule.salesInvoices:
@@ -66,8 +91,18 @@ extension AppModuleX on AppModule {
         return 'Items';
       case AppModule.itemGroups:
         return 'Item Groups';
+      case AppModule.brands:
+        return 'Brands';
+      case AppModule.warehouses:
+        return 'Warehouses';
       case AppModule.suppliers:
         return 'Suppliers';
+      case AppModule.purchaseInvoices:
+        return 'Purchase Invoice';
+      case AppModule.modeOfPayments:
+        return 'Mode of Payment';
+      case AppModule.posProfiles:
+        return 'POS Profiles';
       case AppModule.customers:
         return 'Customers';
       case AppModule.salesInvoices:
@@ -165,7 +200,12 @@ class AppPermissionResolver {
     for (final AppModule module in <AppModule>[
       AppModule.items,
       AppModule.itemGroups,
+      AppModule.brands,
+      AppModule.warehouses,
       AppModule.suppliers,
+      AppModule.purchaseInvoices,
+      AppModule.modeOfPayments,
+      AppModule.posProfiles,
       AppModule.customers,
       AppModule.salesInvoices,
       AppModule.itemPrices,
@@ -217,6 +257,38 @@ class AppPermissionResolver {
       );
     }
 
+    if (location == '/brands' || location.startsWith('/brands/')) {
+      if (location == '/brands/new') {
+        return const _RoutePermission(
+          AppModule.brands,
+          PermissionAction.create,
+        );
+      }
+      if (location.contains('/edit')) {
+        return const _RoutePermission(AppModule.brands, PermissionAction.write);
+      }
+      return const _RoutePermission(AppModule.brands, PermissionAction.read);
+    }
+
+    if (location == '/warehouses' || location.startsWith('/warehouses/')) {
+      if (location == '/warehouses/new') {
+        return const _RoutePermission(
+          AppModule.warehouses,
+          PermissionAction.create,
+        );
+      }
+      if (location.contains('/edit')) {
+        return const _RoutePermission(
+          AppModule.warehouses,
+          PermissionAction.write,
+        );
+      }
+      return const _RoutePermission(
+        AppModule.warehouses,
+        PermissionAction.read,
+      );
+    }
+
     if (location == '/suppliers' || location.startsWith('/suppliers/')) {
       if (location == '/suppliers/new') {
         return const _RoutePermission(
@@ -231,6 +303,65 @@ class AppPermissionResolver {
         );
       }
       return const _RoutePermission(AppModule.suppliers, PermissionAction.read);
+    }
+
+    if (location == '/purchase-invoices' ||
+        location.startsWith('/purchase-invoices/')) {
+      if (location == '/purchase-invoices/new') {
+        return const _RoutePermission(
+          AppModule.purchaseInvoices,
+          PermissionAction.create,
+        );
+      }
+      if (location.contains('/edit')) {
+        return const _RoutePermission(
+          AppModule.purchaseInvoices,
+          PermissionAction.write,
+        );
+      }
+      return const _RoutePermission(
+        AppModule.purchaseInvoices,
+        PermissionAction.read,
+      );
+    }
+
+    if (location == '/mode-of-payments' ||
+        location.startsWith('/mode-of-payments/')) {
+      if (location == '/mode-of-payments/new') {
+        return const _RoutePermission(
+          AppModule.modeOfPayments,
+          PermissionAction.create,
+        );
+      }
+      if (location.contains('/edit')) {
+        return const _RoutePermission(
+          AppModule.modeOfPayments,
+          PermissionAction.write,
+        );
+      }
+      return const _RoutePermission(
+        AppModule.modeOfPayments,
+        PermissionAction.read,
+      );
+    }
+
+    if (location == '/pos-profiles' || location.startsWith('/pos-profiles/')) {
+      if (location == '/pos-profiles/new') {
+        return const _RoutePermission(
+          AppModule.posProfiles,
+          PermissionAction.create,
+        );
+      }
+      if (location.contains('/edit')) {
+        return const _RoutePermission(
+          AppModule.posProfiles,
+          PermissionAction.write,
+        );
+      }
+      return const _RoutePermission(
+        AppModule.posProfiles,
+        PermissionAction.read,
+      );
     }
 
     if (location == '/customers' || location.startsWith('/customers/')) {
@@ -380,6 +511,36 @@ class AppPermissionResolver {
           return const PermissionFlags(select: true, read: true, report: true);
         }
         break;
+      case AppModule.brands:
+        if (hasRoleContaining('stock')) {
+          return const PermissionFlags(
+            select: true,
+            read: true,
+            create: true,
+            write: true,
+            delete: true,
+            report: true,
+          );
+        }
+        if (hasRoleContaining('sales') || hasRoleContaining('accounts')) {
+          return const PermissionFlags(select: true, read: true, report: true);
+        }
+        break;
+      case AppModule.warehouses:
+        if (hasRoleContaining('stock')) {
+          return const PermissionFlags(
+            select: true,
+            read: true,
+            create: true,
+            write: true,
+            delete: true,
+            report: true,
+          );
+        }
+        if (hasRoleContaining('sales') || hasRoleContaining('accounts')) {
+          return const PermissionFlags(select: true, read: true, report: true);
+        }
+        break;
       case AppModule.suppliers:
         if (hasRoleContaining('purchase') ||
             hasRoleContaining('buying') ||
@@ -388,6 +549,65 @@ class AppPermissionResolver {
               hasRoleContaining('manager') ||
               normalizedRoles.contains('purchase user') ||
               normalizedRoles.contains('buying user');
+          return PermissionFlags(
+            select: true,
+            read: true,
+            create: canManage,
+            write: canManage,
+            delete: hasRoleContaining('manager'),
+            report: true,
+            print: true,
+            email: true,
+            share: canManage,
+          );
+        }
+        break;
+      case AppModule.purchaseInvoices:
+        if (hasRoleContaining('purchase') ||
+            hasRoleContaining('buying') ||
+            hasRoleContaining('accounts')) {
+          final bool canManage =
+              hasRoleContaining('manager') ||
+              normalizedRoles.contains('purchase user') ||
+              normalizedRoles.contains('buying user') ||
+              normalizedRoles.contains('accounts user');
+          return PermissionFlags(
+            select: true,
+            read: true,
+            create: canManage,
+            write: canManage,
+            delete: hasRoleContaining('manager'),
+            report: true,
+            print: true,
+            email: true,
+            share: canManage,
+          );
+        }
+        break;
+      case AppModule.modeOfPayments:
+        if (hasRoleContaining('sales') || hasRoleContaining('accounts')) {
+          final bool canManage =
+              hasRoleContaining('manager') ||
+              normalizedRoles.contains('sales user') ||
+              normalizedRoles.contains('accounts user');
+          return PermissionFlags(
+            select: true,
+            read: true,
+            create: canManage,
+            write: canManage,
+            delete: false,
+            report: true,
+            print: true,
+            email: true,
+            share: canManage,
+          );
+        }
+        break;
+      case AppModule.posProfiles:
+        if (hasRoleContaining('sales') || hasRoleContaining('accounts')) {
+          final bool canManage =
+              hasRoleContaining('manager') ||
+              normalizedRoles.contains('sales user');
           return PermissionFlags(
             select: true,
             read: true,

@@ -68,60 +68,72 @@ class _MessageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final _MessageVisuals visuals = _visualsFor(message.type, theme);
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
-      child: Material(
-        color: visuals.background,
-        elevation: 8,
-        shadowColor: Colors.black.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          decoration: BoxDecoration(
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool compact = constraints.maxWidth < 380;
+        final double gap = compact ? 10 : 12;
+        final double iconSize = compact ? 20 : 22;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Material(
+            key: const ValueKey<String>('app-message-card'),
+            color: visuals.background,
+            elevation: 8,
+            shadowColor: Colors.black.withValues(alpha: 0.16),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: visuals.border),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              SizedBox(
-                width: 32,
-                child: Icon(visuals.icon, color: visuals.foreground, size: 22),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: visuals.border),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  message.message,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: visuals.foreground,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 32,
-                child: IconButton(
-                  onPressed: onClose,
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
+              padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  SizedBox(
                     width: 32,
-                    height: 32,
+                    child: Icon(
+                      visuals.icon,
+                      color: visuals.foreground,
+                      size: iconSize,
+                    ),
                   ),
-                  icon: Icon(
-                    Icons.close_rounded,
-                    color: visuals.foreground,
-                    size: 20,
+                  SizedBox(width: gap),
+                  Expanded(
+                    child: Text(
+                      message.message,
+                      textAlign: TextAlign.left,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: visuals.foreground,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                      ),
+                    ),
                   ),
-                ),
+                  SizedBox(width: gap),
+                  SizedBox(
+                    width: 32,
+                    child: IconButton(
+                      onPressed: onClose,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 32,
+                      ),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: visuals.foreground,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 

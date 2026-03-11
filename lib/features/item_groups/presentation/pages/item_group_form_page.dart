@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/item_groups_controller.dart';
 
@@ -25,7 +26,6 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
   late final TextEditingController _parentItemGroupController;
 
   List<String> _parentOptions = const <String>[];
-  String? _selectedParent;
   bool _isGroup = false;
   bool _loading = false;
   bool _submitting = false;
@@ -99,9 +99,6 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
         _isGroup = isGroup;
       }
 
-      _selectedParent = _parentItemGroupController.text.trim().isEmpty
-          ? null
-          : _parentItemGroupController.text.trim();
       _loading = false;
       _errorMessage = errorMessage;
     });
@@ -165,36 +162,12 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
 
     return Column(
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  widget.isEdit ? 'Edit Item Group' : 'Create Item Group',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              FilledButton(
-                onPressed: canSubmit && !isBusy ? _save : null,
-                child: isBusy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Save'),
-              ),
-            ],
-          ),
+        AppFormHeader(
+          title: widget.isEdit ? 'Edit Item Group' : 'Create Item Group',
+          busy: isBusy,
+          canSubmit: canSubmit,
+          onBack: () => context.pop(),
+          onSave: _save,
         ),
         Expanded(
           child: _loading
@@ -221,7 +194,7 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
                                 ),
                               ),
                             ),
-                          const _FieldLabel(label: 'Item Group Name *'),
+                          const AppFieldLabel(label: 'Item Group Name *'),
                           TextFormField(
                             controller: _itemGroupNameController,
                             decoration: const InputDecoration(
@@ -235,27 +208,16 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Parent Item Group'),
+                          const AppFieldLabel(label: 'Parent Item Group'),
                           if (_parentOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
-                              key: ValueKey<String>(
-                                'parent-${_selectedParent ?? ''}-${_parentOptions.length}',
-                              ),
-                              initialValue: _selectedParent,
-                              decoration: const InputDecoration(),
-                              items: _parentOptions
-                                  .map(
-                                    (String value) => DropdownMenuItem<String>(
-                                      value: value,
-                                      child: Text(value),
-                                    ),
-                                  )
-                                  .toList(growable: false),
-                              onChanged: isBusy
+                            AppSearchableMenuField(
+                              controller: _parentItemGroupController,
+                              hintText: 'Parent item group',
+                              options: _parentOptions,
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
-                                        _selectedParent = value;
                                         _parentItemGroupController.text =
                                             (value ?? '').trim();
                                       });
@@ -269,8 +231,10 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
                               ),
                             ),
                           const SizedBox(height: 14),
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
+                          AppFormSwitchTile(
+                            title: 'Is Group',
+                            subtitle:
+                                'Enable this if the entry should contain child groups.',
                             value: _isGroup,
                             onChanged: isBusy
                                 ? null
@@ -279,10 +243,6 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
                                       _isGroup = value;
                                     });
                                   },
-                            title: const Text('Is Group'),
-                            subtitle: const Text(
-                              'Enable this if the entry should contain child groups.',
-                            ),
                           ),
                         ],
                       ),
@@ -310,26 +270,6 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
     sorted.sort(
       (String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()),
     );
-    return sorted;
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          letterSpacing: 1,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
+      return sorted;
   }
 }

@@ -23,15 +23,16 @@ class AuthRemoteDataSource {
       <AppModule, List<String>>{
         AppModule.items: <String>['Item'],
         AppModule.itemGroups: <String>['Item Group'],
+        AppModule.brands: <String>['Brand'],
+        AppModule.warehouses: <String>['Warehouse'],
         AppModule.suppliers: <String>['Supplier'],
+        AppModule.purchaseInvoices: <String>['Purchase Invoice'],
+        AppModule.modeOfPayments: <String>['Mode of Payment'],
+        AppModule.posProfiles: <String>['POS Profile'],
         AppModule.customers: <String>['Customer'],
         AppModule.salesInvoices: <String>['Sales Invoice'],
         AppModule.itemPrices: <String>['Item Price'],
-        AppModule.stockBalances: <String>[
-          'Bin',
-          'Stock Reconciliation',
-          'Warehouse',
-        ],
+        AppModule.stockBalances: <String>['Bin', 'Stock Reconciliation'],
         AppModule.profile: <String>['User'],
       };
 
@@ -39,15 +40,16 @@ class AuthRemoteDataSource {
       <AppModule, List<String>>{
         AppModule.items: <String>['Item'],
         AppModule.itemGroups: <String>['Item Group'],
+        AppModule.brands: <String>['Brand'],
+        AppModule.warehouses: <String>['Warehouse'],
         AppModule.suppliers: <String>['Supplier'],
+        AppModule.purchaseInvoices: <String>['Purchase Invoice'],
+        AppModule.modeOfPayments: <String>['Mode of Payment'],
+        AppModule.posProfiles: <String>['POS Profile'],
         AppModule.customers: <String>['Customer'],
         AppModule.salesInvoices: <String>['Sales Invoice'],
         AppModule.itemPrices: <String>['Item Price'],
-        AppModule.stockBalances: <String>[
-          'Bin',
-          'Warehouse',
-          'Stock Reconciliation',
-        ],
+        AppModule.stockBalances: <String>['Bin', 'Stock Reconciliation'],
         AppModule.profile: <String>['User'],
       };
 

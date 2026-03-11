@@ -96,9 +96,25 @@ class ItemDetailPage extends ConsumerWidget {
               const SizedBox(height: 14),
               _ReadOnlyField(label: 'Item Name', value: item.itemName),
               const SizedBox(height: 14),
+              _ReadOnlyField(
+                label: 'Barcode',
+                value: (item.barcode ?? '').trim().isEmpty
+                    ? '-'
+                    : item.barcode!.trim(),
+              ),
+              const SizedBox(height: 14),
               _ReadOnlyField(label: 'Item Group', value: item.itemGroup),
               const SizedBox(height: 14),
               _ReadOnlyField(label: 'UOM', value: item.stockUom),
+              if (item.isFixedAsset) ...<Widget>[
+                const SizedBox(height: 14),
+                _ReadOnlyField(
+                  label: 'Asset Category',
+                  value: (item.assetCategory ?? '').trim().isEmpty
+                      ? '-'
+                      : item.assetCategory!.trim(),
+                ),
+              ],
               const SizedBox(height: 14),
               _ReadOnlyField(
                 label: 'Qty (Stock)',

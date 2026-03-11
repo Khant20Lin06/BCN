@@ -68,9 +68,9 @@ class SuppliersController extends StateNotifier<SuppliersState> {
 
       final List<List<dynamic>> filters = <List<dynamic>>[];
       final String? selectedStatus = state.selectedStatus;
-      if (selectedStatus == 'Active') {
+      if (selectedStatus == 'Enabled') {
         filters.add(<dynamic>['disabled', '=', 0]);
-      } else if (selectedStatus == 'Inactive') {
+      } else if (selectedStatus == 'Disabled') {
         filters.add(<dynamic>['disabled', '=', 1]);
       }
 

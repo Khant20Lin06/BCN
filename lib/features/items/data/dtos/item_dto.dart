@@ -10,6 +10,7 @@ class ItemDto {
     required this.itemName,
     required this.itemGroup,
     required this.stockUom,
+    this.barcode,
     this.image,
     this.description,
     this.openingStock,
@@ -17,6 +18,7 @@ class ItemDto {
     this.hasVariants,
     this.maintainStock,
     this.isFixedAsset,
+    this.assetCategory,
     this.valuationRate,
     this.standardRate,
     this.currency,
@@ -38,6 +40,8 @@ class ItemDto {
   @JsonKey(name: 'stock_uom')
   final String stockUom;
 
+  final String? barcode;
+
   @JsonKey(name: 'image')
   final String? image;
 
@@ -56,6 +60,9 @@ class ItemDto {
 
   @JsonKey(name: 'is_fixed_asset')
   final dynamic isFixedAsset;
+
+  @JsonKey(name: 'asset_category')
+  final String? assetCategory;
 
   @JsonKey(name: 'valuation_rate')
   final num? valuationRate;

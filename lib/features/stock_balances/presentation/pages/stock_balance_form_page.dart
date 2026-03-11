@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/stock_balance_entity.dart';
 import '../controllers/stock_balances_controller.dart';
@@ -267,36 +268,12 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
 
     return Column(
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  widget.isEdit ? 'Edit Stock Balance' : 'Create Stock Balance',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              FilledButton(
-                onPressed: canSubmit && !isBusy ? _save : null,
-                child: isBusy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Save'),
-              ),
-            ],
-          ),
+        AppFormHeader(
+          title: widget.isEdit ? 'Edit Stock Balance' : 'Create Stock Balance',
+          busy: isBusy,
+          canSubmit: canSubmit,
+          onBack: () => context.pop(),
+          onSave: _save,
         ),
         Expanded(
           child: _loading
@@ -323,18 +300,6 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                                 ),
                               ),
                             ),
-                          if (!widget.isEdit) ...<Widget>[
-                            const _FieldLabel(
-                              label: 'Stock Balance ID (optional)',
-                            ),
-                            TextFormField(
-                              controller: _stockBalanceIdController,
-                              decoration: const InputDecoration(
-                                hintText: 'Auto generated if blank',
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                          ],
                           const _FieldLabel(label: 'Item Code *'),
                           if (widget.isEdit)
                             TextFormField(
@@ -345,41 +310,21 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                               ),
                             )
                           else if (_itemOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
+                            AppSearchableValueField(
                               key: ValueKey<String>(
                                 'item-${_selectedItemCode ?? ''}-${_itemOptions.length}',
                               ),
-                              initialValue: _selectedItemCode,
-                              isExpanded: true,
-                              decoration: const InputDecoration(),
-                              selectedItemBuilder: (BuildContext context) {
-                                return _itemOptions
-                                    .map(
-                                      (StockItemOption option) => Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(
-                                          option.label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(growable: false);
-                              },
-                              items: _itemOptions
+                              value: _selectedItemCode,
+                              hintText: 'Item code',
+                              entries: _itemOptions
                                   .map(
-                                    (StockItemOption option) =>
-                                        DropdownMenuItem<String>(
-                                          value: option.value,
-                                          child: Text(
-                                            option.label,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
+                                    (StockItemOption option) => AppMenuEntry(
+                                      value: option.value,
+                                      label: option.label,
+                                    ),
                                   )
                                   .toList(growable: false),
-                              onChanged: isBusy
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
@@ -450,26 +395,21 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                               ),
                             )
                           else if (_warehouseOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
+                            AppSearchableValueField(
                               key: ValueKey<String>(
                                 'warehouse-${_selectedWarehouse ?? ''}-${_warehouseOptions.length}',
                               ),
-                              initialValue: _selectedWarehouse,
-                              isExpanded: true,
-                              decoration: const InputDecoration(),
-                              items: _warehouseOptions
+                              value: _selectedWarehouse,
+                              hintText: 'Warehouse',
+                              entries: _warehouseOptions
                                   .map(
-                                    (String value) => DropdownMenuItem<String>(
+                                    (String value) => AppMenuEntry(
                                       value: value,
-                                      child: Text(
-                                        value,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                      label: value,
                                     ),
                                   )
                                   .toList(growable: false),
-                              onChanged: isBusy
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
@@ -539,26 +479,21 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'UOM'),
                           if (_uomOptions.isNotEmpty)
-                            DropdownButtonFormField<String>(
+                            AppSearchableValueField(
                               key: ValueKey<String>(
                                 'uom-${_selectedUom ?? ''}-${_uomOptions.length}',
                               ),
-                              initialValue: _selectedUom,
-                              isExpanded: true,
-                              decoration: const InputDecoration(),
-                              items: _uomOptions
+                              value: _selectedUom,
+                              hintText: 'UOM',
+                              entries: _uomOptions
                                   .map(
-                                    (String value) => DropdownMenuItem<String>(
+                                    (String value) => AppMenuEntry(
                                       value: value,
-                                      child: Text(
-                                        value,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                      label: value,
                                     ),
                                   )
                                   .toList(growable: false),
-                              onChanged: isBusy
+                              onSelected: isBusy
                                   ? null
                                   : (String? value) {
                                       setState(() {
@@ -688,15 +623,6 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          letterSpacing: 1,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
+    return AppFieldLabel(label: label);
   }
 }

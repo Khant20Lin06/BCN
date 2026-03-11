@@ -15,11 +15,18 @@ class ApiConstants {
   static const String userPath = '/api/resource/User';
   static const String customerPath = '/api/resource/Customer';
   static const String supplierPath = '/api/resource/Supplier';
+  static const String brandPath = '/api/resource/Brand';
+  static const String posProfilePath = '/api/resource/POS Profile';
+  static const String purchaseInvoicePath = '/api/resource/Purchase Invoice';
   static const String salesInvoicePath = '/api/resource/Sales Invoice';
   static const String priceListPath = '/api/resource/Price List';
   static const String currencyPath = '/api/resource/Currency';
+  static const String companyPath = '/api/resource/Company';
   static const String warehousePath = '/api/resource/Warehouse';
+  static const String assetCategoryPath = '/api/resource/Asset Category';
   static const String modeOfPaymentPath = '/api/resource/Mode of Payment';
+  static const String accountPath = '/api/resource/Account';
+  static const String costCenterPath = '/api/resource/Cost Center';
   static const String customerGroupPath = '/api/resource/Customer Group';
   static const String supplierGroupPath = '/api/resource/Supplier Group';
   static const String territoryPath = '/api/resource/Territory';
@@ -54,11 +61,13 @@ class ApiConstants {
     'item_name',
     'item_group',
     'stock_uom',
+    'barcode',
     'image',
     'description',
     'opening_stock',
     'is_stock_item',
     'is_fixed_asset',
+    'asset_category',
     'disabled',
     'has_variants',
     'valuation_rate',
@@ -85,6 +94,14 @@ class ApiConstants {
     'modified',
   ];
 
+  static const List<String> brandFields = <String>[
+    'name',
+    'brand',
+    'description',
+    'creation',
+    'modified',
+  ];
+
   static const List<String> itemGroupFields = <String>[
     'name',
     'item_group_name',
@@ -94,8 +111,59 @@ class ApiConstants {
     'modified',
   ];
 
+  static const List<String> warehouseFields = <String>[
+    'name',
+    'warehouse_name',
+    'company',
+    'parent_warehouse',
+    'is_group',
+    'disabled',
+    'creation',
+    'modified',
+  ];
+
+  static const List<String> posProfileFields = <String>[
+    'name',
+    'company',
+    'warehouse',
+    'selling_price_list',
+    'currency',
+    'customer',
+    'write_off_account',
+    'write_off_cost_center',
+    'write_off_limit',
+    'disabled',
+    'creation',
+    'modified',
+  ];
+
+  static const List<String> purchaseInvoiceFields = <String>[
+    'name',
+    'supplier',
+    'company',
+    'posting_date',
+    'due_date',
+    'currency',
+    'set_warehouse',
+    'grand_total',
+    'status',
+    'docstatus',
+    'creation',
+    'modified',
+  ];
+
+  static const List<String> modeOfPaymentFields = <String>[
+    'name',
+    'mode_of_payment',
+    'type',
+    'enabled',
+    'creation',
+    'modified',
+  ];
+
   static const List<String> salesInvoiceFields = <String>[
     'name',
+    'docstatus',
     'customer',
     'posting_date',
     'currency',

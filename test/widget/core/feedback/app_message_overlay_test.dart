@@ -38,8 +38,12 @@ void main() {
     container.read(appMessageControllerProvider.notifier).showSuccess('Saved.');
     await tester.pump();
 
+    final Rect iconRect = tester.getRect(find.byIcon(Icons.check_circle_rounded));
+    final Rect textRect = tester.getRect(find.text('Saved.'));
+
     expect(find.text('Saved.'), findsOneWidget);
     expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(textRect.left, greaterThan(iconRect.right));
 
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 300));
@@ -86,5 +90,29 @@ void main() {
 
     expect(find.text('Loading...'), findsNothing);
     expect(find.text('Could not load.'), findsOneWidget);
+  });
+
+  testWidgets('compact overlay does not expand to full screen height', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await pumpOverlay(tester, container);
+
+    container.read(appMessageControllerProvider.notifier).showError('Server error');
+    await tester.pumpAndSettle();
+
+    final Size cardSize = tester.getSize(
+      find.byKey(const ValueKey<String>('app-message-card')),
+    );
+
+    expect(cardSize.height, lessThan(220));
+    expect(find.text('Server error'), findsOneWidget);
   });
 }

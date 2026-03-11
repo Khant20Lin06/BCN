@@ -110,7 +110,12 @@ class _PermissionsTable extends StatelessWidget {
         rows: <DataRow>[
           _rowForModule(session, AppModule.items),
           _rowForModule(session, AppModule.itemGroups),
+          _rowForModule(session, AppModule.brands),
+          _rowForModule(session, AppModule.warehouses),
           _rowForModule(session, AppModule.suppliers),
+          _rowForModule(session, AppModule.purchaseInvoices),
+          _rowForModule(session, AppModule.modeOfPayments),
+          _rowForModule(session, AppModule.posProfiles),
           _rowForModule(session, AppModule.customers),
           _rowForModule(session, AppModule.salesInvoices),
           _rowForModule(session, AppModule.itemPrices),

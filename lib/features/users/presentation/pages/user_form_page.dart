@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/users_controller.dart';
 
@@ -221,38 +222,14 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
 
     return Column(
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  widget.isEdit
-                      ? (widget.isProfileMode ? 'Edit Profile' : 'Edit User')
-                      : 'Create User',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              FilledButton(
-                onPressed: canSubmit && !isBusy ? _save : null,
-                child: isBusy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Save'),
-              ),
-            ],
-          ),
+        AppFormHeader(
+          title: widget.isEdit
+              ? (widget.isProfileMode ? 'Edit Profile' : 'Edit User')
+              : 'Create User',
+          busy: isBusy,
+          canSubmit: canSubmit,
+          onBack: () => context.pop(),
+          onSave: _save,
         ),
         Expanded(
           child: _loading
@@ -362,9 +339,10 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Enabled'),
+                          AppFormSwitchTile(
+                            title: 'Enabled',
+                            subtitle:
+                                'Turn this off if the user account should not be active.',
                             value: _enabled,
                             onChanged: (bool value) {
                               setState(() {
@@ -449,13 +427,7 @@ class _ImageSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          'Profile Image',
-          style: theme.textTheme.labelSmall?.copyWith(
-            letterSpacing: 1,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        const AppFieldLabel(label: 'Profile Image'),
         const SizedBox(height: 8),
         Row(
           children: <Widget>[
@@ -493,15 +465,6 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          letterSpacing: 1,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
+    return AppFieldLabel(label: label);
   }
 }

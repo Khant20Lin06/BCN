@@ -218,11 +218,22 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
             stock: stock,
             quantity: _formatQuantity(stock.actualQty),
             showDivider: showDivider,
+            canRead: canRead,
+            canWrite: canWrite,
+            canDelete: canDelete,
             onTap: canRead
                 ? () => context.push(
                     '/stock-balances/${Uri.encodeComponent(stock.id)}',
                   )
                 : null,
+            onAction: (String action) => _onAction(
+              context,
+              action,
+              stock,
+              canRead: canRead,
+              canWrite: canWrite,
+              canDelete: canDelete,
+            ),
             onLongPress: (canRead || canWrite || canDelete)
                 ? () => _showRowActions(
                     context,
@@ -254,6 +265,33 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _onAction(
+    BuildContext context,
+    String action,
+    StockBalanceEntity stock, {
+    required bool canRead,
+    required bool canWrite,
+    required bool canDelete,
+  }) async {
+    switch (action) {
+      case 'view':
+        if (canRead) {
+          context.push('/stock-balances/${Uri.encodeComponent(stock.id)}');
+        }
+        return;
+      case 'edit':
+        if (canWrite) {
+          context.push('/stock-balances/${Uri.encodeComponent(stock.id)}/edit');
+        }
+        return;
+      case 'delete':
+        if (canDelete) {
+          await _confirmDelete(context, stock);
+        }
+        return;
+    }
   }
 
   Future<void> _showRowActions(
@@ -418,6 +456,7 @@ class _TableHeader extends StatelessWidget {
               style: headerStyle,
             ),
           ),
+          const SizedBox(width: 32),
         ],
       ),
     );
@@ -429,6 +468,10 @@ class _StockBalanceRow extends StatelessWidget {
     required this.stock,
     required this.quantity,
     required this.showDivider,
+    required this.canRead,
+    required this.canWrite,
+    required this.canDelete,
+    required this.onAction,
     this.onTap,
     this.onLongPress,
   });
@@ -436,6 +479,10 @@ class _StockBalanceRow extends StatelessWidget {
   final StockBalanceEntity stock;
   final String quantity;
   final bool showDivider;
+  final bool canRead;
+  final bool canWrite;
+  final bool canDelete;
+  final ValueChanged<String> onAction;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -545,10 +592,69 @@ class _StockBalanceRow extends StatelessWidget {
                   ],
                 ),
               ),
+              SizedBox(
+                width: 32,
+                child: _StockBalanceActionButton(
+                  canRead: canRead,
+                  canWrite: canWrite,
+                  canDelete: canDelete,
+                  onAction: onAction,
+                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _StockBalanceActionButton extends StatelessWidget {
+  const _StockBalanceActionButton({
+    required this.canRead,
+    required this.canWrite,
+    required this.canDelete,
+    required this.onAction,
+  });
+
+  final bool canRead;
+  final bool canWrite;
+  final bool canDelete;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!canRead && !canWrite && !canDelete) {
+      return const SizedBox.shrink();
+    }
+
+    return PopupMenuButton<String>(
+      padding: EdgeInsets.zero,
+      tooltip: 'Actions',
+      icon: Icon(
+        Icons.more_vert_rounded,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      onSelected: onAction,
+      itemBuilder: (BuildContext context) {
+        final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
+        if (canRead) {
+          entries.add(
+            const PopupMenuItem<String>(value: 'view', child: Text('View')),
+          );
+        }
+        if (canWrite) {
+          entries.add(
+            const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+          );
+        }
+        if (canDelete) {
+          entries.add(
+            const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+          );
+        }
+        return entries;
+      },
     );
   }
 }

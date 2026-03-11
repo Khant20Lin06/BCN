@@ -166,7 +166,16 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
   }
 
   Future<List<String>> fetchCurrencyOptions() async {
-    return _fetchAllNameOptions(endpoint: ApiConstants.currencyPath);
+    try {
+      return _fetchAllNameOptions(
+        endpoint: ApiConstants.currencyPath,
+        filters: const <List<dynamic>>[
+          <dynamic>['Currency', 'enabled', '=', 1],
+        ],
+      );
+    } catch (_) {
+      return _fetchAllNameOptions(endpoint: ApiConstants.currencyPath);
+    }
   }
 
   Future<List<String>> fetchUomOptions() async {
@@ -290,6 +299,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
   Future<List<String>> _fetchAllNameOptions({
     required String endpoint,
     List<String> fallbackWhenEmpty = const <String>[],
+    List<List<dynamic>>? filters,
   }) async {
     const int pageSize = 200;
     int offset = 0;
@@ -303,6 +313,8 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
           'order_by': 'name asc',
           'limit_start': offset,
           'limit_page_length': pageSize,
+          if (filters != null && filters.isNotEmpty)
+            'filters': jsonEncode(filters),
         },
       );
 

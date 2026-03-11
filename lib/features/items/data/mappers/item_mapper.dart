@@ -16,6 +16,7 @@ class ItemMapper {
       itemName: dto.itemName,
       itemGroup: dto.itemGroup,
       stockUom: dto.stockUom,
+      barcode: dto.barcode,
       image: dto.image,
       description: dto.description,
       stockQty: dto.openingStock?.toDouble(),
@@ -23,6 +24,7 @@ class ItemMapper {
       hasVariants: _toBool(dto.hasVariants),
       maintainStock: _toBool(dto.maintainStock),
       isFixedAsset: _toBool(dto.isFixedAsset),
+      assetCategory: dto.assetCategory,
       valuationRate: dto.valuationRate?.toDouble(),
       standardRate: dto.standardRate?.toDouble(),
       currency: dto.currency,
@@ -37,6 +39,7 @@ class ItemMapper {
       itemName: item.itemName,
       itemGroup: item.itemGroup,
       stockUom: item.stockUom,
+      barcode: null,
       image: null,
       description: item.description,
       openingStock: null,
@@ -44,6 +47,7 @@ class ItemMapper {
       hasVariants: item.hasVariants,
       maintainStock: false,
       isFixedAsset: false,
+      assetCategory: null,
       valuationRate: item.valuationRate,
       standardRate: null,
       currency: null,
@@ -74,6 +78,7 @@ class ItemMapper {
       'item_name': input.itemName.trim(),
       'item_group': input.itemGroup.trim(),
       'stock_uom': input.stockUom.trim(),
+      if (input.barcode != null) 'barcode': input.barcode!.trim(),
       if (input.image != null) 'image': input.image,
       'description': input.description?.trim(),
       'disabled': input.disabled ? 1 : 0,
@@ -83,6 +88,9 @@ class ItemMapper {
       if (input.valuationRate != null) 'valuation_rate': input.valuationRate,
       if (input.standardRate != null) 'standard_rate': input.standardRate,
       'is_fixed_asset': input.isFixedAsset ? 1 : 0,
+      'asset_category': input.isFixedAsset
+          ? (input.assetCategory ?? '').trim()
+          : '',
     };
   }
 
@@ -91,6 +99,7 @@ class ItemMapper {
       'item_name': input.itemName.trim(),
       'item_group': input.itemGroup.trim(),
       'stock_uom': input.stockUom.trim(),
+      if (input.barcode != null) 'barcode': input.barcode!.trim(),
       if (input.image != null) 'image': input.image,
       'description': input.description?.trim(),
       'disabled': input.disabled ? 1 : 0,
@@ -100,6 +109,9 @@ class ItemMapper {
       if (input.valuationRate != null) 'valuation_rate': input.valuationRate,
       if (input.standardRate != null) 'standard_rate': input.standardRate,
       'is_fixed_asset': input.isFixedAsset ? 1 : 0,
+      'asset_category': input.isFixedAsset
+          ? (input.assetCategory ?? '').trim()
+          : '',
     };
   }
 

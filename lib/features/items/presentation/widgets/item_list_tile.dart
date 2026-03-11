@@ -33,7 +33,7 @@ class ItemListTile extends StatelessWidget {
       fontWeight: FontWeight.w700,
       letterSpacing: 0.2,
     );
-    final TextStyle priceStyle = theme.textTheme.titleMedium!.copyWith(
+    final TextStyle priceStyle = theme.textTheme.titleSmall!.copyWith(
       color: theme.colorScheme.primary,
       fontWeight: FontWeight.w800,
       height: 1.1,
@@ -101,7 +101,7 @@ class ItemListTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'CODE: ${itemCode.isEmpty ? '-' : itemCode}',
+                      'Item Code: ${itemCode.isEmpty ? '-' : itemCode}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: metaStyle,
