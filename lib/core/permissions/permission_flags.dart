@@ -5,6 +5,9 @@ class PermissionFlags {
     this.write = false,
     this.create = false,
     this.delete = false,
+    this.submit = false,
+    this.cancel = false,
+    this.amend = false,
     this.report = false,
     this.print = false,
     this.email = false,
@@ -20,6 +23,9 @@ class PermissionFlags {
     write: true,
     create: true,
     delete: true,
+    submit: true,
+    cancel: true,
+    amend: true,
     report: true,
     print: true,
     email: true,
@@ -33,6 +39,9 @@ class PermissionFlags {
   final bool write;
   final bool create;
   final bool delete;
+  final bool submit;
+  final bool cancel;
+  final bool amend;
   final bool report;
   final bool print;
   final bool email;
@@ -47,6 +56,9 @@ class PermissionFlags {
       write: write || other.write,
       create: create || other.create,
       delete: delete || other.delete,
+      submit: submit || other.submit,
+      cancel: cancel || other.cancel,
+      amend: amend || other.amend,
       report: report || other.report,
       print: print || other.print,
       email: email || other.email,
@@ -63,6 +75,9 @@ class PermissionFlags {
       'write': write,
       'create': create,
       'delete': delete,
+      'submit': submit,
+      'cancel': cancel,
+      'amend': amend,
       'report': report,
       'print': print,
       'email': email,
@@ -79,6 +94,9 @@ class PermissionFlags {
       write: _toBool(json['write']),
       create: _toBool(json['create']),
       delete: _toBool(json['delete']),
+      submit: _toBool(json['submit']),
+      cancel: _toBool(json['cancel']),
+      amend: _toBool(json['amend']),
       report: _toBool(json['report']),
       print: _toBool(json['print']),
       email: _toBool(json['email']),
@@ -95,6 +113,9 @@ class PermissionFlags {
       write: _toBool(row['write']),
       create: _toBool(row['create']),
       delete: _toBool(row['delete']),
+      submit: _toBool(row['submit']),
+      cancel: _toBool(row['cancel']),
+      amend: _toBool(row['amend']),
       report: _toBool(row['report']),
       print: _toBool(row['print']),
       email: _toBool(row['email']),

@@ -6,6 +6,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../domain/entities/stock_balance_entity.dart';
 import '../controllers/stock_balances_controller.dart';
 
@@ -72,6 +73,8 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
     final StockBalancesController controller = ref.read(
       stockBalancesControllerProvider.notifier,
     );
+    final String username =
+        ref.read(authControllerProvider).session?.username.trim() ?? '';
 
     List<StockItemOption> itemOptions = const <StockItemOption>[];
     List<String> warehouseOptions = const <String>[];
@@ -105,6 +108,19 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
     String actualQty = '';
     String uom = '';
     String valuationRate = '';
+
+    if (!widget.isEdit && username.isNotEmpty) {
+      try {
+        final defaultPosProfile = await ref
+            .read(posProfilesControllerProvider.notifier)
+            .getDefaultPosProfileForUser(username);
+        if (defaultPosProfile != null) {
+          warehouse = defaultPosProfile.warehouse.trim();
+        }
+      } catch (_) {
+        // Ignore missing POS Profile defaults.
+      }
+    }
 
     if (widget.isEdit) {
       try {
@@ -151,6 +167,8 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
         _actualQtyController.text = actualQty;
         _uomController.text = uom;
         _valuationRateController.text = valuationRate;
+      } else if (!widget.isEdit) {
+        _warehouseController.text = warehouse;
       }
 
       if (widget.isEdit &&

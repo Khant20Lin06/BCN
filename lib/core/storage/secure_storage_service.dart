@@ -29,6 +29,7 @@ class SecureStorageService {
         'username': session.username,
         'cookieHeader': session.cookieHeader,
         'roles': session.roles,
+        'hasDeskAccess': session.hasDeskAccess,
         'permissions': session.permissions.map(
           (String key, PermissionFlags value) =>
               MapEntry<String, Object?>(key, value.toJson()),
@@ -72,6 +73,7 @@ class SecureStorageService {
       username: map['username'] as String,
       cookieHeader: map['cookieHeader'] as String,
       roles: roles,
+      hasDeskAccess: map['hasDeskAccess'] as bool? ?? false,
       permissions: permissions,
     );
   }

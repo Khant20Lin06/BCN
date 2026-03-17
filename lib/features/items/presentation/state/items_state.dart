@@ -13,6 +13,7 @@ class ItemsState {
     required this.hasMore,
     required this.itemGroups,
     required this.viewMode,
+    this.hardDeleteBlockedItemIds = const <String>{},
     this.selectedItemId,
     this.errorMessage,
   });
@@ -33,6 +34,7 @@ class ItemsState {
   final bool hasMore;
   final List<String> itemGroups;
   final ItemListViewMode viewMode;
+  final Set<String> hardDeleteBlockedItemIds;
   final String? selectedItemId;
   final String? errorMessage;
 
@@ -43,6 +45,7 @@ class ItemsState {
     bool? hasMore,
     List<String>? itemGroups,
     ItemListViewMode? viewMode,
+    Set<String>? hardDeleteBlockedItemIds,
     String? selectedItemId,
     bool clearSelectedItem = false,
     String? errorMessage,
@@ -54,6 +57,8 @@ class ItemsState {
       hasMore: hasMore ?? this.hasMore,
       itemGroups: itemGroups ?? this.itemGroups,
       viewMode: viewMode ?? this.viewMode,
+      hardDeleteBlockedItemIds:
+          hardDeleteBlockedItemIds ?? this.hardDeleteBlockedItemIds,
       selectedItemId: clearSelectedItem
           ? null
           : (selectedItemId ?? this.selectedItemId),

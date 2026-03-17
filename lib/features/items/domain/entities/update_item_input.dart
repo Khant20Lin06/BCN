@@ -12,8 +12,6 @@ class UpdateItemInput {
     this.openingStock,
     this.valuationRate,
     this.standardRate,
-    this.isFixedAsset = false,
-    this.assetCategory,
   });
 
   final String itemName;
@@ -28,6 +26,4 @@ class UpdateItemInput {
   final double? openingStock;
   final double? valuationRate;
   final double? standardRate;
-  final bool isFixedAsset;
-  final String? assetCategory;
 }

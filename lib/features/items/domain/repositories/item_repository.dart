@@ -22,6 +22,11 @@ abstract class ItemRepository {
 
   Future<Either<Failure, void>> hardDeleteItem(String id);
 
+  Future<Either<Failure, bool>> canHardDeleteItem({
+    required String id,
+    String? itemCode,
+  });
+
   Future<Either<Failure, List<String>>> getItemGroups();
 
   Future<Either<Failure, List<String>>> getUoms();

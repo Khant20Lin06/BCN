@@ -18,12 +18,17 @@ class CustomerListPage extends ConsumerStatefulWidget {
 }
 
 class _CustomerListPageState extends ConsumerState<CustomerListPage> {
+  static const int _pageSize = 10;
   late final TextEditingController _searchController;
+  late final ScrollController _scrollController;
+  int _visibleCount = _pageSize;
+  bool _isLoadingMore = false;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
+    _scrollController = ScrollController()..addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(customersControllerProvider.notifier).loadCustomers();
     });
@@ -31,8 +36,38 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _handleScroll() {
+    if (!_scrollController.hasClients) {
+      return;
+    }
+    final double threshold = _scrollController.position.maxScrollExtent - 160;
+    if (_scrollController.position.pixels >= threshold) {
+      _loadMore();
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore) {
+      return;
+    }
+    final int totalCount = ref.read(customersControllerProvider).customers.length;
+    if (_visibleCount >= totalCount) {
+      return;
+    }
+    _isLoadingMore = true;
+    try {
+      setState(() {
+        _visibleCount += _pageSize;
+      });
+    } finally {
+      _isLoadingMore = false;
+    }
   }
 
   @override
@@ -93,7 +128,12 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: SearchField(
             controller: _searchController,
-            onChanged: controller.onSearchChanged,
+            onChanged: (String value) {
+              setState(() {
+                _visibleCount = _pageSize;
+              });
+              controller.onSearchChanged(value);
+            },
             hintText: 'Enter customer name, code, group...',
           ),
         ),
@@ -159,9 +199,19 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
       );
     }
 
+    final List<CustomerEntity> pageItems = state.customers
+        .take(_visibleCount)
+        .toList(growable: false);
+
     return RefreshIndicator(
-      onRefresh: controller.loadCustomers,
+      onRefresh: () async {
+        setState(() {
+          _visibleCount = _pageSize;
+        });
+        await controller.loadCustomers();
+      },
       child: ListView(
+        controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
         children: <Widget>[
           Container(
@@ -175,8 +225,8 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
             child: Column(
               children: <Widget>[
                 const _CustomerTableHeader(),
-                ...List<Widget>.generate(state.customers.length, (int index) {
-                  final CustomerEntity customer = state.customers[index];
+                ...List<Widget>.generate(pageItems.length, (int index) {
+                  final CustomerEntity customer = pageItems[index];
                   return Column(
                     children: <Widget>[
                       _CustomerListRow(
@@ -198,7 +248,7 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
                           canDelete: canDelete,
                         ),
                       ),
-                      if (index != state.customers.length - 1)
+                      if (index != pageItems.length - 1)
                         Divider(
                           height: 1,
                           thickness: 1,

@@ -21,12 +21,17 @@ class PurchaseInvoiceListPage extends ConsumerStatefulWidget {
 
 class _PurchaseInvoiceListPageState
     extends ConsumerState<PurchaseInvoiceListPage> {
+  static const int _pageSize = 10;
   late final TextEditingController _searchController;
+  late final ScrollController _scrollController;
+  int _visibleCount = _pageSize;
+  bool _isLoadingMore = false;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
+    _scrollController = ScrollController()..addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
           .read(purchaseInvoicesControllerProvider.notifier)
@@ -36,8 +41,41 @@ class _PurchaseInvoiceListPageState
 
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _handleScroll() {
+    if (!_scrollController.hasClients) {
+      return;
+    }
+    final double threshold = _scrollController.position.maxScrollExtent - 160;
+    if (_scrollController.position.pixels >= threshold) {
+      _loadMore();
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore) {
+      return;
+    }
+    final int totalCount = ref
+        .read(purchaseInvoicesControllerProvider)
+        .purchaseInvoices
+        .length;
+    if (_visibleCount >= totalCount) {
+      return;
+    }
+    _isLoadingMore = true;
+    try {
+      setState(() {
+        _visibleCount += _pageSize;
+      });
+    } finally {
+      _isLoadingMore = false;
+    }
   }
 
   @override
@@ -68,6 +106,21 @@ class _PurchaseInvoiceListPageState
       session,
       AppModule.purchaseInvoices,
       PermissionAction.delete,
+    );
+    final bool canSubmit = AppPermissionResolver.can(
+      session,
+      AppModule.purchaseInvoices,
+      PermissionAction.submit,
+    );
+    final bool canCancel = AppPermissionResolver.can(
+      session,
+      AppModule.purchaseInvoices,
+      PermissionAction.cancel,
+    );
+    final bool canAmend = AppPermissionResolver.can(
+      session,
+      AppModule.purchaseInvoices,
+      PermissionAction.amend,
     );
 
     return Column(
@@ -100,8 +153,13 @@ class _PurchaseInvoiceListPageState
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: SearchField(
             controller: _searchController,
-            onChanged: controller.onSearchChanged,
-            hintText: 'Search by invoice, supplier, company, or status...',
+            onChanged: (String value) {
+              setState(() {
+                _visibleCount = _pageSize;
+              });
+              controller.onSearchChanged(value);
+            },
+            hintText: 'Search by supplier, company, or status...',
           ),
         ),
         const SizedBox(height: 10),
@@ -110,8 +168,12 @@ class _PurchaseInvoiceListPageState
             context,
             state,
             canRead: canRead,
+            canCreate: canCreate,
             canWrite: canWrite,
             canDelete: canDelete,
+            canSubmit: canSubmit,
+            canCancel: canCancel,
+            canAmend: canAmend,
           ),
         ),
       ],
@@ -122,8 +184,12 @@ class _PurchaseInvoiceListPageState
     BuildContext context,
     PurchaseInvoicesState state, {
     required bool canRead,
+    required bool canCreate,
     required bool canWrite,
     required bool canDelete,
+    required bool canSubmit,
+    required bool canCancel,
+    required bool canAmend,
   }) {
     final PurchaseInvoicesController controller = ref.read(
       purchaseInvoicesControllerProvider.notifier,
@@ -169,9 +235,19 @@ class _PurchaseInvoiceListPageState
       );
     }
 
+    final List<PurchaseInvoiceEntity> pageItems = state.purchaseInvoices
+        .take(_visibleCount)
+        .toList(growable: false);
+
     return RefreshIndicator(
-      onRefresh: controller.loadPurchaseInvoices,
+      onRefresh: () async {
+        setState(() {
+          _visibleCount = _pageSize;
+        });
+        await controller.loadPurchaseInvoices();
+      },
       child: ListView(
+        controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
         children: <Widget>[
@@ -186,18 +262,21 @@ class _PurchaseInvoiceListPageState
             child: Column(
               children: <Widget>[
                 const _PurchaseInvoiceTableHeader(),
-                ...List<Widget>.generate(state.purchaseInvoices.length, (
+                ...List<Widget>.generate(pageItems.length, (
                   int index,
                 ) {
-                  final PurchaseInvoiceEntity invoice =
-                      state.purchaseInvoices[index];
+                  final PurchaseInvoiceEntity invoice = pageItems[index];
                   return Column(
                     children: <Widget>[
                       _PurchaseInvoiceListRow(
                         purchaseInvoice: invoice,
                         canRead: canRead,
                         canWrite: canWrite && invoice.isDraft,
-                        canDelete: canDelete && invoice.isDraft,
+                        canDelete: canDelete && invoice.canDeleteDirectly,
+                        canSubmit: canSubmit && invoice.isDraft,
+                        canCancel: canCancel && invoice.isSubmitted,
+                        canAmend:
+                            canCreate && canAmend && invoice.isCancelled,
                         onTap: canRead
                             ? () => context.push(
                                 '/purchase-invoices/${Uri.encodeComponent(invoice.id)}',
@@ -208,11 +287,15 @@ class _PurchaseInvoiceListPageState
                           action,
                           invoice,
                           canRead: canRead,
+                          canCreate: canCreate,
                           canWrite: canWrite,
                           canDelete: canDelete,
+                          canSubmit: canSubmit,
+                          canCancel: canCancel,
+                          canAmend: canAmend,
                         ),
                       ),
-                      if (index != state.purchaseInvoices.length - 1)
+                      if (index != pageItems.length - 1)
                         Divider(
                           height: 1,
                           thickness: 1,
@@ -236,8 +319,12 @@ class _PurchaseInvoiceListPageState
     String action,
     PurchaseInvoiceEntity purchaseInvoice, {
     required bool canRead,
+    required bool canCreate,
     required bool canWrite,
     required bool canDelete,
+    required bool canSubmit,
+    required bool canCancel,
+    required bool canAmend,
   }) async {
     switch (action) {
       case 'view':
@@ -254,8 +341,23 @@ class _PurchaseInvoiceListPageState
           );
         }
         return;
+      case 'submit':
+        if (canSubmit && purchaseInvoice.isDraft) {
+          await _confirmSubmit(context, purchaseInvoice);
+        }
+        return;
+      case 'cancel':
+        if (canCancel && purchaseInvoice.isSubmitted) {
+          await _confirmCancel(context, purchaseInvoice);
+        }
+        return;
+      case 'amend':
+        if (canCreate && canAmend && purchaseInvoice.isCancelled) {
+          context.push('/purchase-invoices/new', extra: purchaseInvoice.id);
+        }
+        return;
       case 'delete':
-        if (canDelete && purchaseInvoice.isDraft) {
+        if (canDelete && purchaseInvoice.canDeleteDirectly) {
           await _confirmDelete(context, purchaseInvoice);
         }
         return;
@@ -266,6 +368,13 @@ class _PurchaseInvoiceListPageState
     BuildContext context,
     PurchaseInvoiceEntity purchaseInvoice,
   ) async {
+    if (!purchaseInvoice.canDeleteDirectly) {
+      context.showAppError(
+        'Submitted purchase invoices must be cancelled before deletion.',
+      );
+      return;
+    }
+
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
@@ -303,6 +412,92 @@ class _PurchaseInvoiceListPageState
       context.showAppFailure(failure);
     }
   }
+
+  Future<void> _confirmSubmit(
+    BuildContext context,
+    PurchaseInvoiceEntity purchaseInvoice,
+  ) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Submit Purchase Invoice'),
+          content: Text('Submit ${purchaseInvoice.id}?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: const Text('Submit'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    final failure = await ref
+        .read(purchaseInvoicesControllerProvider.notifier)
+        .submitPurchaseInvoice(purchaseInvoice.id);
+    if (!context.mounted) {
+      return;
+    }
+
+    if (failure == null) {
+      context.showAppSuccess('Purchase invoice submitted.');
+    } else {
+      context.showAppFailure(failure);
+    }
+  }
+
+  Future<void> _confirmCancel(
+    BuildContext context,
+    PurchaseInvoiceEntity purchaseInvoice,
+  ) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Cancel Purchase Invoice'),
+          content: Text('Cancel ${purchaseInvoice.id}?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: const Text('Keep Submitted'),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: const Text('Cancel Invoice'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    final failure = await ref
+        .read(purchaseInvoicesControllerProvider.notifier)
+        .cancelPurchaseInvoice(purchaseInvoice.id);
+    if (!context.mounted) {
+      return;
+    }
+
+    if (failure == null) {
+      context.showAppSuccess(
+        'Purchase invoice cancelled. You can amend or delete it now.',
+      );
+    } else {
+      context.showAppFailure(failure);
+    }
+  }
 }
 
 class _PurchaseInvoiceTableHeader extends StatelessWidget {
@@ -325,9 +520,8 @@ class _PurchaseInvoiceTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 3, child: Text('Invoice', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Supplier', style: headerStyle)),
-          Expanded(flex: 2, child: Text('Amount', style: headerStyle)),
+          Expanded(flex: 4, child: Text('Supplier', style: headerStyle)),
+          Expanded(flex: 3, child: Text('Amount', style: headerStyle)),
           Expanded(flex: 2, child: Text('Status', style: headerStyle)),
           const SizedBox(width: 32),
         ],
@@ -342,6 +536,9 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
     required this.canRead,
     required this.canWrite,
     required this.canDelete,
+    required this.canSubmit,
+    required this.canCancel,
+    required this.canAmend,
     required this.onAction,
     this.onTap,
   });
@@ -350,13 +547,15 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
   final bool canRead;
   final bool canWrite;
   final bool canDelete;
+  final bool canSubmit;
+  final bool canCancel;
+  final bool canAmend;
   final VoidCallback? onTap;
   final ValueChanged<String> onAction;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color accentColor = _statusColor(theme, purchaseInvoice.status);
 
     return InkWell(
       onTap: onTap,
@@ -367,21 +566,14 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Expanded(
-              flex: 3,
-              child: _ColumnText(
-                title: purchaseInvoice.id,
-                subtitle: _formatDate(purchaseInvoice.postingDate),
-              ),
-            ),
-            Expanded(
-              flex: 3,
+              flex: 4,
               child: _ColumnText(
                 title: purchaseInvoice.supplier,
                 subtitle: purchaseInvoice.company,
               ),
             ),
             Expanded(
-              flex: 2,
+              flex: 3,
               child: _ColumnText(
                 title:
                     '${purchaseInvoice.currency.isEmpty ? '' : '${purchaseInvoice.currency} '}${NumberDisplay.amount(purchaseInvoice.grandTotal)}',
@@ -397,26 +589,9 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
               flex: 2,
               child: Align(
                 alignment: Alignment.topLeft,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    purchaseInvoice.status.isEmpty
-                        ? 'Draft'
-                        : purchaseInvoice.status,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: accentColor,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                child: _PurchaseInvoiceStatusChip(
+                  status: purchaseInvoice.statusLabel,
+                  textStyle: theme.textTheme.labelMedium,
                 ),
               ),
             ),
@@ -435,6 +610,21 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
                       const PopupMenuItem<String>(
                         value: 'edit',
                         child: Text('Edit'),
+                      ),
+                    if (canSubmit)
+                      const PopupMenuItem<String>(
+                        value: 'submit',
+                        child: Text('Submit'),
+                      ),
+                    if (canCancel)
+                      const PopupMenuItem<String>(
+                        value: 'cancel',
+                        child: Text('Cancel'),
+                      ),
+                    if (canAmend)
+                      const PopupMenuItem<String>(
+                        value: 'amend',
+                        child: Text('Amend'),
                       ),
                     if (canDelete)
                       const PopupMenuItem<String>(
@@ -456,28 +646,73 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
     );
   }
 
-  static String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    final DateTime local = value.toLocal();
-    final String month = local.month.toString().padLeft(2, '0');
-    final String day = local.day.toString().padLeft(2, '0');
-    return '${local.year}-$month-$day';
+}
+
+class _PurchaseInvoiceStatusChip extends StatelessWidget {
+  const _PurchaseInvoiceStatusChip({
+    required this.status,
+    this.textStyle,
+  });
+
+  final String status;
+  final TextStyle? textStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final _StatusTone tone = _resolveStatusTone(theme, status);
+    final String label = status.trim().isEmpty ? 'Draft' : status.trim();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: (textStyle ?? theme.textTheme.labelSmall)?.copyWith(
+          color: tone.foreground,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
   }
 
-  static Color _statusColor(ThemeData theme, String status) {
-    switch (status.trim().toLowerCase()) {
-      case 'submitted':
-      case 'paid':
-        return Colors.green.shade700;
-      case 'cancelled':
-      case 'canceled':
-        return Colors.red.shade700;
-      default:
-        return theme.colorScheme.primary;
+  _StatusTone _resolveStatusTone(ThemeData theme, String status) {
+    final String normalized = status.trim().toLowerCase();
+    if (normalized.contains('paid') || normalized.contains('submit')) {
+      return const _StatusTone(
+        background: Color(0xFFDFF6E8),
+        foreground: Color(0xFF136C3E),
+      );
     }
+    if (normalized.contains('cancel') || normalized.contains('overdue')) {
+      return const _StatusTone(
+        background: Color(0xFFFBE4E2),
+        foreground: Color(0xFFB03A2E),
+      );
+    }
+    if (normalized.contains('unpaid') || normalized.contains('pending')) {
+      return const _StatusTone(
+        background: Color(0xFFFFF0D9),
+        foreground: Color(0xFF9A5A00),
+      );
+    }
+    return _StatusTone(
+      background: theme.colorScheme.secondaryContainer,
+      foreground: theme.colorScheme.onSecondaryContainer,
+    );
   }
+}
+
+class _StatusTone {
+  const _StatusTone({required this.background, required this.foreground});
+
+  final Color background;
+  final Color foreground;
 }
 
 class _ColumnText extends StatelessWidget {

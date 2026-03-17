@@ -98,6 +98,42 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
     return _mapStockBalance(data, itemNameMap);
   }
 
+  Future<StockBalanceEntity?> findFirstStockBalanceForItem({
+    required Iterable<String> itemCodes,
+  }) async {
+    final List<String> candidates = itemCodes
+        .map((String value) => value.trim())
+        .where((String value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (candidates.isEmpty) {
+      return null;
+    }
+
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.stockBalancePath,
+      fields: ApiConstants.stockBalanceFields,
+      queryParameters: <String, dynamic>{
+        'filters': jsonEncode(<List<dynamic>>[
+          <dynamic>['Bin', 'item_code', 'in', candidates],
+        ]),
+        'order_by': 'modified desc',
+        'limit_page_length': 1,
+      },
+    );
+
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    final List<Map<String, dynamic>> rows = raw
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+    if (rows.isEmpty) {
+      return null;
+    }
+
+    final Map<String, String> itemNameMap = await _fetchItemNameMap(rows);
+    return _mapStockBalance(rows.first, itemNameMap);
+  }
+
   Future<List<StockItemOption>> fetchItemOptions() async {
     const int pageSize = 200;
     int offset = 0;

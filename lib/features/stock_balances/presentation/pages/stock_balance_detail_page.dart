@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
-import '../../../../core/permissions/app_permission_resolver.dart';
-import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/stock_balance_entity.dart';
 import '../controllers/stock_balances_controller.dart';
 
@@ -18,18 +16,6 @@ class StockBalanceDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(authControllerProvider).session;
-    final bool canWrite = AppPermissionResolver.can(
-      session,
-      AppModule.stockBalances,
-      PermissionAction.write,
-    );
-    final bool canDelete = AppPermissionResolver.can(
-      session,
-      AppModule.stockBalances,
-      PermissionAction.delete,
-    );
-
     final AsyncValue<StockBalanceEntity> stockAsync = ref.watch(
       stockBalanceDetailProvider(stockBalanceId),
     );
@@ -78,19 +64,6 @@ class StockBalanceDetailPage extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (canWrite)
-                    FilledButton.tonalIcon(
-                      onPressed: () async {
-                        final bool? changed = await context.push<bool>(
-                          '/stock-balances/${Uri.encodeComponent(stock.id)}/edit',
-                        );
-                        if (changed == true) {
-                          ref.invalidate(stockBalanceDetailProvider(stock.id));
-                        }
-                      },
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
-                    ),
                 ],
               ),
             ),
@@ -129,16 +102,6 @@ class StockBalanceDetailPage extends ConsumerWidget {
                       label: 'Modified',
                       value: _formatDate(stock.modified),
                     ),
-                    const SizedBox(height: 20),
-                    if (canDelete)
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: () => _confirmDelete(context, ref, stock),
-                          icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Stock Balance'),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -147,59 +110,6 @@ class StockBalanceDetailPage extends ConsumerWidget {
         );
       },
     );
-  }
-
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    StockBalanceEntity stock,
-  ) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Delete Stock Balance'),
-          content: Text('Delete ${stock.id}?'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => context.pop(true),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed != true || !context.mounted) {
-      return;
-    }
-
-    final failure = await ref
-        .read(stockBalancesControllerProvider.notifier)
-        .deleteStockBalance(
-          id: stock.id,
-          itemCode: stock.itemCode,
-          warehouse: stock.warehouse,
-          uom: stock.uom,
-          valuationRate: stock.valuationRate,
-        );
-    if (!context.mounted) {
-      return;
-    }
-
-    if (failure == null) {
-      context.showAppSuccess('Stock balance deleted.');
-    } else {
-      context.showAppFailure(failure);
-    }
-
-    if (failure == null && context.mounted) {
-      context.pop();
-    }
   }
 
   String _formatDate(DateTime? value) {

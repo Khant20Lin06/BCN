@@ -6,6 +6,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../domain/entities/item_price_entity.dart';
 import '../controllers/item_prices_controller.dart';
 
@@ -76,6 +77,8 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     final ItemPricesController controller = ref.read(
       itemPricesControllerProvider.notifier,
     );
+    final String username =
+        ref.read(authControllerProvider).session?.username.trim() ?? '';
 
     List<ItemPriceItemOption> itemOptions = const <ItemPriceItemOption>[];
     List<String> uomOptions = const <String>[];
@@ -112,6 +115,20 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     String currency = '';
     String validFrom = '';
     String rate = '';
+
+    if (!widget.isEdit && username.isNotEmpty) {
+      try {
+        final defaultPosProfile = await ref
+            .read(posProfilesControllerProvider.notifier)
+            .getDefaultPosProfileForUser(username);
+        if (defaultPosProfile != null) {
+          priceList = defaultPosProfile.priceList.trim();
+          currency = defaultPosProfile.currency.trim();
+        }
+      } catch (_) {
+        // Ignore missing POS Profile defaults.
+      }
+    }
 
     if (widget.isEdit) {
       try {
@@ -166,6 +183,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
         _currencyController.text = currency;
         _validFromController.text = validFrom;
         _rateController.text = rate;
+      } else if (!widget.isEdit) {
+        _priceListController.text = priceList;
+        _currencyController.text = currency;
       }
 
       if (widget.isEdit &&

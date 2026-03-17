@@ -21,6 +21,7 @@ class ItemDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final itemAsync = ref.watch(itemDetailProvider(itemId));
+    final itemsState = ref.watch(itemsControllerProvider);
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -55,6 +56,18 @@ class ItemDetailPage extends ConsumerWidget {
         ),
       ),
       data: (item) {
+        final hardDeleteVisibilityAsync = ref.watch(
+          itemHardDeleteVisibilityProvider(item.id),
+        );
+        final bool hardDeleteBlockedByFailure = itemsState
+            .hardDeleteBlockedItemIds
+            .contains(item.id);
+        final bool hardDeleteVisible =
+            !hardDeleteBlockedByFailure &&
+            hardDeleteVisibilityAsync.maybeWhen(
+              data: (bool canHardDelete) => canHardDelete,
+              orElse: () => false,
+            );
         final String imageUrl = _resolveImageUrl(item.image, session?.baseUrl);
         final Widget content = SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
@@ -106,15 +119,6 @@ class ItemDetailPage extends ConsumerWidget {
               _ReadOnlyField(label: 'Item Group', value: item.itemGroup),
               const SizedBox(height: 14),
               _ReadOnlyField(label: 'UOM', value: item.stockUom),
-              if (item.isFixedAsset) ...<Widget>[
-                const SizedBox(height: 14),
-                _ReadOnlyField(
-                  label: 'Asset Category',
-                  value: (item.assetCategory ?? '').trim().isEmpty
-                      ? '-'
-                      : item.assetCategory!.trim(),
-                ),
-              ],
               const SizedBox(height: 14),
               _ReadOnlyField(
                 label: 'Qty (Stock)',
@@ -132,8 +136,8 @@ class ItemDetailPage extends ConsumerWidget {
               ),
               const SizedBox(height: 14),
               _ReadOnlySwitchField(
-                label: 'Maintain Stock',
-                value: item.maintainStock,
+                label: 'Soft Deleted',
+                value: item.disabled,
               ),
               const SizedBox(height: 20),
               if (canWrite || canDelete) ...<Widget>[
@@ -147,8 +151,8 @@ class ItemDetailPage extends ConsumerWidget {
                           label: const Text('Edit'),
                         ),
                       ),
-                    if (canWrite) const SizedBox(width: 12),
-                    if (canWrite)
+                    if (canWrite && canDelete) const SizedBox(width: 12),
+                    if (canDelete)
                       Expanded(
                         child: FilledButton.tonalIcon(
                           onPressed: () =>
@@ -159,8 +163,8 @@ class ItemDetailPage extends ConsumerWidget {
                       ),
                   ],
                 ),
-                if (canDelete) const SizedBox(height: 12),
-                if (canDelete)
+                if (canDelete && hardDeleteVisible) const SizedBox(height: 12),
+                if (canDelete && hardDeleteVisible)
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
@@ -333,18 +337,19 @@ class ItemDetailPage extends ConsumerWidget {
 
     if (failure == null) {
       context.showAppSuccess('Item deleted.');
-    } else {
-      context.showAppFailure(failure);
-    }
-
-    if (failure == null) {
       ref.invalidate(itemDetailProvider(id));
+      ref.invalidate(itemHardDeleteVisibilityProvider(id));
       await ref.read(itemsControllerProvider.notifier).refresh();
       if (!embedded && context.mounted) {
         context.pop();
       }
+      return;
     }
+
+    context.showAppFailure(failure);
+    ref.invalidate(itemHardDeleteVisibilityProvider(id));
   }
+
 }
 
 class _ReadOnlyField extends StatelessWidget {

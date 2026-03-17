@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../stock_balances/presentation/controllers/stock_balances_controller.dart';
 import '../../domain/entities/item_entity.dart';
 import '../controllers/item_form_controller.dart';
 import '../controllers/items_controller.dart';
@@ -60,7 +62,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   late final TextEditingController _itemGroupController;
   late final TextEditingController _uomController;
   late final TextEditingController _barcodeController;
-  late final TextEditingController _assetCategoryController;
+  late final TextEditingController _warehouseController;
+  late final TextEditingController _actualQtyController;
   late final TextEditingController _openingStockController;
   late final TextEditingController _valuationController;
   late final TextEditingController _standardRateController;
@@ -72,10 +75,10 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   bool _disabled = false;
   bool _hasVariants = false;
   bool _maintainStock = true;
-  bool _isFixedAsset = false;
   String? _existingImage;
   String? _pickedImagePath;
   bool _removeImageRequested = false;
+  bool _inventorySnapshotLoaded = false;
 
   @override
   void initState() {
@@ -85,7 +88,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _itemGroupController = TextEditingController();
     _uomController = TextEditingController();
     _barcodeController = TextEditingController();
-    _assetCategoryController = TextEditingController();
+    _warehouseController = TextEditingController();
+    _actualQtyController = TextEditingController();
     _openingStockController = TextEditingController();
     _valuationController = TextEditingController();
     _standardRateController = TextEditingController();
@@ -106,7 +110,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _itemGroupController.dispose();
     _uomController.dispose();
     _barcodeController.dispose();
-    _assetCategoryController.dispose();
+    _warehouseController.dispose();
+    _actualQtyController.dispose();
     _openingStockController.dispose();
     _valuationController.dispose();
     _standardRateController.dispose();
@@ -114,9 +119,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImage(ImageSource source) async {
     final XFile? picked = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
+      source: source,
       imageQuality: 85,
       maxWidth: 1600,
     );
@@ -151,6 +156,34 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     setState(() {
       _barcodeController.text = value.trim();
     });
+
+    if (!widget.isEdit) {
+      if (!mounted) {
+        return;
+      }
+      context.showAppSuccess('Barcode scanned. Save the item to store it.');
+      return;
+    }
+
+    final Failure? failure = await ref
+        .read(itemFormControllerProvider.notifier)
+        .persistScannedBarcode(id: widget.itemId!, barcode: value.trim());
+
+    if (!mounted) {
+      return;
+    }
+
+    if (failure != null) {
+      context.showAppFailure(failure);
+      return;
+    }
+
+    ref.invalidate(itemDetailProvider(widget.itemId!));
+    await ref.read(itemsControllerProvider.notifier).refresh();
+    if (!mounted) {
+      return;
+    }
+    context.showAppSuccess('Barcode scanned and saved.');
   }
 
   Future<void> _save() async {
@@ -162,9 +195,6 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     final String itemGroup = _itemGroupController.text.trim();
     final String stockUom = _uomController.text.trim();
     final String? barcode = _normalizedOrNull(_barcodeController.text);
-    final String? assetCategory = _isFixedAsset
-        ? _normalizedOrNull(_assetCategoryController.text)
-        : null;
     final double? openingStock = _maintainStock
         ? _parseNullableNumber(_openingStockController.text)
         : null;
@@ -235,11 +265,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
             openingStock: openingStock,
             valuationRate: valuationRate,
             standardRate: standardRate,
-            isFixedAsset: _isFixedAsset,
-            assetCategory: assetCategory,
           )
         : await itemController.submitCreate(
-            itemCode: _normalizedOrNull(_itemCodeController.text),
+            itemCode: null,
             itemName: itemName,
             itemGroup: itemGroup,
             stockUom: stockUom,
@@ -252,8 +280,6 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
             openingStock: openingStock,
             valuationRate: valuationRate,
             standardRate: standardRate,
-            isFixedAsset: _isFixedAsset,
-            assetCategory: assetCategory,
           );
 
     if (!mounted) {
@@ -283,7 +309,10 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _itemGroupController.text = item.itemGroup;
     _uomController.text = item.stockUom;
     _barcodeController.text = (item.barcode ?? '').trim();
-    _assetCategoryController.text = (item.assetCategory ?? '').trim();
+    _warehouseController.text = '-';
+    _actualQtyController.text = _formatNumber(item.stockQty) == ''
+        ? '0'
+        : _formatNumber(item.stockQty);
     _openingStockController.text = _formatNumber(item.stockQty);
     _valuationController.text = _formatNumber(item.valuationRate);
     _standardRateController.text = _formatNumber(item.standardRate);
@@ -292,10 +321,41 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _disabled = item.disabled;
     _hasVariants = item.hasVariants;
     _maintainStock = item.maintainStock;
-    _isFixedAsset = item.isFixedAsset;
     _pickedImagePath = null;
     _removeImageRequested = false;
     _hydratedFromItem = true;
+  }
+
+  Future<void> _loadInventorySnapshot(ItemEntity item) async {
+    if (!widget.isEdit || _inventorySnapshotLoaded) {
+      return;
+    }
+    _inventorySnapshotLoaded = true;
+
+    try {
+      final stock = await ref
+          .read(stockBalancesControllerProvider.notifier)
+          .findFirstStockBalanceForItem(
+            itemCodes: <String>[
+              item.id,
+              item.itemCode ?? '',
+              item.itemName,
+            ],
+          );
+      if (!mounted || stock == null) {
+        return;
+      }
+      setState(() {
+        _warehouseController.text = stock.warehouse.trim().isEmpty
+            ? '-'
+            : stock.warehouse.trim();
+        _actualQtyController.text = _formatNumber(stock.actualQty).isEmpty
+            ? '0'
+            : _formatNumber(stock.actualQty);
+      });
+    } catch (_) {
+      // Keep fallback values when stock snapshot is unavailable.
+    }
   }
 
   void _adjustOpeningStock(int delta) {
@@ -388,6 +448,11 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       AppModule.items,
       isEdit: widget.isEdit,
     );
+    final bool canDelete = AppPermissionResolver.can(
+      session,
+      AppModule.items,
+      PermissionAction.delete,
+    );
     final bool isBusy =
         formState.status == ItemFormStatus.loading ||
         formState.status == ItemFormStatus.submitting ||
@@ -402,6 +467,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
         setState(() {
           _hydrate(item);
         });
+        unawaited(_loadInventorySnapshot(item));
       });
     }
 
@@ -508,25 +574,25 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               session?.baseUrl,
                             ),
                             isUploading: _uploadingImage,
-                            onPickImage: _pickImage,
+                            onPickFromGallery: () => _pickImage(ImageSource.gallery),
+                            onPickFromCamera: () => _pickImage(ImageSource.camera),
                             onRemoveImage:
                                 _pickedImagePath != null ||
                                     (_existingImage ?? '').trim().isNotEmpty
                                 ? _removeImage
                                 : null,
                           ),
+                          const SizedBox(height: 20),
+                          const _SectionTitle(title: 'Basic Information'),
                           if (widget.isEdit) ...<Widget>[
-                            const SizedBox(height: 20),
-                            const _SectionTitle(title: 'Basic Information'),
-                          ] else
-                            const SizedBox(height: 12),
-                          const _FieldLabel(label: 'Item Code'),
-                          TextFormField(
-                            controller: _itemCodeController,
-                            readOnly: widget.isEdit,
-                            decoration: const InputDecoration(),
-                          ),
-                          const SizedBox(height: 14),
+                            const _FieldLabel(label: 'Item Code'),
+                            TextFormField(
+                              controller: _itemCodeController,
+                              readOnly: true,
+                              decoration: const InputDecoration(),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
                           const _FieldLabel(label: 'Item Name *'),
                           TextFormField(
                             controller: _itemNameController,
@@ -553,21 +619,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               ),
                             ),
                           ),
-                          if (widget.isEdit) ...<Widget>[
-                            const SizedBox(height: 14),
-                            const _FieldLabel(label: 'Description'),
-                            TextFormField(
-                              controller: _descriptionController,
-                              minLines: 3,
-                              maxLines: 5,
-                              decoration: const InputDecoration(
-                                hintText: 'Optional description',
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            const _SectionTitle(title: 'Classification'),
-                          ] else
-                            const SizedBox(height: 14),
+                          const SizedBox(height: 20),
+                          const _SectionTitle(title: 'Classification'),
                           const _FieldLabel(label: 'Item Group *'),
                           _SearchableMenuField(
                             controller: _itemGroupController,
@@ -595,89 +648,70 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               return null;
                             },
                           ),
-                          if (widget.isEdit) ...<Widget>[
+                          if (!widget.isEdit) ...<Widget>[
                             const SizedBox(height: 20),
                             const _SectionTitle(title: 'Inventory & Pricing'),
-                          ] else
-                            const SizedBox(height: 20),
-                          _InlineCheckboxField(
-                            label: 'Maintain Stock',
-                            value: _maintainStock,
-                            onChanged: (bool value) {
-                              setState(() {
-                                _maintainStock = value;
-                                if (!value) {
-                                  _openingStockController.clear();
-                                }
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          if (_maintainStock) ...<Widget>[
-                            const _FieldLabel(label: 'Opening Stock'),
-                            _StepperNumberField(
-                              controller: _openingStockController,
-                              hintText: '0',
-                              onDecrease: () => _adjustOpeningStock(-1),
-                              onIncrease: () => _adjustOpeningStock(1),
-                            ),
-                            const SizedBox(height: 14),
-                          ],
-                          const _FieldLabel(label: 'Valuation Rate'),
-                          TextFormField(
-                            controller: _valuationController,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                            decoration: const InputDecoration(
-                              hintText: '0.00',
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Standard Selling Price'),
-                          TextFormField(
-                            controller: _standardRateController,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                            decoration: const InputDecoration(
-                              hintText: '0.00',
-                            ),
-                          ),
-                          if (widget.isEdit) ...<Widget>[
-                            const SizedBox(height: 20),
-                            const _SectionTitle(title: 'Asset'),
                             _InlineCheckboxField(
-                              label: 'Is Fixed Asset',
-                              value: _isFixedAsset,
+                              label: 'Maintain Stock',
+                              value: _maintainStock,
                               onChanged: (bool value) {
                                 setState(() {
-                                  _isFixedAsset = value;
+                                  _maintainStock = value;
                                   if (!value) {
-                                    _assetCategoryController.clear();
+                                    _openingStockController.clear();
                                   }
                                 });
                               },
                             ),
-                            if (_isFixedAsset) ...<Widget>[
-                              const SizedBox(height: 14),
-                              const _FieldLabel(label: 'Asset Category *'),
-                              _SearchableMenuField(
-                                controller: _assetCategoryController,
-                                hintText: 'Search asset category',
-                                options: formState.assetCategories,
-                                validator: (String? value) {
-                                  if (_isFixedAsset &&
-                                      (value == null ||
-                                          value.trim().isEmpty)) {
-                                    return 'Asset Category is required.';
-                                  }
-                                  return null;
-                                },
+                            const SizedBox(height: 12),
+                            if (_maintainStock) ...<Widget>[
+                              const _FieldLabel(label: 'Opening Stock'),
+                              _StepperNumberField(
+                                controller: _openingStockController,
+                                hintText: '0',
+                                onDecrease: () => _adjustOpeningStock(-1),
+                                onIncrease: () => _adjustOpeningStock(1),
                               ),
+                              const SizedBox(height: 14),
                             ],
+                            const _FieldLabel(label: 'Valuation Rate'),
+                            TextFormField(
+                              controller: _valuationController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                hintText: '0.00',
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const _FieldLabel(label: 'Standard Selling Price'),
+                            TextFormField(
+                              controller: _standardRateController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                hintText: '0.00',
+                              ),
+                            ),
+                          ],
+                          if (widget.isEdit && canDelete) ...<Widget>[
+                            const SizedBox(height: 20),
+                            const _SectionTitle(title: 'Status'),
+                            AppFormSwitchTile(
+                              title: 'Soft Deleted',
+                              subtitle:
+                                  'Turn this on to disable the item without permanently deleting it.',
+                              value: _disabled,
+                              onChanged: (bool value) {
+                                setState(() {
+                                  _disabled = value;
+                                });
+                              },
+                            ),
                           ],
                         ],
                       ),
@@ -861,14 +895,16 @@ class _ItemImageSection extends StatelessWidget {
     required this.imagePath,
     required this.imageUrl,
     required this.isUploading,
-    required this.onPickImage,
+    required this.onPickFromGallery,
+    required this.onPickFromCamera,
     this.onRemoveImage,
   });
 
   final String? imagePath;
   final String imageUrl;
   final bool isUploading;
-  final VoidCallback onPickImage;
+  final VoidCallback onPickFromGallery;
+  final VoidCallback onPickFromCamera;
   final VoidCallback? onRemoveImage;
 
   @override
@@ -921,7 +957,8 @@ class _ItemImageSection extends StatelessWidget {
                     const SizedBox(height: 14),
                     _ImageSectionContent(
                       isUploading: isUploading,
-                      onPickImage: onPickImage,
+                      onPickFromGallery: onPickFromGallery,
+                      onPickFromCamera: onPickFromCamera,
                       onRemoveImage: onRemoveImage,
                     ),
                   ],
@@ -933,7 +970,8 @@ class _ItemImageSection extends StatelessWidget {
                     Expanded(
                       child: _ImageSectionContent(
                         isUploading: isUploading,
-                        onPickImage: onPickImage,
+                        onPickFromGallery: onPickFromGallery,
+                        onPickFromCamera: onPickFromCamera,
                         onRemoveImage: onRemoveImage,
                       ),
                     ),
@@ -969,12 +1007,14 @@ class _ItemImageSection extends StatelessWidget {
 class _ImageSectionContent extends StatelessWidget {
   const _ImageSectionContent({
     required this.isUploading,
-    required this.onPickImage,
+    required this.onPickFromGallery,
+    required this.onPickFromCamera,
     required this.onRemoveImage,
   });
 
   final bool isUploading;
-  final VoidCallback onPickImage;
+  final VoidCallback onPickFromGallery;
+  final VoidCallback onPickFromCamera;
   final VoidCallback? onRemoveImage;
 
   @override
@@ -999,9 +1039,14 @@ class _ImageSectionContent extends StatelessWidget {
           runSpacing: 8,
           children: <Widget>[
             FilledButton.icon(
-              onPressed: isUploading ? null : onPickImage,
+              onPressed: isUploading ? null : onPickFromGallery,
               icon: const Icon(Icons.photo_library_outlined),
               label: Text(isUploading ? 'Uploading...' : 'Upload'),
+            ),
+            OutlinedButton.icon(
+              onPressed: isUploading ? null : onPickFromCamera,
+              icon: const Icon(Icons.camera_alt_outlined),
+              label: const Text('Camera'),
             ),
             if (onRemoveImage != null)
               OutlinedButton.icon(

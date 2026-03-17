@@ -1,11 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'dart:convert';
-
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/network/frappe_file_upload_service.dart';
-import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/utils/either.dart';
 import '../../domain/entities/create_item_input.dart';
 import '../../domain/entities/update_item_input.dart';
@@ -31,7 +27,6 @@ final itemFormControllerProvider =
         getItemDetailUseCase: ref.watch(getItemDetailUseCaseProvider),
         createItemUseCase: ref.watch(createItemUseCaseProvider),
         updateItemUseCase: ref.watch(updateItemUseCaseProvider),
-        apiClient: ref.watch(frappeApiClientProvider),
         fileUploadService: FrappeFileUploadService(
           ref.watch(frappeApiClientProvider),
         ),
@@ -45,14 +40,12 @@ class ItemFormController extends StateNotifier<ItemFormState> {
     required GetItemDetailUseCase getItemDetailUseCase,
     required CreateItemUseCase createItemUseCase,
     required UpdateItemUseCase updateItemUseCase,
-    required FrappeApiClient apiClient,
     required FrappeFileUploadService fileUploadService,
   }) : _getItemGroupsUseCase = getItemGroupsUseCase,
        _getUomsUseCase = getUomsUseCase,
        _getItemDetailUseCase = getItemDetailUseCase,
        _createItemUseCase = createItemUseCase,
        _updateItemUseCase = updateItemUseCase,
-       _apiClient = apiClient,
        _fileUploadService = fileUploadService,
        super(const ItemFormState.initial());
 
@@ -61,7 +54,6 @@ class ItemFormController extends StateNotifier<ItemFormState> {
   final GetItemDetailUseCase _getItemDetailUseCase;
   final CreateItemUseCase _createItemUseCase;
   final UpdateItemUseCase _updateItemUseCase;
-  final FrappeApiClient _apiClient;
   final FrappeFileUploadService _fileUploadService;
 
   Future<Either<Failure, String>> uploadItemImage({
@@ -91,7 +83,6 @@ class ItemFormController extends StateNotifier<ItemFormState> {
 
     List<String> groups = const <String>[];
     List<String> uoms = const <String>[];
-    List<String> assetCategories = const <String>[];
     String? error;
 
     groupsResult.fold(
@@ -102,12 +93,6 @@ class ItemFormController extends StateNotifier<ItemFormState> {
       (Failure failure) => error = failure.message,
       (value) => uoms = value,
     );
-
-    try {
-      assetCategories = await _fetchAllNameOptions(ApiConstants.assetCategoryPath);
-    } catch (_) {
-      assetCategories = const <String>[];
-    }
 
     if (itemId != null) {
       final detailResult = await _getItemDetailUseCase.execute(itemId);
@@ -121,7 +106,6 @@ class ItemFormController extends StateNotifier<ItemFormState> {
           item: item,
           itemGroups: groups,
           uoms: uoms,
-          assetCategories: assetCategories,
           errorMessage: error,
         ),
       );
@@ -132,7 +116,6 @@ class ItemFormController extends StateNotifier<ItemFormState> {
       status: error == null ? ItemFormStatus.ready : ItemFormStatus.error,
       itemGroups: groups,
       uoms: uoms,
-      assetCategories: assetCategories,
       errorMessage: error,
     );
   }
@@ -151,8 +134,6 @@ class ItemFormController extends StateNotifier<ItemFormState> {
     required double? openingStock,
     required double? valuationRate,
     required double? standardRate,
-    required bool isFixedAsset,
-    required String? assetCategory,
   }) async {
     state = state.copyWith(
       status: ItemFormStatus.submitting,
@@ -174,8 +155,6 @@ class ItemFormController extends StateNotifier<ItemFormState> {
         openingStock: openingStock,
         valuationRate: valuationRate,
         standardRate: standardRate,
-        isFixedAsset: isFixedAsset,
-        assetCategory: assetCategory,
       ),
     );
 
@@ -211,8 +190,6 @@ class ItemFormController extends StateNotifier<ItemFormState> {
     required double? openingStock,
     required double? valuationRate,
     required double? standardRate,
-    required bool isFixedAsset,
-    required String? assetCategory,
   }) async {
     state = state.copyWith(
       status: ItemFormStatus.submitting,
@@ -234,8 +211,6 @@ class ItemFormController extends StateNotifier<ItemFormState> {
         openingStock: openingStock,
         valuationRate: valuationRate,
         standardRate: standardRate,
-        isFixedAsset: isFixedAsset,
-        assetCategory: assetCategory,
       ),
     );
 
@@ -257,40 +232,57 @@ class ItemFormController extends StateNotifier<ItemFormState> {
     );
   }
 
-  Future<List<String>> _fetchAllNameOptions(String endpoint) async {
-    const int pageSize = 200;
-    int offset = 0;
-    final Set<String> values = <String>{};
-
-    while (true) {
-      final Map<String, dynamic> json = await _apiClient.get(
-        endpoint,
-        queryParameters: <String, dynamic>{
-          'fields': jsonEncode(<String>['name']),
-          'order_by': 'name asc',
-          'limit_start': offset,
-          'limit_page_length': pageSize,
-        },
+  Future<Failure?> persistScannedBarcode({
+    required String id,
+    required String barcode,
+  }) async {
+    final item = state.item;
+    if (item == null) {
+      return const ValidationFailure(
+        message: 'Load the item before saving a barcode.',
       );
-
-      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-      final List<String> batch = raw
-          .whereType<Map<String, dynamic>>()
-          .map((Map<String, dynamic> row) => (row['name'] as String? ?? '').trim())
-          .where((String value) => value.isNotEmpty)
-          .toList(growable: false);
-      values.addAll(batch);
-
-      if (batch.length < pageSize) {
-        break;
-      }
-      offset += pageSize;
     }
 
-    final List<String> result = values.toList(growable: false);
-    result.sort(
-      (String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()),
+    state = state.copyWith(
+      status: ItemFormStatus.submitting,
+      errorMessage: null,
     );
-    return result;
+
+    final result = await _updateItemUseCase.execute(
+      id,
+      UpdateItemInput(
+        itemName: item.itemName,
+        itemGroup: item.itemGroup,
+        stockUom: item.stockUom,
+        barcode: barcode.trim(),
+        image: item.image,
+        description: item.description,
+        disabled: item.disabled,
+        hasVariants: item.hasVariants,
+        maintainStock: item.maintainStock,
+        openingStock: item.stockQty,
+        valuationRate: item.valuationRate,
+        standardRate: item.standardRate,
+      ),
+    );
+
+    return result.fold(
+      (Failure failure) {
+        state = state.copyWith(
+          status: ItemFormStatus.ready,
+          errorMessage: null,
+        );
+        return failure;
+      },
+      (updated) {
+        state = state.copyWith(
+          status: ItemFormStatus.ready,
+          item: updated,
+          errorMessage: null,
+        );
+        return null;
+      },
+    );
   }
+
 }

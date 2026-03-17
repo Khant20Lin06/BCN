@@ -13,8 +13,6 @@ class CreateItemInput {
     this.openingStock,
     this.valuationRate,
     this.standardRate,
-    this.isFixedAsset = false,
-    this.assetCategory,
   });
 
   final String? itemCode;
@@ -30,6 +28,4 @@ class CreateItemInput {
   final double? openingStock;
   final double? valuationRate;
   final double? standardRate;
-  final bool isFixedAsset;
-  final String? assetCategory;
 }

@@ -31,16 +31,18 @@ class AppFormHeader extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool compact = constraints.maxWidth < 360;
-        final Widget saveButton = FilledButton(
-          onPressed: canSubmit && !busy ? onSave : null,
-          child: busy
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Save'),
-        );
+        final Widget? saveButton = canSubmit
+            ? FilledButton(
+                onPressed: !busy ? onSave : null,
+                child: busy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Save'),
+              )
+            : null;
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -66,11 +68,13 @@ class AppFormHeader extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: saveButton,
-                    ),
+                    if (saveButton case final saveAction?) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: saveAction,
+                      ),
+                    ],
                   ],
                 )
               : Row(
@@ -89,7 +93,7 @@ class AppFormHeader extends StatelessWidget {
                         ),
                       ),
                     ),
-                    saveButton,
+                    ?saveButton,
                   ],
                 ),
         );

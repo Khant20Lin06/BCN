@@ -1,7 +1,7 @@
 ﻿name: frappe_mobile_item_app
 description: "Production-grade Flutter mobile app for Frappe Item CRUD"
 publish_to: 'none'
-version: 0.0.4
+version: 0.1.0
 
 environment:
   sdk: ^3.10.8
@@ -30,6 +30,7 @@ dependencies:
   image_picker: ^1.1.2
   package_info_plus: ^8.1.4
   mobile_scanner: ^6.0.7
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   integration_test:
@@ -48,4 +49,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/bcn-logo.png
-

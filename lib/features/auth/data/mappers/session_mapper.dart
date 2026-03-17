@@ -13,6 +13,7 @@ class SessionMapper {
     List<String> roles = const <String>[],
     Map<String, PermissionFlags> permissions =
         const <String, PermissionFlags>{},
+    bool hasDeskAccess = false,
   }) {
     return SessionEntity(
       baseUrl: baseUrl,
@@ -20,6 +21,7 @@ class SessionMapper {
       cookieHeader: cookieHeader,
       roles: roles,
       permissions: permissions,
+      hasDeskAccess: hasDeskAccess,
     );
   }
 }

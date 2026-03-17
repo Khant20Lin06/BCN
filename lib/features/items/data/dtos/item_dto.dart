@@ -17,8 +17,6 @@ class ItemDto {
     this.disabled,
     this.hasVariants,
     this.maintainStock,
-    this.isFixedAsset,
-    this.assetCategory,
     this.valuationRate,
     this.standardRate,
     this.currency,
@@ -57,12 +55,6 @@ class ItemDto {
 
   @JsonKey(name: 'is_stock_item')
   final dynamic maintainStock;
-
-  @JsonKey(name: 'is_fixed_asset')
-  final dynamic isFixedAsset;
-
-  @JsonKey(name: 'asset_category')
-  final String? assetCategory;
 
   @JsonKey(name: 'valuation_rate')
   final num? valuationRate;

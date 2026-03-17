@@ -23,7 +23,6 @@ class ApiConstants {
   static const String currencyPath = '/api/resource/Currency';
   static const String companyPath = '/api/resource/Company';
   static const String warehousePath = '/api/resource/Warehouse';
-  static const String assetCategoryPath = '/api/resource/Asset Category';
   static const String modeOfPaymentPath = '/api/resource/Mode of Payment';
   static const String accountPath = '/api/resource/Account';
   static const String costCenterPath = '/api/resource/Cost Center';
@@ -47,6 +46,9 @@ class ApiConstants {
     'write',
     'create',
     'delete',
+    'submit',
+    'cancel',
+    'amend',
     'report',
     'print',
     'email',
@@ -62,12 +64,11 @@ class ApiConstants {
     'item_group',
     'stock_uom',
     'barcode',
+    'barcodes',
     'image',
     'description',
     'opening_stock',
     'is_stock_item',
-    'is_fixed_asset',
-    'asset_category',
     'disabled',
     'has_variants',
     'valuation_rate',
@@ -129,12 +130,18 @@ class ApiConstants {
     'selling_price_list',
     'currency',
     'customer',
+    'applicable_for_users',
     'write_off_account',
     'write_off_cost_center',
     'write_off_limit',
     'disabled',
     'creation',
     'modified',
+  ];
+
+  static const List<String> posProfileDetailFields = <String>[
+    ...posProfileFields,
+    'payments',
   ];
 
   static const List<String> purchaseInvoiceFields = <String>[
@@ -148,6 +155,7 @@ class ApiConstants {
     'grand_total',
     'status',
     'docstatus',
+    'amended_from',
     'creation',
     'modified',
   ];
@@ -169,9 +177,12 @@ class ApiConstants {
     'currency',
     'selling_price_list',
     'set_warehouse',
+    'update_stock',
     'is_pos',
+    'paid_amount',
     'grand_total',
     'status',
+    'amended_from',
     'creation',
     'modified',
   ];

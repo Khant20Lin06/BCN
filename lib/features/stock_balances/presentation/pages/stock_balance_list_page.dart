@@ -51,25 +51,10 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
       AppModule.stockBalances,
       PermissionAction.read,
     );
-    final bool canCreate = AppPermissionResolver.can(
-      session,
-      AppModule.stockBalances,
-      PermissionAction.create,
-    );
-    final bool canWrite = AppPermissionResolver.can(
-      session,
-      AppModule.stockBalances,
-      PermissionAction.write,
-    );
-    final bool canDelete = AppPermissionResolver.can(
-      session,
-      AppModule.stockBalances,
-      PermissionAction.delete,
-    );
 
     return Column(
       children: <Widget>[
-        _buildHeader(context, canCreate: canCreate),
+        _buildHeader(context),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: _buildFilterSection(controller),
@@ -80,15 +65,13 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
             context,
             state,
             canRead: canRead,
-            canWrite: canWrite,
-            canDelete: canDelete,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildHeader(BuildContext context, {required bool canCreate}) {
+  Widget _buildHeader(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
       child: Row(
@@ -109,17 +92,6 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
               ),
             ),
           ),
-          if (canCreate) ...<Widget>[
-            FilledButton.icon(
-              onPressed: () => context.push('/stock-balances/new'),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 42),
-                textStyle: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -137,8 +109,6 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
     BuildContext context,
     StockBalancesState state, {
     required bool canRead,
-    required bool canWrite,
-    required bool canDelete,
   }) {
     final StockBalancesController controller = ref.read(
       stockBalancesControllerProvider.notifier,
@@ -219,30 +189,12 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
             quantity: _formatQuantity(stock.actualQty),
             showDivider: showDivider,
             canRead: canRead,
-            canWrite: canWrite,
-            canDelete: canDelete,
             onTap: canRead
                 ? () => context.push(
                     '/stock-balances/${Uri.encodeComponent(stock.id)}',
                   )
                 : null,
-            onAction: (String action) => _onAction(
-              context,
-              action,
-              stock,
-              canRead: canRead,
-              canWrite: canWrite,
-              canDelete: canDelete,
-            ),
-            onLongPress: (canRead || canWrite || canDelete)
-                ? () => _showRowActions(
-                    context,
-                    stock,
-                    canRead: canRead,
-                    canWrite: canWrite,
-                    canDelete: canDelete,
-                  )
-                : null,
+            onAction: (String action) => _onAction(context, action, stock),
           );
         },
       ),
@@ -270,127 +222,10 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
   Future<void> _onAction(
     BuildContext context,
     String action,
-    StockBalanceEntity stock, {
-    required bool canRead,
-    required bool canWrite,
-    required bool canDelete,
-  }) async {
-    switch (action) {
-      case 'view':
-        if (canRead) {
-          context.push('/stock-balances/${Uri.encodeComponent(stock.id)}');
-        }
-        return;
-      case 'edit':
-        if (canWrite) {
-          context.push('/stock-balances/${Uri.encodeComponent(stock.id)}/edit');
-        }
-        return;
-      case 'delete':
-        if (canDelete) {
-          await _confirmDelete(context, stock);
-        }
-        return;
-    }
-  }
-
-  Future<void> _showRowActions(
-    BuildContext context,
-    StockBalanceEntity stock, {
-    required bool canRead,
-    required bool canWrite,
-    required bool canDelete,
-  }) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (BuildContext context) {
-        return SafeArea(
-          child: Wrap(
-            children: <Widget>[
-              if (canRead)
-                ListTile(
-                  leading: const Icon(Icons.visibility_outlined),
-                  title: const Text('View'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    this.context.push(
-                      '/stock-balances/${Uri.encodeComponent(stock.id)}',
-                    );
-                  },
-                ),
-              if (canWrite)
-                ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Edit'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    this.context.push(
-                      '/stock-balances/${Uri.encodeComponent(stock.id)}/edit',
-                    );
-                  },
-                ),
-              if (canDelete)
-                ListTile(
-                  leading: const Icon(Icons.delete_outline_rounded),
-                  title: const Text('Delete'),
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await _confirmDelete(this.context, stock);
-                  },
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _confirmDelete(
-    BuildContext context,
     StockBalanceEntity stock,
   ) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Delete Stock Balance'),
-          content: Text('Delete ${stock.id}?'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => context.pop(true),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed != true || !context.mounted) {
-      return;
-    }
-
-    final failure = await ref
-        .read(stockBalancesControllerProvider.notifier)
-        .deleteStockBalance(
-          id: stock.id,
-          itemCode: stock.itemCode,
-          warehouse: stock.warehouse,
-          uom: stock.uom,
-          valuationRate: stock.valuationRate,
-        );
-    if (!context.mounted) {
-      return;
-    }
-
-    if (failure == null) {
-      context.showAppSuccess('Stock balance deleted.');
-    } else {
-      context.showAppFailure(failure);
+    if (action == 'view') {
+      context.push('/stock-balances/${Uri.encodeComponent(stock.id)}');
     }
   }
 
@@ -469,22 +304,16 @@ class _StockBalanceRow extends StatelessWidget {
     required this.quantity,
     required this.showDivider,
     required this.canRead,
-    required this.canWrite,
-    required this.canDelete,
     required this.onAction,
     this.onTap,
-    this.onLongPress,
   });
 
   final StockBalanceEntity stock;
   final String quantity;
   final bool showDivider;
   final bool canRead;
-  final bool canWrite;
-  final bool canDelete;
   final ValueChanged<String> onAction;
   final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -497,7 +326,6 @@ class _StockBalanceRow extends StatelessWidget {
       color: theme.colorScheme.surface,
       child: InkWell(
         onTap: onTap,
-        onLongPress: onLongPress,
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 11, 10, 11),
           decoration: BoxDecoration(
@@ -596,8 +424,6 @@ class _StockBalanceRow extends StatelessWidget {
                 width: 32,
                 child: _StockBalanceActionButton(
                   canRead: canRead,
-                  canWrite: canWrite,
-                  canDelete: canDelete,
                   onAction: onAction,
                 ),
               ),
@@ -612,19 +438,15 @@ class _StockBalanceRow extends StatelessWidget {
 class _StockBalanceActionButton extends StatelessWidget {
   const _StockBalanceActionButton({
     required this.canRead,
-    required this.canWrite,
-    required this.canDelete,
     required this.onAction,
   });
 
   final bool canRead;
-  final bool canWrite;
-  final bool canDelete;
   final ValueChanged<String> onAction;
 
   @override
   Widget build(BuildContext context) {
-    if (!canRead && !canWrite && !canDelete) {
+    if (!canRead) {
       return const SizedBox.shrink();
     }
 
@@ -636,25 +458,9 @@ class _StockBalanceActionButton extends StatelessWidget {
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
       onSelected: onAction,
-      itemBuilder: (BuildContext context) {
-        final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
-        if (canRead) {
-          entries.add(
-            const PopupMenuItem<String>(value: 'view', child: Text('View')),
-          );
-        }
-        if (canWrite) {
-          entries.add(
-            const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
-          );
-        }
-        if (canDelete) {
-          entries.add(
-            const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
-          );
-        }
-        return entries;
-      },
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(value: 'view', child: Text('View')),
+      ],
     );
   }
 }

@@ -19,6 +19,11 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
     final session = ref.watch(authControllerProvider).session;
+    final bool canCreate = AppPermissionResolver.can(
+      session,
+      AppModule.salesInvoices,
+      PermissionAction.create,
+    );
     final bool canWrite = AppPermissionResolver.can(
       session,
       AppModule.salesInvoices,
@@ -28,6 +33,21 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
       session,
       AppModule.salesInvoices,
       PermissionAction.delete,
+    );
+    final bool canSubmitInvoice = AppPermissionResolver.can(
+      session,
+      AppModule.salesInvoices,
+      PermissionAction.submit,
+    );
+    final bool canCancelInvoice = AppPermissionResolver.can(
+      session,
+      AppModule.salesInvoices,
+      PermissionAction.cancel,
+    );
+    final bool canAmendInvoice = AppPermissionResolver.can(
+      session,
+      AppModule.salesInvoices,
+      PermissionAction.amend,
     );
 
     final AsyncValue<SalesInvoiceEntity> invoiceAsync = ref.watch(
@@ -101,9 +121,7 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _SalesInvoiceOverviewCard(invoice: invoice),
                     if (invoice.items.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 18),
                       const _SectionLabel(
                         title: 'Items',
                         subtitle:
@@ -159,6 +177,13 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
                           ? '-'
                           : NumberDisplay.amount(invoice.paymentAmount),
                     ),
+                    if (invoice.amendedFrom.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ReadOnlyField(
+                        label: 'Amended From',
+                        value: invoice.amendedFrom,
+                      ),
+                    ],
                     const SizedBox(height: 18),
                     const _SectionLabel(
                       title: 'Audit Trail',
@@ -176,7 +201,47 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
                       value: _formatDateTime(invoice.modified),
                     ),
                     const SizedBox(height: 20),
-                    if (canDelete && invoice.isDraft)
+                    if (invoice.isDraft && canSubmitInvoice) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () =>
+                              _confirmSubmit(context, ref, invoice),
+                          icon: const Icon(Icons.check_circle_outline_rounded),
+                          label: const Text('Submit Sales Invoice'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (invoice.isSubmitted && canCancelInvoice) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () =>
+                              _confirmCancel(context, ref, invoice),
+                          icon: const Icon(Icons.undo_rounded),
+                          label: const Text('Cancel Sales Invoice'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (invoice.isCancelled &&
+                        canCreate &&
+                        canAmendInvoice) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () => context.push(
+                            '/sales-invoices/new',
+                            extra: invoice.id,
+                          ),
+                          icon: const Icon(Icons.copy_all_outlined),
+                          label: const Text('Amend Sales Invoice'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (canDelete && invoice.canDeleteDirectly)
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(
@@ -201,8 +266,10 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
     WidgetRef ref,
     SalesInvoiceEntity invoice,
   ) async {
-    if (!invoice.isDraft) {
-      context.showAppError('Only draft sales invoices can be deleted.');
+    if (!invoice.canDeleteDirectly) {
+      context.showAppError(
+        'Submitted sales invoices must be cancelled before deletion.',
+      );
       return;
     }
 
@@ -248,6 +315,104 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _confirmSubmit(
+    BuildContext context,
+    WidgetRef ref,
+    SalesInvoiceEntity invoice,
+  ) async {
+    if (!invoice.isDraft) {
+      return;
+    }
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Submit Sales Invoice'),
+          content: Text('Submit ${invoice.id}?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: const Text('Submit'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    final failure = await ref
+        .read(salesInvoicesControllerProvider.notifier)
+        .submitSalesInvoice(invoice.id);
+    if (!context.mounted) {
+      return;
+    }
+
+    if (failure == null) {
+      ref.invalidate(salesInvoiceDetailProvider(invoice.id));
+      context.showAppSuccess('Sales invoice submitted.');
+    } else {
+      context.showAppFailure(failure);
+    }
+  }
+
+  Future<void> _confirmCancel(
+    BuildContext context,
+    WidgetRef ref,
+    SalesInvoiceEntity invoice,
+  ) async {
+    if (!invoice.isSubmitted) {
+      return;
+    }
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Cancel Sales Invoice'),
+          content: Text('Cancel ${invoice.id}?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: const Text('Keep Submitted'),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: const Text('Cancel Invoice'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    final failure = await ref
+        .read(salesInvoicesControllerProvider.notifier)
+        .cancelSalesInvoice(invoice.id);
+    if (!context.mounted) {
+      return;
+    }
+
+    if (failure == null) {
+      ref.invalidate(salesInvoiceDetailProvider(invoice.id));
+      context.showAppSuccess(
+        'Sales invoice cancelled. You can amend or delete it now.',
+      );
+    } else {
+      context.showAppFailure(failure);
+    }
+  }
+
   String _formatDate(DateTime? value) {
     if (value == null) {
       return '-';
@@ -260,149 +425,6 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
       return '-';
     }
     return DateFormat('yyyy-MM-dd HH:mm').format(value.toLocal());
-  }
-}
-
-class _SalesInvoiceOverviewCard extends StatelessWidget {
-  const _SalesInvoiceOverviewCard({required this.invoice});
-
-  final SalesInvoiceEntity invoice;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: theme.colorScheme.shadow.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      invoice.id,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      invoice.customer.trim().isEmpty
-                          ? '-'
-                          : invoice.customer.trim(),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _SalesInvoiceStatusChip(status: invoice.status),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _SummaryMetric(
-                  label: 'Grand Total',
-                  value: NumberDisplay.amount(invoice.grandTotal),
-                  emphasize: true,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _SummaryMetric(
-                  label: 'Payment',
-                  value: NumberDisplay.amount(invoice.paymentAmount),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _SummaryMetric(
-                  label: 'Mode',
-                  value: invoice.paymentMode.trim().isEmpty
-                      ? (invoice.isPos ? 'POS' : '-')
-                      : invoice.paymentMode.trim(),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryMetric extends StatelessWidget {
-  const _SummaryMetric({
-    required this.label,
-    required this.value,
-    this.emphasize = false,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasize;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.32,
-        ),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style:
-                (emphasize
-                        ? theme.textTheme.titleMedium
-                        : theme.textTheme.titleSmall)
-                    ?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: emphasize ? theme.colorScheme.primary : null,
-                    ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -498,67 +520,6 @@ class _SalesInvoiceLineCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SalesInvoiceStatusChip extends StatelessWidget {
-  const _SalesInvoiceStatusChip({required this.status});
-
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final _StatusTone tone = _resolveStatusTone(theme, status);
-    final String label = status.trim().isEmpty ? 'Draft' : status.trim();
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: tone.background,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: tone.foreground,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-  }
-
-  _StatusTone _resolveStatusTone(ThemeData theme, String status) {
-    final String normalized = status.trim().toLowerCase();
-    if (normalized.contains('paid') || normalized.contains('submit')) {
-      return const _StatusTone(
-        background: Color(0xFFDFF6E8),
-        foreground: Color(0xFF136C3E),
-      );
-    }
-    if (normalized.contains('cancel') || normalized.contains('overdue')) {
-      return const _StatusTone(
-        background: Color(0xFFFBE4E2),
-        foreground: Color(0xFFB03A2E),
-      );
-    }
-    if (normalized.contains('unpaid') || normalized.contains('pending')) {
-      return const _StatusTone(
-        background: Color(0xFFFFF0D9),
-        foreground: Color(0xFF9A5A00),
-      );
-    }
-    return _StatusTone(
-      background: theme.colorScheme.secondaryContainer,
-      foreground: theme.colorScheme.onSecondaryContainer,
-    );
-  }
-}
-
-class _StatusTone {
-  const _StatusTone({required this.background, required this.foreground});
-
-  final Color background;
-  final Color foreground;
 }
 
 class _ReadOnlyField extends StatelessWidget {

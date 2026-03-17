@@ -1,33 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
-import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/pos_profile_entity.dart';
 import '../controllers/pos_profiles_controller.dart';
 
 class PosProfileDetailPage extends ConsumerWidget {
-  const PosProfileDetailPage({super.key, required this.posProfileId});
+  const PosProfileDetailPage({
+    super.key,
+    required this.posProfileId,
+    this.showBackButton = true,
+    this.showMenuButton = false,
+    this.title = 'POS Profile Detail',
+  });
 
   final String posProfileId;
+  final bool showBackButton;
+  final bool showMenuButton;
+  final String title;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(authControllerProvider).session;
-    final bool canWrite = AppPermissionResolver.can(
-      session,
-      AppModule.posProfiles,
-      PermissionAction.write,
-    );
-    final bool canDelete = AppPermissionResolver.can(
-      session,
-      AppModule.posProfiles,
-      PermissionAction.delete,
-    );
-
+    final String currentUsername =
+        ref.watch(authControllerProvider).session?.username.trim() ?? '';
     final AsyncValue<PosProfileEntity> posProfileAsync = ref.watch(
       posProfileDetailProvider(posProfileId),
     );
@@ -55,41 +52,92 @@ class PosProfileDetailPage extends ConsumerWidget {
         ),
       ),
       data: (PosProfileEntity posProfile) {
+        if (currentUsername.isNotEmpty &&
+            !posProfile.hasDefaultUser(currentUsername)) {
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                child: Row(
+                  children: <Widget>[
+                    if (showMenuButton) ...<Widget>[
+                      Builder(
+                        builder: (BuildContext context) {
+                          return IconButton(
+                            onPressed: () => Scaffold.of(context).openDrawer(),
+                            icon: const Icon(Icons.menu_rounded),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    if (showBackButton) ...<Widget>[
+                      IconButton(
+                        onPressed: () => context.pop(),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'This POS profile is not available for the logged-in default user.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
         return Column(
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
               child: Row(
                 children: <Widget>[
-                  IconButton(
-                    onPressed: () => context.pop(),
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
+                  if (showMenuButton) ...<Widget>[
+                    Builder(
+                      builder: (BuildContext context) {
+                        return IconButton(
+                          onPressed: () => Scaffold.of(context).openDrawer(),
+                          icon: const Icon(Icons.menu_rounded),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (showBackButton) ...<Widget>[
+                    IconButton(
+                      onPressed: () => context.pop(),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
                     child: Text(
-                      'POS Profile Detail',
+                      title,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
-                  if (canWrite)
-                    FilledButton.tonalIcon(
-                      onPressed: () async {
-                        final bool? changed = await context.push<bool>(
-                          '/pos-profiles/${Uri.encodeComponent(posProfile.id)}/edit',
-                        );
-                        if (changed == true) {
-                          ref.invalidate(
-                            posProfileDetailProvider(posProfile.id),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
-                    ),
                 ],
               ),
             ),
@@ -124,6 +172,11 @@ class PosProfileDetailPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
+                      label: 'Default User',
+                      value: posProfile.defaultUserFor(currentUsername),
+                    ),
+                    const SizedBox(height: 14),
+                    _ReadOnlyField(
                       label: 'Mode of Payment',
                       value: posProfile.modeOfPayment,
                     ),
@@ -137,37 +190,6 @@ class PosProfileDetailPage extends ConsumerWidget {
                       label: 'Write Off Cost Center',
                       value: posProfile.writeOffCostCenter,
                     ),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(
-                      label: 'Write Off Limit',
-                      value: _formatLimit(posProfile.writeOffLimit),
-                    ),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(
-                      label: 'Status',
-                      value: posProfile.statusLabel,
-                    ),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(
-                      label: 'Creation',
-                      value: _formatDate(posProfile.creation),
-                    ),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(
-                      label: 'Modified',
-                      value: _formatDate(posProfile.modified),
-                    ),
-                    const SizedBox(height: 20),
-                    if (canDelete)
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: () =>
-                              _confirmDelete(context, ref, posProfile),
-                          icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete POS Profile'),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -176,65 +198,6 @@ class PosProfileDetailPage extends ConsumerWidget {
         );
       },
     );
-  }
-
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    PosProfileEntity posProfile,
-  ) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Delete POS Profile'),
-          content: Text('Delete ${posProfile.displayName}?'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => context.pop(true),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed != true || !context.mounted) {
-      return;
-    }
-
-    final failure = await ref
-        .read(posProfilesControllerProvider.notifier)
-        .deletePosProfile(posProfile.id);
-    if (!context.mounted) {
-      return;
-    }
-
-    if (failure == null) {
-      context.showAppSuccess('POS profile deleted.');
-      context.pop();
-      return;
-    }
-
-    context.showAppFailure(failure);
-  }
-
-  String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    return DateFormat('yyyy-MM-dd HH:mm').format(value.toLocal());
-  }
-
-  String _formatLimit(double value) {
-    if (value == value.roundToDouble()) {
-      return value.toInt().toString();
-    }
-    return value.toStringAsFixed(2);
   }
 }
 

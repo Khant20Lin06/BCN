@@ -8,7 +8,6 @@ class ItemFormState {
     this.item,
     this.itemGroups = const <String>[],
     this.uoms = const <String>[],
-    this.assetCategories = const <String>[],
     this.errorMessage,
   });
 
@@ -18,7 +17,6 @@ class ItemFormState {
   final ItemEntity? item;
   final List<String> itemGroups;
   final List<String> uoms;
-  final List<String> assetCategories;
   final String? errorMessage;
 
   ItemFormState copyWith({
@@ -27,7 +25,6 @@ class ItemFormState {
     bool clearItem = false,
     List<String>? itemGroups,
     List<String>? uoms,
-    List<String>? assetCategories,
     String? errorMessage,
   }) {
     return ItemFormState(
@@ -35,7 +32,6 @@ class ItemFormState {
       item: clearItem ? null : (item ?? this.item),
       itemGroups: itemGroups ?? this.itemGroups,
       uoms: uoms ?? this.uoms,
-      assetCategories: assetCategories ?? this.assetCategories,
       errorMessage: errorMessage,
     );
   }

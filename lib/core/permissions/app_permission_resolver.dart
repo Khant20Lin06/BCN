@@ -14,6 +14,8 @@ enum AppModule {
   salesInvoices,
   itemPrices,
   stockBalances,
+  expenses,
+  expenseEntries,
   profile,
   rolePermissions,
 }
@@ -45,6 +47,10 @@ extension AppModuleX on AppModule {
         return 'item_prices';
       case AppModule.stockBalances:
         return 'stock_balances';
+      case AppModule.expenses:
+        return 'expenses';
+      case AppModule.expenseEntries:
+        return 'expense_entries';
       case AppModule.profile:
         return 'profile';
       case AppModule.rolePermissions:
@@ -78,10 +84,14 @@ extension AppModuleX on AppModule {
         return '/item-prices';
       case AppModule.stockBalances:
         return '/stock-balances';
+      case AppModule.expenses:
+        return '/expense-types';
+      case AppModule.expenseEntries:
+        return '/expense-entries';
       case AppModule.profile:
         return '/profile';
       case AppModule.rolePermissions:
-        return '/reports';
+        return '/reports/theme';
     }
   }
 
@@ -111,6 +121,10 @@ extension AppModuleX on AppModule {
         return 'Item Price';
       case AppModule.stockBalances:
         return 'Stock Balance';
+      case AppModule.expenses:
+        return 'Expenses';
+      case AppModule.expenseEntries:
+        return 'Expense Entries';
       case AppModule.profile:
         return 'Profile';
       case AppModule.rolePermissions:
@@ -119,7 +133,7 @@ extension AppModuleX on AppModule {
   }
 }
 
-enum PermissionAction { read, create, write, delete }
+enum PermissionAction { read, create, write, delete, submit, cancel, amend }
 
 class AppPermissionResolver {
   const AppPermissionResolver._();
@@ -139,6 +153,12 @@ class AppPermissionResolver {
         return permission.write;
       case PermissionAction.delete:
         return permission.delete;
+      case PermissionAction.submit:
+        return permission.submit;
+      case PermissionAction.cancel:
+        return permission.cancel;
+      case PermissionAction.amend:
+        return permission.amend;
     }
   }
 
@@ -163,7 +183,11 @@ class AppPermissionResolver {
     }
 
     final PermissionFlags? mapped = session.permissions[module.key];
-    final PermissionFlags? fallback = _fallbackByRole(session.roles, module);
+    final PermissionFlags? fallback = _fallbackByRole(
+      session.roles,
+      module,
+      hasDeskAccess: session.hasDeskAccess,
+    );
     if (module == AppModule.profile || module == AppModule.rolePermissions) {
       final PermissionFlags baseline = const PermissionFlags(read: true);
       PermissionFlags resolved = baseline;
@@ -178,9 +202,32 @@ class AppPermissionResolver {
 
     if (mapped != null) {
       if (fallback != null) {
-        return mapped.merge(fallback);
+        final PermissionFlags merged = mapped.merge(fallback);
+        if (module == AppModule.stockBalances) {
+          return PermissionFlags(
+            select: merged.select,
+            read: merged.read,
+            report: merged.report,
+          );
+        }
+        return merged;
+      }
+      if (module == AppModule.stockBalances) {
+        return PermissionFlags(
+          select: mapped.select,
+          read: mapped.read,
+          report: mapped.report,
+        );
       }
       return mapped;
+    }
+
+    if (fallback != null && module == AppModule.stockBalances) {
+      return PermissionFlags(
+        select: fallback.select,
+        read: fallback.read,
+        report: fallback.report,
+      );
     }
 
     return fallback ?? PermissionFlags.none;
@@ -210,6 +257,8 @@ class AppPermissionResolver {
       AppModule.salesInvoices,
       AppModule.itemPrices,
       AppModule.stockBalances,
+      AppModule.expenses,
+      AppModule.expenseEntries,
       AppModule.profile,
       AppModule.rolePermissions,
     ]) {
@@ -224,7 +273,7 @@ class AppPermissionResolver {
     if (session == null) {
       return false;
     }
-    return session.roles.any(_isAdminRole);
+    return session.hasDeskAccess && session.roles.any(_isAdminRole);
   }
 
   static _RoutePermission? _routePermissionForLocation(String location) {
@@ -346,18 +395,6 @@ class AppPermissionResolver {
     }
 
     if (location == '/pos-profiles' || location.startsWith('/pos-profiles/')) {
-      if (location == '/pos-profiles/new') {
-        return const _RoutePermission(
-          AppModule.posProfiles,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.posProfiles,
-          PermissionAction.write,
-        );
-      }
       return const _RoutePermission(
         AppModule.posProfiles,
         PermissionAction.read,
@@ -421,20 +458,41 @@ class AppPermissionResolver {
 
     if (location == '/stock-balances' ||
         location.startsWith('/stock-balances/')) {
-      if (location == '/stock-balances/new') {
+      return const _RoutePermission(
+        AppModule.stockBalances,
+        PermissionAction.read,
+      );
+    }
+
+    if (location == '/expenses') {
+      return const _RoutePermission(
+        AppModule.expenseEntries,
+        PermissionAction.create,
+      );
+    }
+
+    if (location.startsWith('/expenses/')) {
+      if (location.endsWith('/edit')) {
         return const _RoutePermission(
-          AppModule.stockBalances,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.stockBalances,
+          AppModule.expenseEntries,
           PermissionAction.write,
         );
       }
       return const _RoutePermission(
-        AppModule.stockBalances,
+        AppModule.expenseEntries,
+        PermissionAction.read,
+      );
+    }
+
+    if (location == '/expense-types' ||
+        location.startsWith('/expense-types/')) {
+      return const _RoutePermission(AppModule.expenses, PermissionAction.read);
+    }
+
+    if (location == '/expense-entries' ||
+        location.startsWith('/expense-entries/')) {
+      return const _RoutePermission(
+        AppModule.expenseEntries,
         PermissionAction.read,
       );
     }
@@ -462,6 +520,7 @@ class AppPermissionResolver {
   static PermissionFlags? _fallbackByRole(
     List<String> roles,
     AppModule module,
+    {required bool hasDeskAccess}
   ) {
     if (roles.isEmpty) {
       return null;
@@ -472,8 +531,52 @@ class AppPermissionResolver {
         .where((String role) => role.isNotEmpty)
         .toSet();
 
-    if (normalizedRoles.any(_isAdminRole)) {
+    if (hasDeskAccess && normalizedRoles.any(_isAdminRole)) {
       return PermissionFlags.full;
+    }
+
+    if (hasDeskAccess && normalizedRoles.any(_isPosCashierRole)) {
+      switch (module) {
+        case AppModule.items:
+        case AppModule.itemGroups:
+        case AppModule.brands:
+        case AppModule.warehouses:
+        case AppModule.modeOfPayments:
+        case AppModule.posProfiles:
+        case AppModule.itemPrices:
+        case AppModule.stockBalances:
+          return const PermissionFlags(select: true, read: true, report: true);
+        case AppModule.customers:
+          return const PermissionFlags(
+            select: true,
+            read: true,
+            create: true,
+            write: true,
+            submit: true,
+            report: true,
+            print: true,
+            email: true,
+          );
+        case AppModule.salesInvoices:
+          return const PermissionFlags(
+            select: true,
+            read: true,
+            create: true,
+            write: true,
+            report: true,
+            print: true,
+            email: true,
+            amend: false,
+          );
+        case AppModule.suppliers:
+        case AppModule.purchaseInvoices:
+        case AppModule.expenses:
+        case AppModule.expenseEntries:
+        case AppModule.rolePermissions:
+          return null;
+        case AppModule.profile:
+          return const PermissionFlags(read: true, write: true);
+      }
     }
 
     bool hasRoleContaining(String keyword) {
@@ -555,6 +658,8 @@ class AppPermissionResolver {
             create: canManage,
             write: canManage,
             delete: hasRoleContaining('manager'),
+            submit: canManage,
+            cancel: hasRoleContaining('manager'),
             report: true,
             print: true,
             email: true,
@@ -640,16 +745,20 @@ class AppPermissionResolver {
         }
         break;
       case AppModule.salesInvoices:
-        if (hasRoleContaining('sales')) {
+        if (hasRoleContaining('sales') || hasRoleContaining('accounts')) {
           final bool canManage =
               hasRoleContaining('manager') ||
-              normalizedRoles.contains('sales user');
+              normalizedRoles.contains('sales user') ||
+              normalizedRoles.contains('accounts user');
           return PermissionFlags(
             select: true,
             read: true,
             create: canManage,
             write: canManage,
             delete: hasRoleContaining('manager'),
+            submit: canManage,
+            cancel: hasRoleContaining('manager'),
+            amend: canManage,
             report: true,
             print: true,
             email: true,
@@ -683,6 +792,12 @@ class AppPermissionResolver {
           );
         }
         break;
+      case AppModule.expenses:
+      case AppModule.expenseEntries:
+        if (hasRoleContaining('hr') || hasRoleContaining('accounts')) {
+          return const PermissionFlags(select: true, read: true, report: true);
+        }
+        break;
       case AppModule.profile:
         return const PermissionFlags(read: true, write: true);
       case AppModule.rolePermissions:
@@ -693,7 +808,14 @@ class AppPermissionResolver {
 
   static bool _isAdminRole(String role) {
     final String normalized = role.trim().toLowerCase();
-    return normalized == 'administrator' || normalized == 'system manager';
+    return normalized == 'administrator' ||
+        normalized == 'system manager' ||
+        normalized == 'bcn eazy pos admin';
+  }
+
+  static bool _isPosCashierRole(String role) {
+    final String normalized = role.trim().toLowerCase();
+    return normalized == 'bcn eazy pos cashier';
   }
 }
 

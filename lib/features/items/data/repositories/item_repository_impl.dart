@@ -146,6 +146,20 @@ class ItemRepositoryImpl implements ItemRepository {
   }
 
   @override
+  Future<Either<Failure, bool>> canHardDeleteItem({
+    required String id,
+    String? itemCode,
+  }) async {
+    try {
+      final bool hasLinkedRecords = await _remoteDataSource
+          .hasLinkedHardDeleteRecords(id: id, itemCode: itemCode);
+      return Right<Failure, bool>(!hasLinkedRecords);
+    } catch (error) {
+      return Left<Failure, bool>(mapExceptionToFailure(error));
+    }
+  }
+
+  @override
   Future<Either<Failure, List<String>>> getItemGroups() async {
     try {
       final List<String> groups = await _remoteDataSource.fetchItemGroups();

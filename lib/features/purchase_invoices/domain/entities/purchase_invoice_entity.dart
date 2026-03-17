@@ -7,6 +7,7 @@ class PurchaseInvoiceEntity {
     required this.warehouse,
     required this.status,
     required this.docStatus,
+    this.amendedFrom = '',
     this.postingDate,
     this.dueDate,
     required this.grandTotal,
@@ -22,6 +23,7 @@ class PurchaseInvoiceEntity {
   final String warehouse;
   final String status;
   final int docStatus;
+  final String amendedFrom;
   final DateTime? postingDate;
   final DateTime? dueDate;
   final double grandTotal;
@@ -30,6 +32,23 @@ class PurchaseInvoiceEntity {
   final DateTime? modified;
 
   bool get isDraft => docStatus == 0;
+  bool get isSubmitted => docStatus == 1;
+  bool get isCancelled => docStatus == 2;
+  bool get canDeleteDirectly => isDraft || isCancelled;
+
+  String get statusLabel {
+    final String normalized = status.trim();
+    if (normalized.isNotEmpty) {
+      return normalized;
+    }
+    if (isCancelled) {
+      return 'Cancelled';
+    }
+    if (isSubmitted) {
+      return 'Submitted';
+    }
+    return 'Draft';
+  }
 }
 
 class PurchaseInvoiceLineEntity {

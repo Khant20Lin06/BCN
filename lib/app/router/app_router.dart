@@ -22,7 +22,9 @@ import '../../features/warehouses/presentation/pages/warehouse_detail_page.dart'
 import '../../features/warehouses/presentation/pages/warehouse_form_page.dart';
 import '../../features/warehouses/presentation/pages/warehouse_list_page.dart';
 import '../../features/shell/presentation/pages/app_shell_page.dart';
-import '../../features/shell/presentation/pages/reports_page.dart';
+import '../../features/expenses/presentation/pages/expense_entry_form_page.dart';
+import '../../features/expenses/presentation/pages/expense_types_page.dart';
+import '../../features/expenses/presentation/pages/expense_entries_page.dart';
 import '../../features/shell/presentation/pages/theme_customization_page.dart';
 import '../../features/customers/presentation/pages/customer_detail_page.dart';
 import '../../features/customers/presentation/pages/customer_form_page.dart';
@@ -37,7 +39,6 @@ import '../../features/mode_of_payments/presentation/pages/mode_of_payment_detai
 import '../../features/mode_of_payments/presentation/pages/mode_of_payment_form_page.dart';
 import '../../features/mode_of_payments/presentation/pages/mode_of_payment_list_page.dart';
 import '../../features/pos_profiles/presentation/pages/pos_profile_detail_page.dart';
-import '../../features/pos_profiles/presentation/pages/pos_profile_form_page.dart';
 import '../../features/pos_profiles/presentation/pages/pos_profile_list_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_detail_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_form_page.dart';
@@ -46,7 +47,6 @@ import '../../features/item_prices/presentation/pages/item_price_detail_page.dar
 import '../../features/item_prices/presentation/pages/item_price_form_page.dart';
 import '../../features/item_prices/presentation/pages/item_price_list_page.dart';
 import '../../features/stock_balances/presentation/pages/stock_balance_detail_page.dart';
-import '../../features/stock_balances/presentation/pages/stock_balance_form_page.dart';
 import '../../features/stock_balances/presentation/pages/stock_balance_list_page.dart';
 import '../../features/users/presentation/pages/user_detail_page.dart';
 import '../../features/users/presentation/pages/user_form_page.dart';
@@ -87,8 +87,9 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
   const String salesInvoicesPath = '/sales-invoices';
   const String itemPricesPath = '/item-prices';
   const String stockBalancesPath = '/stock-balances';
-  const String reportsPath = '/reports';
-
+  const String expensesPath = '/expenses';
+  const String expenseTypesPath = '/expense-types';
+  const String expenseEntriesPath = '/expense-entries';
   return GoRouter(
     initialLocation: authGatePath,
     refreshListenable: refreshNotifier,
@@ -130,6 +131,31 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
 
         if (goingLogin || goingSetup || goingAuthGate || goingForgotPassword) {
           return AppPermissionResolver.firstAllowedHome(session);
+        }
+
+        final bool canReadExpenseEntries = AppPermissionResolver.can(
+          session,
+          AppModule.expenseEntries,
+          PermissionAction.read,
+        );
+        final bool canCreateExpenseEntries = AppPermissionResolver.can(
+          session,
+          AppModule.expenseEntries,
+          PermissionAction.create,
+        );
+        if (location == expensesPath &&
+            !canCreateExpenseEntries &&
+            canReadExpenseEntries) {
+          return expenseEntriesPath;
+        }
+        if (RegExp(r'^/expenses/[^/]+/edit$').hasMatch(location) &&
+            !AppPermissionResolver.can(
+              session,
+              AppModule.expenseEntries,
+              PermissionAction.write,
+            ) &&
+            canReadExpenseEntries) {
+          return location.replaceFirst(RegExp(r'/edit$'), '');
         }
 
         if (!AppPermissionResolver.canAccessLocation(session, location)) {
@@ -330,8 +356,15 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: 'new',
-                builder: (BuildContext context, GoRouterState state) =>
-                    const PurchaseInvoiceFormPage(),
+                builder: (BuildContext context, GoRouterState state) {
+                  final Object? extra = state.extra;
+                  final String? amendedFromInvoiceId = extra is String
+                      ? extra
+                      : null;
+                  return PurchaseInvoiceFormPage(
+                    amendedFromInvoiceId: amendedFromInvoiceId,
+                  );
+                },
               ),
               GoRoute(
                 path: ':id',
@@ -394,8 +427,8 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: 'new',
-                builder: (BuildContext context, GoRouterState state) =>
-                    const PosProfileFormPage(),
+                redirect: (BuildContext context, GoRouterState state) =>
+                    posProfilesPath,
               ),
               GoRoute(
                 path: ':id',
@@ -408,11 +441,9 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                 routes: <RouteBase>[
                   GoRoute(
                     path: 'edit',
-                    builder: (BuildContext context, GoRouterState state) {
+                    redirect: (BuildContext context, GoRouterState state) {
                       final String id = state.pathParameters['id'] ?? '';
-                      return PosProfileFormPage(
-                        posProfileId: Uri.decodeComponent(id),
-                      );
+                      return '$posProfilesPath/${Uri.encodeComponent(Uri.decodeComponent(id))}';
                     },
                   ),
                 ],
@@ -483,8 +514,15 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: 'new',
-                builder: (BuildContext context, GoRouterState state) =>
-                    const SalesInvoiceFormPage(),
+                builder: (BuildContext context, GoRouterState state) {
+                  final Object? extra = state.extra;
+                  final String? amendedFromInvoiceId = extra is String
+                      ? extra
+                      : null;
+                  return SalesInvoiceFormPage(
+                    amendedFromInvoiceId: amendedFromInvoiceId,
+                  );
+                },
               ),
               GoRoute(
                 path: ':id',
@@ -547,8 +585,8 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: 'new',
-                builder: (BuildContext context, GoRouterState state) =>
-                    const StockBalanceFormPage(),
+                redirect: (BuildContext context, GoRouterState state) =>
+                    stockBalancesPath,
               ),
               GoRoute(
                 path: ':id',
@@ -561,10 +599,41 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                 routes: <RouteBase>[
                   GoRoute(
                     path: 'edit',
+                    redirect: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return '$stockBalancesPath/${Uri.encodeComponent(Uri.decodeComponent(id))}';
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: expensesPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const ExpenseEntryFormPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  final Map<String, dynamic>? initialDocument =
+                      state.extra is Map<String, dynamic>
+                      ? state.extra as Map<String, dynamic>
+                      : null;
+                  return ExpenseEntryFormPage(
+                    expenseEntryId: Uri.decodeComponent(id),
+                    readOnly: true,
+                    initialDocument: initialDocument,
+                  );
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
                     builder: (BuildContext context, GoRouterState state) {
                       final String id = state.pathParameters['id'] ?? '';
-                      return StockBalanceFormPage(
-                        stockBalanceId: Uri.decodeComponent(id),
+                      return ExpenseEntryFormPage(
+                        expenseEntryId: Uri.decodeComponent(id),
                       );
                     },
                   ),
@@ -573,16 +642,38 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             ],
           ),
           GoRoute(
-            path: reportsPath,
+            path: expenseTypesPath,
             builder: (BuildContext context, GoRouterState state) =>
-                const ReportsPage(),
+                const ExpenseTypesPage(),
             routes: <RouteBase>[
               GoRoute(
-                path: 'theme',
-                builder: (BuildContext context, GoRouterState state) =>
-                    const ThemeCustomizationPage(),
+                path: ':id',
+                redirect: (BuildContext context, GoRouterState state) =>
+                    expenseTypesPath,
               ),
             ],
+          ),
+          GoRoute(
+            path: expenseEntriesPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const ExpenseEntriesPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: ':id',
+                redirect: (BuildContext context, GoRouterState state) =>
+                    expenseEntriesPath,
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'reports',
+            redirect: (BuildContext context, GoRouterState state) =>
+                '/reports/theme',
+          ),
+          GoRoute(
+            path: 'reports/theme',
+            builder: (BuildContext context, GoRouterState state) =>
+                const ThemeCustomizationPage(),
           ),
         ],
       ),

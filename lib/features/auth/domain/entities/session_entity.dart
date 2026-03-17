@@ -7,6 +7,7 @@ class SessionEntity {
     required this.cookieHeader,
     this.roles = const <String>[],
     this.permissions = const <String, PermissionFlags>{},
+    this.hasDeskAccess = false,
   });
 
   final String baseUrl;
@@ -14,6 +15,7 @@ class SessionEntity {
   final String cookieHeader;
   final List<String> roles;
   final Map<String, PermissionFlags> permissions;
+  final bool hasDeskAccess;
 
   SessionEntity copyWith({
     String? baseUrl,
@@ -21,6 +23,7 @@ class SessionEntity {
     String? cookieHeader,
     List<String>? roles,
     Map<String, PermissionFlags>? permissions,
+    bool? hasDeskAccess,
   }) {
     return SessionEntity(
       baseUrl: baseUrl ?? this.baseUrl,
@@ -28,6 +31,7 @@ class SessionEntity {
       cookieHeader: cookieHeader ?? this.cookieHeader,
       roles: roles ?? this.roles,
       permissions: permissions ?? this.permissions,
+      hasDeskAccess: hasDeskAccess ?? this.hasDeskAccess,
     );
   }
 }

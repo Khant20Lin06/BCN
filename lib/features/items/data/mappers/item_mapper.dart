@@ -23,8 +23,6 @@ class ItemMapper {
       disabled: _toBool(dto.disabled),
       hasVariants: _toBool(dto.hasVariants),
       maintainStock: _toBool(dto.maintainStock),
-      isFixedAsset: _toBool(dto.isFixedAsset),
-      assetCategory: dto.assetCategory,
       valuationRate: dto.valuationRate?.toDouble(),
       standardRate: dto.standardRate?.toDouble(),
       currency: dto.currency,
@@ -46,8 +44,6 @@ class ItemMapper {
       disabled: item.disabled,
       hasVariants: item.hasVariants,
       maintainStock: false,
-      isFixedAsset: false,
-      assetCategory: null,
       valuationRate: item.valuationRate,
       standardRate: null,
       currency: null,
@@ -73,12 +69,14 @@ class ItemMapper {
 
   Map<String, dynamic> createInputToPayload(CreateItemInput input) {
     final String? itemCode = input.itemCode?.trim();
+    final String? normalizedBarcode = _normalizeBarcode(input.barcode);
     return <String, dynamic>{
       if (itemCode != null && itemCode.isNotEmpty) 'item_code': itemCode,
       'item_name': input.itemName.trim(),
       'item_group': input.itemGroup.trim(),
       'stock_uom': input.stockUom.trim(),
       if (input.barcode != null) 'barcode': input.barcode!.trim(),
+      if (input.barcode != null) 'barcodes': _buildBarcodeRows(normalizedBarcode),
       if (input.image != null) 'image': input.image,
       'description': input.description?.trim(),
       'disabled': input.disabled ? 1 : 0,
@@ -87,19 +85,17 @@ class ItemMapper {
       if (input.openingStock != null) 'opening_stock': input.openingStock,
       if (input.valuationRate != null) 'valuation_rate': input.valuationRate,
       if (input.standardRate != null) 'standard_rate': input.standardRate,
-      'is_fixed_asset': input.isFixedAsset ? 1 : 0,
-      'asset_category': input.isFixedAsset
-          ? (input.assetCategory ?? '').trim()
-          : '',
     };
   }
 
   Map<String, dynamic> updateInputToPayload(UpdateItemInput input) {
+    final String? normalizedBarcode = _normalizeBarcode(input.barcode);
     return <String, dynamic>{
       'item_name': input.itemName.trim(),
       'item_group': input.itemGroup.trim(),
       'stock_uom': input.stockUom.trim(),
       if (input.barcode != null) 'barcode': input.barcode!.trim(),
+      if (input.barcode != null) 'barcodes': _buildBarcodeRows(normalizedBarcode),
       if (input.image != null) 'image': input.image,
       'description': input.description?.trim(),
       'disabled': input.disabled ? 1 : 0,
@@ -108,11 +104,21 @@ class ItemMapper {
       if (input.openingStock != null) 'opening_stock': input.openingStock,
       if (input.valuationRate != null) 'valuation_rate': input.valuationRate,
       if (input.standardRate != null) 'standard_rate': input.standardRate,
-      'is_fixed_asset': input.isFixedAsset ? 1 : 0,
-      'asset_category': input.isFixedAsset
-          ? (input.assetCategory ?? '').trim()
-          : '',
     };
+  }
+
+  String? _normalizeBarcode(String? barcode) {
+    final String normalized = (barcode ?? '').trim();
+    return normalized.isEmpty ? null : normalized;
+  }
+
+  List<Map<String, dynamic>> _buildBarcodeRows(String? barcode) {
+    if (barcode == null) {
+      return const <Map<String, dynamic>>[];
+    }
+    return <Map<String, dynamic>>[
+      <String, dynamic>{'barcode': barcode},
+    ];
   }
 
   bool _toBool(dynamic value) {

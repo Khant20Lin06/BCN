@@ -8,15 +8,25 @@ import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../items/presentation/pages/item_scan_page.dart';
+import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../domain/entities/purchase_invoice_entity.dart';
 import '../controllers/purchase_invoices_controller.dart';
 
 class PurchaseInvoiceFormPage extends ConsumerStatefulWidget {
-  const PurchaseInvoiceFormPage({super.key, this.purchaseInvoiceId});
+  const PurchaseInvoiceFormPage({
+    super.key,
+    this.purchaseInvoiceId,
+    this.amendedFromInvoiceId,
+  });
 
   final String? purchaseInvoiceId;
+  final String? amendedFromInvoiceId;
 
   bool get isEdit => purchaseInvoiceId != null;
+  bool get isAmend =>
+      purchaseInvoiceId == null &&
+      (amendedFromInvoiceId?.trim().isNotEmpty ?? false);
 
   @override
   ConsumerState<PurchaseInvoiceFormPage> createState() =>
@@ -37,7 +47,6 @@ class _PurchaseInvoiceFormPageState
   List<String> _companyOptions = const <String>[];
   List<String> _currencyOptions = const <String>[];
   List<String> _warehouseOptions = const <String>[];
-  List<String> _statusOptions = const <String>['Draft', 'Submitted'];
   List<PurchaseInvoiceItemOption> _itemOptions =
       const <PurchaseInvoiceItemOption>[];
   final List<_PurchaseLineFormData> _lines = <_PurchaseLineFormData>[];
@@ -46,11 +55,10 @@ class _PurchaseInvoiceFormPageState
   String? _selectedCompany;
   String? _selectedCurrency;
   String? _selectedWarehouse;
-  String _selectedStatus = 'Draft';
   String? _errorMessage;
   bool _loading = true;
   bool _submitting = false;
-  bool _lockedByDocStatus = false;
+  int? _loadedDocStatus;
   int _nextLineId = 1;
 
   @override
@@ -77,13 +85,14 @@ class _PurchaseInvoiceFormPageState
     final PurchaseInvoicesController controller = ref.read(
       purchaseInvoicesControllerProvider.notifier,
     );
+    final String username =
+        ref.read(authControllerProvider).session?.username.trim() ?? '';
     String? errorMessage;
 
     List<String> supplierOptions = const <String>[];
     List<String> companyOptions = const <String>[];
     List<String> currencyOptions = const <String>[];
     List<String> warehouseOptions = const <String>[];
-    List<String> statusOptions = const <String>['Draft', 'Submitted'];
     List<PurchaseInvoiceItemOption> itemOptions =
         const <PurchaseInvoiceItemOption>[];
 
@@ -93,22 +102,39 @@ class _PurchaseInvoiceFormPageState
         controller.fetchCompanyOptions(),
         controller.fetchCurrencyOptions(),
         controller.fetchWarehouseOptions(),
-        controller.fetchStatusOptions(),
         controller.fetchItemOptions(),
       ]);
       supplierOptions = results[0] as List<String>;
       companyOptions = results[1] as List<String>;
       currencyOptions = results[2] as List<String>;
       warehouseOptions = results[3] as List<String>;
-      statusOptions = results[4] as List<String>;
-      itemOptions = results[5] as List<PurchaseInvoiceItemOption>;
+      itemOptions = results[4] as List<PurchaseInvoiceItemOption>;
     } catch (_) {}
 
     PurchaseInvoiceEntity? invoice;
-    if (widget.isEdit) {
+    String defaultCompany = '';
+    String defaultCurrency = '';
+    String defaultWarehouse = '';
+
+    if (!widget.isEdit && !widget.isAmend && username.isNotEmpty) {
+      try {
+        final defaultPosProfile = await ref
+            .read(posProfilesControllerProvider.notifier)
+            .getDefaultPosProfileForUser(username);
+        if (defaultPosProfile != null) {
+          defaultCompany = defaultPosProfile.company.trim();
+          defaultCurrency = defaultPosProfile.currency.trim();
+          defaultWarehouse = defaultPosProfile.warehouse.trim();
+        }
+      } catch (_) {
+        // Ignore POS Profile lookup failures and keep form-local defaults.
+      }
+    }
+
+    if (widget.isEdit || widget.isAmend) {
       try {
         invoice = await controller.getPurchaseInvoiceDetail(
-          widget.purchaseInvoiceId!,
+          widget.isEdit ? widget.purchaseInvoiceId! : widget.amendedFromInvoiceId!,
         );
       } catch (error) {
         errorMessage = error.toString();
@@ -124,18 +150,17 @@ class _PurchaseInvoiceFormPageState
         supplierOptions,
         invoice?.supplier ?? '',
       );
-      _companyOptions = _mergeStrings(companyOptions, invoice?.company ?? '');
+      _companyOptions = _mergeStrings(
+        companyOptions,
+        invoice?.company ?? defaultCompany,
+      );
       _currencyOptions = _mergeStrings(
         currencyOptions,
-        invoice?.currency ?? '',
+        invoice?.currency ?? defaultCurrency,
       );
       _warehouseOptions = _mergeStrings(
         warehouseOptions,
-        invoice?.warehouse ?? '',
-      );
-      _statusOptions = _mergeStrings(
-        statusOptions,
-        invoice?.status.trim().isEmpty ?? true ? 'Draft' : invoice!.status,
+        invoice?.warehouse ?? defaultWarehouse,
       );
       _itemOptions = _mergeItems(itemOptions, invoice?.items);
 
@@ -146,9 +171,6 @@ class _PurchaseInvoiceFormPageState
         _dueDateController.text = _formatDate(invoice.dueDate);
         _currencyController.text = invoice.currency;
         _warehouseController.text = invoice.warehouse;
-        _selectedStatus = invoice.status.trim().isEmpty
-            ? 'Draft'
-            : invoice.status.trim();
         for (final PurchaseInvoiceLineEntity line in invoice.items) {
           _lines.add(
             _PurchaseLineFormData(
@@ -163,6 +185,9 @@ class _PurchaseInvoiceFormPageState
         final DateTime now = DateTime.now();
         _postingDateController.text = _formatDate(now);
         _dueDateController.text = _formatDate(now);
+        _companyController.text = defaultCompany;
+        _currencyController.text = defaultCurrency;
+        _warehouseController.text = defaultWarehouse;
       }
 
       if (_lines.isEmpty) {
@@ -173,7 +198,7 @@ class _PurchaseInvoiceFormPageState
       _selectedCompany = _normalize(_companyController.text);
       _selectedCurrency = _normalize(_currencyController.text);
       _selectedWarehouse = _normalize(_warehouseController.text);
-      _lockedByDocStatus = invoice != null && !invoice.isDraft;
+      _loadedDocStatus = invoice?.docStatus;
       _errorMessage = errorMessage;
       _loading = false;
     });
@@ -206,17 +231,16 @@ class _PurchaseInvoiceFormPageState
             dueDate: _dueDateController.text,
             currency: _currencyController.text,
             warehouse: _warehouseController.text,
-            requestedStatus: _selectedStatus,
             lines: lines,
           )
         : await controller.createPurchaseInvoice(
+            amendedFrom: widget.amendedFromInvoiceId,
             supplier: _supplierController.text,
             company: _companyController.text,
             postingDate: _postingDateController.text,
             dueDate: _dueDateController.text,
             currency: _currencyController.text,
             warehouse: _warehouseController.text,
-            requestedStatus: _selectedStatus,
             lines: lines,
           );
 
@@ -234,7 +258,11 @@ class _PurchaseInvoiceFormPageState
     }
 
     context.showAppSuccess(
-      widget.isEdit ? 'Purchase Invoice updated.' : 'Purchase Invoice created.',
+      widget.isEdit
+          ? 'Purchase invoice saved as draft.'
+          : widget.isAmend
+          ? 'Amended Purchase Invoice created and saved as draft.'
+          : 'Purchase invoice created and saved as draft.',
     );
     context.pop(true);
   }
@@ -242,22 +270,35 @@ class _PurchaseInvoiceFormPageState
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(authControllerProvider).session;
-    final bool canSubmit = AppPermissionResolver.canSubmitForm(
+    final bool baseCanSubmit = AppPermissionResolver.canSubmitForm(
       session,
       AppModule.purchaseInvoices,
       isEdit: widget.isEdit,
     );
-    final bool canEditDocument = canSubmit && !_lockedByDocStatus;
+    final bool canAmend = AppPermissionResolver.can(
+      session,
+      AppModule.purchaseInvoices,
+      PermissionAction.amend,
+    );
+    final bool canSubmit = widget.isEdit
+        ? baseCanSubmit && (_loadedDocStatus ?? 0) == 0
+        : widget.isAmend
+        ? baseCanSubmit && canAmend
+        : baseCanSubmit;
     final bool isBusy = _loading || _submitting;
+    final bool isReadOnlyNonDraftEdit =
+        widget.isEdit && (_loadedDocStatus ?? 0) != 0;
 
     return Column(
       children: <Widget>[
         AppFormHeader(
           title: widget.isEdit
               ? 'Edit Purchase Invoice'
+              : widget.isAmend
+              ? 'Amend Purchase Invoice'
               : 'Create Purchase Invoice',
           busy: isBusy,
-          canSubmit: canEditDocument,
+          canSubmit: canSubmit,
           onBack: () => context.pop(),
           onSave: _save,
         ),
@@ -266,8 +307,8 @@ class _PurchaseInvoiceFormPageState
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-                  child: IgnorePointer(
-                    ignoring: !canEditDocument || isBusy,
+                child: IgnorePointer(
+                    ignoring: !canSubmit || isBusy,
                     child: Form(
                       key: _formKey,
                       child: Column(
@@ -281,21 +322,34 @@ class _PurchaseInvoiceFormPageState
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
                                 ),
+                                ),
                               ),
-                            ),
-                          if (_lockedByDocStatus)
+                          if (!canSubmit)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: Text(
-                                'Submitted purchase invoices are read-only. Cancel the document in ERPNext before editing it.',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontWeight: FontWeight.w600,
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest
+                                      .withValues(alpha: 0.35),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  isReadOnlyNonDraftEdit
+                                      ? (_loadedDocStatus == 2
+                                            ? 'Only draft purchase invoices can be edited. Cancelled invoices must be amended to continue.'
+                                            : 'Only draft purchase invoices can be edited. Submitted invoices must be cancelled first.')
+                                      : widget.isEdit
+                                      ? 'You have read-only permission for Purchase Invoice.'
+                                      : widget.isAmend
+                                      ? 'You do not have permission to amend purchase invoices.'
+                                      : 'You do not have permission to create purchase invoices.',
                                 ),
                               ),
                             ),
-                          _summaryCard(),
-                          const SizedBox(height: 18),
                           const _FieldLabel('Supplier *'),
                           _stringField(
                             keyPrefix: 'supplier',
@@ -346,59 +400,24 @@ class _PurchaseInvoiceFormPageState
                             ],
                           ),
                           const SizedBox(height: 14),
-                          Row(
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    const _FieldLabel('Currency *'),
-                                    _stringField(
-                                      keyPrefix: 'currency',
-                                      controller: _currencyController,
-                                      value: _selectedCurrency,
-                                      options: _currencyOptions,
-                                      hintText: 'Select currency',
-                                      validatorText: 'Currency is required',
-                                      onChanged: (String? value) {
-                                        setState(() {
-                                          _selectedCurrency = value;
-                                          _currencyController.text =
-                                              (value ?? '').trim();
-                                        });
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    const _FieldLabel('Status *'),
-                                    AppSearchableValueField(
-                                      key: ValueKey<String>(
-                                        'status-$_selectedStatus-${_statusOptions.length}',
-                                      ),
-                                      value: _selectedStatus,
-                                      hintText: 'Status',
-                                      entries: _statusOptions
-                                          .map(
-                                            (String value) => AppMenuEntry(
-                                              value: value,
-                                              label: value,
-                                            ),
-                                          )
-                                          .toList(growable: false),
-                                      onSelected: (String? value) {
-                                        setState(() {
-                                          _selectedStatus = value ?? 'Draft';
-                                        });
-                                      },
-                                    ),
-                                  ],
-                                ),
+                              const _FieldLabel('Currency *'),
+                              _stringField(
+                                keyPrefix: 'currency',
+                                controller: _currencyController,
+                                value: _selectedCurrency,
+                                options: _currencyOptions,
+                                hintText: 'Select currency',
+                                validatorText: 'Currency is required',
+                                onChanged: (String? value) {
+                                  setState(() {
+                                    _selectedCurrency = value;
+                                    _currencyController.text =
+                                        (value ?? '').trim();
+                                  });
+                                },
                               ),
                             ],
                           ),
@@ -445,43 +464,6 @@ class _PurchaseInvoiceFormPageState
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _summaryCard() {
-    final double total = _lines.fold<double>(
-      0,
-      (double sum, _PurchaseLineFormData line) => sum + line.lineTotal,
-    );
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.primaryContainer.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'Purchase Summary',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${_currencyController.text.trim().isEmpty ? '' : '${_currencyController.text.trim()} '}${NumberDisplay.amount(total)}',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 6),
-          Text('${_lines.length} item line${_lines.length == 1 ? '' : 's'}'),
-        ],
-      ),
     );
   }
 
@@ -565,6 +547,14 @@ class _PurchaseInvoiceFormPageState
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+                ),
+                IconButton(
+                  onPressed: () => _scanBarcodeForLine(
+                    _lines.indexOf(line),
+                    line,
+                  ),
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  tooltip: 'Scan barcode',
                 ),
                 if (_lines.length > 1)
                   IconButton(
@@ -667,6 +657,39 @@ class _PurchaseInvoiceFormPageState
     });
   }
 
+  Future<void> _scanBarcodeForLine(
+    int index,
+    _PurchaseLineFormData line,
+  ) async {
+    final String? scannedValue = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const ItemScanPage()),
+    );
+    if (!mounted || scannedValue == null || scannedValue.trim().isEmpty) {
+      return;
+    }
+
+    final String normalized = scannedValue.trim();
+    final PurchaseInvoiceItemOption? matched = _findItemOptionByBarcode(
+      normalized,
+    );
+    if (matched == null) {
+      context.showAppError('No item found for barcode $normalized.');
+      return;
+    }
+
+    final bool appendBlankLine = index == _lines.length - 1;
+    setState(() {
+      line.selectedItem = matched.itemCode;
+      if ((line.qtyController.text.trim()).isEmpty ||
+          (_parseInputNumber(line.qtyController.text) ?? 0) <= 0) {
+        line.qtyController.text = '1';
+      }
+      if (appendBlankLine) {
+        _lines.add(_PurchaseLineFormData(id: _nextLineId++));
+      }
+    });
+  }
+
   void _removeLine(int id) {
     if (_lines.length == 1) {
       return;
@@ -739,7 +762,11 @@ class _PurchaseInvoiceFormPageState
         in lines ?? const <PurchaseInvoiceLineEntity>[]) {
       final String code = line.itemCode.trim();
       if (code.isNotEmpty && !items.containsKey(code)) {
-        items[code] = PurchaseInvoiceItemOption(value: code, label: code);
+        items[code] = PurchaseInvoiceItemOption(
+          value: code,
+          label: code,
+          itemCode: code,
+        );
       }
     }
     final List<PurchaseInvoiceItemOption> merged = items.values.toList(
@@ -770,6 +797,24 @@ class _PurchaseInvoiceFormPageState
       return null;
     }
     return double.tryParse(normalized);
+  }
+
+  PurchaseInvoiceItemOption? _findItemOptionByBarcode(String rawBarcode) {
+    final String normalized = rawBarcode.trim().toLowerCase();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    for (final PurchaseInvoiceItemOption option in _itemOptions) {
+      final String barcode = (option.barcode ?? '').trim().toLowerCase();
+      final String itemCode = option.itemCode.trim().toLowerCase();
+      final String value = option.value.trim().toLowerCase();
+      if (barcode == normalized ||
+          itemCode == normalized ||
+          value == normalized) {
+        return option;
+      }
+    }
+    return null;
   }
 }
 

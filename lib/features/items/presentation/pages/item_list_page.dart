@@ -24,14 +24,18 @@ class ItemListPage extends ConsumerStatefulWidget {
 }
 
 class _ItemListPageState extends ConsumerState<ItemListPage> {
+  static const int _pageSize = 10;
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
+  int _visibleCount = _pageSize;
+  bool _isLoadingMore = false;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
-    _scrollController = ScrollController()..addListener(_onScroll);
+    _scrollController = ScrollController();
+    _scrollController.addListener(_handleScroll);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(itemsControllerProvider.notifier).loadInitial();
@@ -40,22 +44,19 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScroll);
     _searchController.dispose();
-    _scrollController
-      ..removeListener(_onScroll)
-      ..dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  void _onScroll() {
+  void _handleScroll() {
     if (!_scrollController.hasClients) {
       return;
     }
-
-    final double max = _scrollController.position.maxScrollExtent;
-    final double current = _scrollController.position.pixels;
-    if (current >= max - 280) {
-      ref.read(itemsControllerProvider.notifier).loadNextPage();
+    final double threshold = _scrollController.position.maxScrollExtent - 160;
+    if (_scrollController.position.pixels >= threshold) {
+      _loadMore();
     }
   }
 
@@ -68,8 +69,48 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
     }
 
     final String normalized = code.trim();
-    _searchController.text = normalized;
+    setState(() {
+      _visibleCount = _pageSize;
+      _searchController.text = normalized;
+    });
     ref.read(itemsControllerProvider.notifier).onSearchChanged(normalized);
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore) {
+      return;
+    }
+    final ItemsState currentState = ref.read(itemsControllerProvider);
+    if (_visibleCount < currentState.items.length) {
+      setState(() {
+        _visibleCount += _pageSize;
+      });
+      return;
+    }
+
+    if (!currentState.hasMore ||
+        currentState.status == ItemsStatus.loading ||
+        currentState.status == ItemsStatus.paginating) {
+      return;
+    }
+
+    _isLoadingMore = true;
+    try {
+      final int beforeCount = currentState.items.length;
+      await ref.read(itemsControllerProvider.notifier).loadNextPage();
+      if (!mounted) {
+        return;
+      }
+
+      final ItemsState refreshedState = ref.read(itemsControllerProvider);
+      if (refreshedState.items.length > beforeCount) {
+        setState(() {
+          _visibleCount += _pageSize;
+        });
+      }
+    } finally {
+      _isLoadingMore = false;
+    }
   }
 
   @override
@@ -91,9 +132,13 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool isTablet = constraints.maxWidth >= 840;
+        final List<ItemEntity> visibleItems = state.items
+            .take(_visibleCount)
+            .toList(growable: false);
 
         final Widget listPane = _ListPane(
           state: state,
+          visibleItems: visibleItems,
           searchController: _searchController,
           scrollController: _scrollController,
           onMenuTap: () => Scaffold.of(context).openDrawer(),
@@ -103,20 +148,39 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
           canCreate: canCreate,
           onRetry: () =>
               ref.read(itemsControllerProvider.notifier).loadInitial(),
-          onRefresh: () => ref.read(itemsControllerProvider.notifier).refresh(),
-          onSearch: (String value) =>
-              ref.read(itemsControllerProvider.notifier).onSearchChanged(value),
+          onRefresh: () async {
+            setState(() {
+              _visibleCount = _pageSize;
+            });
+            await ref.read(itemsControllerProvider.notifier).refresh();
+          },
+          onSearch: (String value) {
+            setState(() {
+              _visibleCount = _pageSize;
+            });
+            ref.read(itemsControllerProvider.notifier).onSearchChanged(value);
+          },
           baseUrl: baseUrl,
-          onViewModeChanged: (ItemListViewMode mode) => ref
-              .read(itemsControllerProvider.notifier)
-              .onViewModeChanged(mode),
-          onItemGroupChanged: (String? group) => ref
-              .read(itemsControllerProvider.notifier)
-              .onItemGroupChanged(group),
-          onSortChanged:
-              ({required ItemSortField field, required bool ascending}) => ref
-                  .read(itemsControllerProvider.notifier)
-                  .onSortChanged(field: field, ascending: ascending),
+          onViewModeChanged: (ItemListViewMode mode) {
+            ref.read(itemsControllerProvider.notifier).onViewModeChanged(mode);
+          },
+          onItemGroupChanged: (String? group) {
+            setState(() {
+              _visibleCount = _pageSize;
+            });
+            ref.read(itemsControllerProvider.notifier).onItemGroupChanged(group);
+          },
+          onSortChanged: ({
+            required ItemSortField field,
+            required bool ascending,
+          }) {
+            setState(() {
+              _visibleCount = _pageSize;
+            });
+            ref
+                .read(itemsControllerProvider.notifier)
+                .onSortChanged(field: field, ascending: ascending);
+          },
           onSelect: (String id) {
             if (isTablet) {
               ref.read(itemsControllerProvider.notifier).selectItem(id);
@@ -130,8 +194,10 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
           return listPane;
         }
 
-        final double listPaneWidth = (constraints.maxWidth * 0.4)
-            .clamp(360.0, 420.0);
+        final double listPaneWidth = (constraints.maxWidth * 0.4).clamp(
+          360.0,
+          420.0,
+        );
 
         return Row(
           children: <Widget>[
@@ -159,6 +225,7 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
 class _ListPane extends StatelessWidget {
   const _ListPane({
     required this.state,
+    required this.visibleItems,
     required this.searchController,
     required this.scrollController,
     required this.onMenuTap,
@@ -177,6 +244,7 @@ class _ListPane extends StatelessWidget {
   });
 
   final ItemsState state;
+  final List<ItemEntity> visibleItems;
   final TextEditingController searchController;
   final ScrollController scrollController;
   final VoidCallback onMenuTap;
@@ -335,6 +403,7 @@ class _ListPane extends StatelessWidget {
                   children: <Widget>[
                     SearchField(
                       controller: searchController,
+                      hintText: 'Search by Code, Name, Barcode...',
                       onChanged: onSearch,
                     ),
                     const SizedBox(height: 8),
@@ -342,7 +411,7 @@ class _ListPane extends StatelessWidget {
                       children: <Widget>[
                         IconButton(
                           onPressed: onScanTap,
-                          icon: const Icon(Icons.camera_alt_outlined),
+                          icon: const Icon(Icons.qr_code_scanner_rounded),
                           tooltip: 'Scan Barcode / QR',
                         ),
                         const Spacer(),
@@ -357,12 +426,13 @@ class _ListPane extends StatelessWidget {
                 children: <Widget>[
                   IconButton(
                     onPressed: onScanTap,
-                    icon: const Icon(Icons.camera_alt_outlined),
+                    icon: const Icon(Icons.qr_code_scanner_rounded),
                     tooltip: 'Scan Barcode / QR',
                   ),
                   Expanded(
                     child: SearchField(
                       controller: searchController,
+                      hintText: 'Search by Code, Name, Barcode...',
                       onChanged: onSearch,
                     ),
                   ),
@@ -468,27 +538,23 @@ class _ListPane extends StatelessWidget {
   Widget _buildListView(BuildContext context) {
     return RefreshIndicator(
       onRefresh: onRefresh,
-      child: ListView.builder(
+      child: ListView(
         controller: scrollController,
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-        itemCount:
-            state.items.length +
-            (state.status == ItemsStatus.paginating ? 1 : 0),
-        itemBuilder: (BuildContext context, int index) {
-          if (index >= state.items.length) {
-            return const Padding(
+        children: <Widget>[
+          ...visibleItems.map((ItemEntity item) {
+            return ItemListTile(
+              item: item,
+              baseUrl: baseUrl,
+              onTap: canRead ? () => onSelect(item.id) : null,
+            );
+          }),
+          if (state.status == ItemsStatus.paginating)
+            const Padding(
               padding: EdgeInsets.all(16),
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            );
-          }
-
-          final ItemEntity item = state.items[index];
-          return ItemListTile(
-            item: item,
-            baseUrl: baseUrl,
-            onTap: canRead ? () => onSelect(item.id) : null,
-          );
-        },
+            ),
+        ],
       ),
     );
   }
@@ -512,13 +578,13 @@ class _ListPane extends StatelessWidget {
                 BuildContext context,
                 int index,
               ) {
-                final ItemEntity item = state.items[index];
+                final ItemEntity item = visibleItems[index];
                 return ItemCartCard(
                   item: item,
                   baseUrl: baseUrl,
                   onTap: canRead ? () => onSelect(item.id) : null,
                 );
-              }, childCount: state.items.length),
+              }, childCount: visibleItems.length),
             ),
           ),
           if (state.status == ItemsStatus.paginating)

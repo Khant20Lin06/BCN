@@ -38,8 +38,17 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
 
   final FrappeApiClient _apiClient;
   Timer? _searchDebounce;
+  String? _defaultUsernameFilter;
 
-  Future<void> loadPosProfiles({bool refreshFilters = false}) async {
+  Future<void> loadPosProfiles({
+    bool refreshFilters = false,
+    String? username,
+  }) async {
+    if (username != null) {
+      final String normalized = username.trim();
+      _defaultUsernameFilter = normalized.isEmpty ? null : normalized;
+    }
+
     state = state.copyWith(
       status: PosProfilesStatus.loading,
       errorMessage: null,
@@ -111,10 +120,17 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
       );
 
       final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-      final List<PosProfileEntity> posProfiles = raw
+      List<PosProfileEntity> posProfiles = raw
           .whereType<Map<String, dynamic>>()
           .map(_mapPosProfile)
           .toList(growable: false);
+
+      if (_defaultUsernameFilter?.isNotEmpty ?? false) {
+        posProfiles = await _loadProfilesForDefaultUser(
+          posProfiles,
+          _defaultUsernameFilter!,
+        );
+      }
 
       companies = _mergeOptions(
         baseValues: companies,
@@ -141,6 +157,81 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
         errorMessage: _toFailure(error).message,
       );
     }
+  }
+
+  Future<List<PosProfileEntity>> _loadProfilesForDefaultUser(
+    List<PosProfileEntity> rawProfiles,
+    String username,
+  ) async {
+    final List<PosProfileEntity> matchingRawProfiles = rawProfiles
+        .where((PosProfileEntity profile) => profile.hasDefaultUser(username))
+        .toList(growable: false);
+
+    if (matchingRawProfiles.isNotEmpty) {
+      return matchingRawProfiles;
+    }
+
+    final List<PosProfileEntity> detailedProfiles = await Future.wait(
+      rawProfiles.map((PosProfileEntity profile) => getPosProfileDetail(profile.id)),
+    );
+
+    return detailedProfiles
+        .where((PosProfileEntity profile) => profile.hasDefaultUser(username))
+        .toList(growable: false);
+  }
+
+  Future<PosProfileEntity?> getDefaultPosProfileForUser(String username) async {
+    final String normalizedUsername = username.trim();
+    if (normalizedUsername.isEmpty) {
+      return null;
+    }
+
+    const int pageSize = 200;
+    int offset = 0;
+    final List<PosProfileEntity> rawProfiles = <PosProfileEntity>[];
+
+    while (true) {
+      final Map<String, dynamic> json = await _apiClient.get(
+        ApiConstants.posProfilePath,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(ApiConstants.posProfileFields),
+          'order_by': 'modified desc',
+          'limit_start': offset,
+          'limit_page_length': pageSize,
+        },
+      );
+
+      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+      final List<PosProfileEntity> rows = raw
+          .whereType<Map<String, dynamic>>()
+          .map(_mapPosProfile)
+          .toList(growable: false);
+      rawProfiles.addAll(rows);
+
+      if (rows.length < pageSize) {
+        break;
+      }
+      offset += pageSize;
+    }
+
+    final PosProfileEntity? matchedRaw = rawProfiles.cast<PosProfileEntity?>()
+        .firstWhere(
+          (PosProfileEntity? profile) =>
+              profile?.hasDefaultUser(normalizedUsername) ?? false,
+          orElse: () => null,
+        );
+    if (matchedRaw != null) {
+      return getPosProfileDetail(matchedRaw.id);
+    }
+
+    for (final PosProfileEntity profile in rawProfiles) {
+      final PosProfileEntity detailed = await getPosProfileDetail(profile.id);
+      if (detailed.hasDefaultUser(normalizedUsername)) {
+        return detailed;
+      }
+    }
+
+    return null;
   }
 
   void onSearchChanged(String value) {
@@ -178,6 +269,9 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
   Future<PosProfileEntity> getPosProfileDetail(String id) async {
     final Map<String, dynamic> json = await _apiClient.get(
       '${ApiConstants.posProfilePath}/${Uri.encodeComponent(id)}',
+      queryParameters: <String, dynamic>{
+        'fields': jsonEncode(ApiConstants.posProfileFields),
+      },
     );
     final Map<String, dynamic> data =
         (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
@@ -412,6 +506,7 @@ PosProfileEntity _mapPosProfile(Map<String, dynamic> data) {
     priceList: (data['selling_price_list'] as String? ?? '').trim(),
     currency: (data['currency'] as String? ?? '').trim(),
     customer: (data['customer'] as String? ?? '').trim(),
+    defaultUsers: _extractDefaultUsers(data['applicable_for_users']),
     modeOfPayment: paymentMethods.isEmpty ? '' : paymentMethods.first,
     writeOffAccount: (data['write_off_account'] as String? ?? '').trim(),
     writeOffCostCenter: (data['write_off_cost_center'] as String? ?? '').trim(),
@@ -433,18 +528,73 @@ List<Map<String, dynamic>> _buildPaymentRows(String modeOfPayment) {
 }
 
 List<String> _extractPaymentMethods(dynamic value) {
-  if (value is! List<dynamic>) {
+  final List<Map<String, dynamic>> rows = _normalizeChildTableRows(value);
+  if (rows.isEmpty) {
     return const <String>[];
   }
 
-  return value
-      .whereType<Map<String, dynamic>>()
-      .map(
-        (Map<String, dynamic> row) =>
-            (row['mode_of_payment'] as String? ?? '').trim(),
-      )
-      .where((String item) => item.isNotEmpty)
-      .toList(growable: false);
+  final List<String> defaultMethods = <String>[];
+  final List<String> methods = <String>[];
+  for (final Map<String, dynamic> row in rows) {
+    final String method = (row['mode_of_payment'] as String? ?? '').trim();
+    if (method.isEmpty) {
+      continue;
+    }
+    methods.add(method);
+    if (_toBool(row['default']) || _toBool(row['is_default'])) {
+      defaultMethods.add(method);
+    }
+  }
+
+  final List<String> resolved = defaultMethods.isNotEmpty
+      ? defaultMethods
+      : methods;
+  return resolved.toSet().toList(growable: false);
+}
+
+List<String> _extractDefaultUsers(dynamic value) {
+  final List<Map<String, dynamic>> rows = _normalizeChildTableRows(value);
+  if (rows.isEmpty) {
+    return const <String>[];
+  }
+
+  final List<String> users = <String>[];
+  for (final Map<String, dynamic> row in rows) {
+    if (_toBool(row['default']) || _toBool(row['is_default'])) {
+      final String user = (row['user'] as String? ?? '').trim();
+      if (user.isNotEmpty) {
+        users.add(user);
+      }
+    }
+  }
+
+  return users.toSet().toList(growable: false);
+}
+
+List<Map<String, dynamic>> _normalizeChildTableRows(dynamic value) {
+  if (value is List<dynamic>) {
+    return value.whereType<Map<String, dynamic>>().toList(growable: false);
+  }
+
+  if (value is String) {
+    final String normalized = value.trim();
+    if (normalized.isEmpty) {
+      return const <Map<String, dynamic>>[];
+    }
+
+    try {
+      final dynamic decoded = jsonDecode(normalized);
+      if (decoded is List<dynamic>) {
+        return decoded
+            .whereType<Map<String, dynamic>>()
+            .toList(growable: false);
+      }
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
+    }
+  }
+
+  return const <Map<String, dynamic>>[];
 }
 
 bool _toBool(dynamic value) {

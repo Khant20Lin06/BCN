@@ -35,17 +35,6 @@ class UpdateItemUseCase {
       );
     }
 
-    if (input.isFixedAsset &&
-        (input.assetCategory == null || input.assetCategory!.trim().isEmpty)) {
-      return Future<Either<Failure, ItemEntity>>.value(
-        const Left<Failure, ItemEntity>(
-          ValidationFailure(
-            message: 'Asset Category is required when Is Fixed Asset is enabled.',
-          ),
-        ),
-      );
-    }
-
     return _repository.updateItem(id, input);
   }
 }

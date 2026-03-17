@@ -11,14 +11,24 @@ import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../items/presentation/pages/item_scan_page.dart';
+import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../controllers/sales_invoices_controller.dart';
 
 class SalesInvoiceFormPage extends ConsumerStatefulWidget {
-  const SalesInvoiceFormPage({super.key, this.salesInvoiceId});
+  const SalesInvoiceFormPage({
+    super.key,
+    this.salesInvoiceId,
+    this.amendedFromInvoiceId,
+  });
 
   final String? salesInvoiceId;
+  final String? amendedFromInvoiceId;
 
   bool get isEdit => salesInvoiceId != null;
+  bool get isAmend =>
+      salesInvoiceId == null &&
+      (amendedFromInvoiceId?.trim().isNotEmpty ?? false);
 
   @override
   ConsumerState<SalesInvoiceFormPage> createState() =>
@@ -36,7 +46,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   late final TextEditingController _sourceWarehouseController;
   late final TextEditingController _modeOfPaymentController;
   late final TextEditingController _grandTotalController;
-  late final TextEditingController _statusController;
 
   List<SalesInvoiceCustomerOption> _customerOptions =
       const <SalesInvoiceCustomerOption>[];
@@ -44,7 +53,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   List<String> _priceListOptions = const <String>[];
   List<String> _warehouseOptions = const <String>[];
   List<String> _modeOfPaymentOptions = const <String>[];
-  List<String> _statusOptions = const <String>[];
   Map<String, String> _priceListCurrencyMap = const <String, String>{};
   List<SalesInvoiceItemOption> _itemOptions = const <SalesInvoiceItemOption>[];
   final List<_SalesInvoiceLineDraft> _lines = <_SalesInvoiceLineDraft>[];
@@ -53,11 +61,13 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   String? _selectedCurrency;
   String? _selectedPriceList;
   String? _selectedModeOfPayment;
-  String? _selectedStatus;
+  String? _lastAutoSyncedCurrency;
+  bool _updateStock = true;
   bool _isPos = false;
   bool _loading = false;
   bool _submitting = false;
   String? _errorMessage;
+  int? _loadedDocstatus;
 
   @override
   void initState() {
@@ -70,7 +80,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     _sourceWarehouseController = TextEditingController();
     _modeOfPaymentController = TextEditingController();
     _grandTotalController = TextEditingController();
-    _statusController = TextEditingController();
 
     _postingDateController.text = DateFormat(
       'yyyy-MM-dd',
@@ -90,7 +99,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     _sourceWarehouseController.dispose();
     _modeOfPaymentController.dispose();
     _grandTotalController.dispose();
-    _statusController.dispose();
     for (final _SalesInvoiceLineDraft line in _lines) {
       line.dispose();
     }
@@ -101,6 +109,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
     );
+    final String username =
+        ref.read(authControllerProvider).session?.username.trim() ?? '';
 
     String? errorMessage;
     List<SalesInvoiceCustomerOption> customerOptions =
@@ -109,7 +119,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     List<String> priceListOptions = const <String>[];
     List<String> warehouseOptions = const <String>[];
     List<String> modeOfPaymentOptions = const <String>[];
-    List<String> statusOptions = const <String>[];
     Map<String, String> priceListCurrencyMap = const <String, String>{};
     List<SalesInvoiceItemOption> itemOptions = const <SalesInvoiceItemOption>[];
 
@@ -119,13 +128,32 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     String currency = '';
     String priceList = '';
     String sourceWarehouse = '';
+    bool updateStock = true;
     bool isPos = false;
     String paymentMode = '';
     String grandTotal = '';
-    String status = '';
+    int? loadedDocstatus;
     List<_SalesInvoiceLineDraft> loadedLines = <_SalesInvoiceLineDraft>[
       _SalesInvoiceLineDraft(),
     ];
+
+    if (!widget.isEdit && !widget.isAmend && username.isNotEmpty) {
+      try {
+        final defaultPosProfile = await ref
+            .read(posProfilesControllerProvider.notifier)
+            .getDefaultPosProfileForUser(username);
+        if (defaultPosProfile != null) {
+          customer = defaultPosProfile.customer.trim();
+          currency = defaultPosProfile.currency.trim();
+          priceList = defaultPosProfile.priceList.trim();
+          sourceWarehouse = defaultPosProfile.warehouse.trim();
+          paymentMode = defaultPosProfile.modeOfPayment.trim();
+          isPos = paymentMode.isNotEmpty;
+        }
+      } catch (_) {
+        // Fall back to form-local defaults when POS Profile is unavailable.
+      }
+    }
 
     try {
       customerOptions = await controller.fetchCustomerOptions();
@@ -169,14 +197,16 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       itemOptions = const <SalesInvoiceItemOption>[];
     }
 
-    statusOptions = await controller.fetchStatusOptions();
-
-    if (widget.isEdit) {
+    if (widget.isEdit || widget.isAmend) {
       try {
-        final invoice = await controller.getSalesInvoiceDetail(
-          widget.salesInvoiceId!,
-        );
-        id = invoice.id;
+        final String sourceInvoiceId = widget.isEdit
+            ? widget.salesInvoiceId!
+            : widget.amendedFromInvoiceId!;
+        final invoice = await controller.getSalesInvoiceDetail(sourceInvoiceId);
+        if (widget.isEdit) {
+          id = invoice.id;
+        }
+        loadedDocstatus = invoice.docstatus;
         customer = invoice.customer.trim();
         postingDate = invoice.postingDate == null
             ? ''
@@ -184,10 +214,10 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         currency = invoice.currency.trim();
         priceList = invoice.priceList.trim();
         sourceWarehouse = invoice.sourceWarehouse.trim();
+        updateStock = true;
         isPos = invoice.isPos;
         paymentMode = invoice.paymentMode.trim();
         grandTotal = invoice.grandTotal.toStringAsFixed(2);
-        status = invoice.status.trim();
 
         if (invoice.items.isNotEmpty) {
           loadedLines = invoice.items
@@ -236,10 +266,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       modeOfPaymentOptions,
       paymentMode,
     );
-    final List<String> mergedStatusOptions = _mergeWithCurrent(
-      statusOptions,
-      status,
-    );
 
     for (final _SalesInvoiceLineDraft line in loadedLines) {
       if (line.qtyController.text.trim().isEmpty) {
@@ -261,7 +287,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       _priceListOptions = mergedPriceListOptions;
       _warehouseOptions = mergedWarehouseOptions;
       _modeOfPaymentOptions = mergedModeOfPaymentOptions;
-      _statusOptions = mergedStatusOptions;
       _priceListCurrencyMap = priceListCurrencyMap;
       _itemOptions = itemOptions;
 
@@ -274,13 +299,22 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         _sourceWarehouseController.text = sourceWarehouse;
         _modeOfPaymentController.text = paymentMode;
         _grandTotalController.text = grandTotal;
-        _statusController.text = status;
+      } else if (widget.isAmend && errorMessage == null) {
+        _customerController.text = customer;
+        _postingDateController.text = postingDate;
+        _currencyController.text = currency;
+        _priceListController.text = priceList;
+        _sourceWarehouseController.text = sourceWarehouse;
+        _modeOfPaymentController.text = paymentMode;
+        _grandTotalController.text = grandTotal;
+      } else if (!widget.isEdit) {
+        _customerController.text = customer;
+        _currencyController.text = currency;
+        _priceListController.text = priceList;
+        _sourceWarehouseController.text = sourceWarehouse;
+        _modeOfPaymentController.text = paymentMode;
       }
-
-      if (_statusController.text.trim().isEmpty && _statusOptions.isNotEmpty) {
-        _statusController.text = _statusOptions.first;
-      }
-      if (widget.isEdit &&
+      if ((widget.isEdit || widget.isAmend) &&
           _customerController.text.trim().isEmpty &&
           _customerOptions.isNotEmpty) {
         _customerController.text = _customerOptions.first.value;
@@ -293,13 +327,15 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
           _priceListOptions.isNotEmpty) {
         _priceListController.text = _priceListOptions.first;
       }
-      _syncCurrencyWithSelectedPriceList();
-      if (widget.isEdit &&
+      _syncCurrencyWithSelectedPriceList(
+        force: _currencyController.text.trim().isEmpty,
+      );
+      if ((widget.isEdit || widget.isAmend) &&
           _sourceWarehouseController.text.trim().isEmpty &&
           _warehouseOptions.isNotEmpty) {
         _sourceWarehouseController.text = _warehouseOptions.first;
       }
-      if (widget.isEdit &&
+      if ((widget.isEdit || widget.isAmend) &&
           isPos &&
           _modeOfPaymentController.text.trim().isEmpty &&
           _modeOfPaymentOptions.isNotEmpty) {
@@ -318,18 +354,19 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       _selectedModeOfPayment = _modeOfPaymentController.text.trim().isEmpty
           ? null
           : _modeOfPaymentController.text.trim();
-      _selectedStatus = _statusController.text.trim().isEmpty
-          ? null
-          : _statusController.text.trim();
 
-      _syncCurrencyWithSelectedPriceList();
+      _syncCurrencyWithSelectedPriceList(
+        force: _currencyController.text.trim().isEmpty,
+      );
 
+      _updateStock = updateStock;
       _isPos = isPos;
       _errorMessage = errorMessage;
+      _loadedDocstatus = loadedDocstatus;
       _loading = false;
     });
 
-    await _hydrateAllLineRates(force: !widget.isEdit);
+    await _hydrateAllLineRates(force: !widget.isEdit && !widget.isAmend);
   }
 
   Future<void> _pickPostingDate() async {
@@ -450,7 +487,48 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     });
   }
 
+  Future<void> _scanBarcodeForLine(
+    int index,
+    _SalesInvoiceLineDraft line,
+  ) async {
+    final String? scannedValue = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const ItemScanPage()),
+    );
+    if (!mounted || scannedValue == null || scannedValue.trim().isEmpty) {
+      return;
+    }
+
+    final String normalized = scannedValue.trim();
+    final SalesInvoiceItemOption? matched = _findItemOptionByBarcode(normalized);
+    if (matched == null) {
+      context.showAppError('No item found for barcode $normalized.');
+      return;
+    }
+
+    final bool appendBlankLine = index == _lines.length - 1;
+    setState(() {
+      line.selectedItemCode = matched.itemCode;
+      line.itemCodeController.text = matched.itemCode;
+      if ((line.qtyController.text.trim()).isEmpty ||
+          (_parseNullableAmount(line.qtyController.text) ?? 0) <= 0) {
+        line.qtyController.text = '1';
+      }
+      if (appendBlankLine) {
+        _lines.add(_SalesInvoiceLineDraft());
+      }
+    });
+
+    await _hydrateLineRate(line, force: true);
+  }
+
   Future<void> _save() async {
+    if (widget.isEdit && (_loadedDocstatus ?? 0) != 0) {
+      context.showAppError(
+        'Only draft sales invoices can be edited. Cancelled invoices must be amended to continue.',
+      );
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -489,18 +567,16 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       return;
     }
 
+    final String normalizedWarehouse = _sourceWarehouseController.text.trim();
+    if (normalizedWarehouse.isEmpty) {
+      context.showAppError('Source Warehouse is required.');
+      return;
+    }
+
     final String paymentMode = _normalizedModeOfPayment();
-    final String requestedStatus = _normalizedRequestedStatus();
     final double paymentAmount = _resolvedGrandTotalAmount(
       _invoicePreviewTotal(),
     );
-
-    if (_statusRequiresPaidFlow(requestedStatus) && !_isPos) {
-      context.showAppError(
-        'Turn on POS payment to save this invoice with Paid status.',
-      );
-      return;
-    }
 
     if (_isPos) {
       if (paymentMode.isEmpty) {
@@ -524,6 +600,22 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       salesInvoicesControllerProvider.notifier,
     );
 
+    final SalesInvoiceStockValidationResult stockValidation =
+        await controller.validateStockAvailability(
+          warehouse: normalizedWarehouse,
+          lines: lines,
+        );
+    if (!mounted) {
+      return;
+    }
+    if (!stockValidation.isValid) {
+      setState(() {
+        _submitting = false;
+      });
+      context.showAppError(stockValidation.message ?? 'Insufficient stock.');
+      return;
+    }
+
     final Failure? failure = widget.isEdit
         ? await controller.updateSalesInvoice(
             id: widget.salesInvoiceId!,
@@ -531,24 +623,25 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
             postingDate: _postingDateController.text,
             currency: _currencyController.text,
             priceList: _priceListController.text,
-            sourceWarehouse: _sourceWarehouseController.text,
+            sourceWarehouse: normalizedWarehouse,
+            updateStock: _updateStock,
             isPos: _isPos,
             paymentMode: paymentMode,
             paymentAmount: _isPos ? paymentAmount : null,
-            requestedStatus: requestedStatus,
             lines: lines,
           )
         : await controller.createSalesInvoice(
             salesInvoiceId: _nameController.text,
+            amendedFrom: widget.amendedFromInvoiceId,
             customer: _customerController.text,
             postingDate: _postingDateController.text,
             currency: _currencyController.text,
             priceList: _priceListController.text,
-            sourceWarehouse: _sourceWarehouseController.text,
+            sourceWarehouse: normalizedWarehouse,
+            updateStock: _updateStock,
             isPos: _isPos,
             paymentMode: paymentMode,
             paymentAmount: _isPos ? paymentAmount : null,
-            requestedStatus: requestedStatus,
             lines: lines,
           );
 
@@ -566,7 +659,11 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     }
 
     context.showAppSuccess(
-      widget.isEdit ? 'Sales invoice updated.' : 'Sales invoice created.',
+      widget.isEdit
+          ? 'Sales invoice saved as draft.'
+          : widget.isAmend
+          ? 'Amended sales invoice created and saved as draft.'
+          : 'Sales invoice created and saved as draft.',
     );
     context.pop(true);
   }
@@ -576,21 +673,29 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     final session = ref.watch(authControllerProvider).session;
     final ThemeData theme = Theme.of(context);
     final bool isBusy = _loading || _submitting;
-    final bool canSubmit = AppPermissionResolver.canSubmitForm(
+    final bool baseCanSubmit = AppPermissionResolver.canSubmitForm(
       session,
       AppModule.salesInvoices,
       isEdit: widget.isEdit,
     );
+    final bool canSubmit = widget.isEdit
+        ? baseCanSubmit && (_loadedDocstatus ?? 0) == 0
+        : baseCanSubmit;
     final double previewGrandTotal = _invoicePreviewTotal();
     final String displayGrandTotal = _resolvedGrandTotalText(previewGrandTotal);
     final List<String> availableCurrencyOptions =
         _availableCurrencyOptionsForInvoice();
-    final bool hasLockedCurrency = availableCurrencyOptions.length == 1;
+    final bool isReadOnlyNonDraftEdit =
+        widget.isEdit && (_loadedDocstatus ?? 0) != 0;
 
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Sales Invoice' : 'Create Sales Invoice',
+          title: widget.isEdit
+              ? 'Edit Sales Invoice'
+              : widget.isAmend
+              ? 'Amend Sales Invoice'
+              : 'Create Sales Invoice',
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -638,8 +743,12 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
-                                    widget.isEdit
+                                    isReadOnlyNonDraftEdit
+                                        ? 'Only draft sales invoices can be edited. Cancelled invoices must be amended to continue.'
+                                        : widget.isEdit
                                         ? 'You have read-only permission for Sales Invoice.'
+                                        : widget.isAmend
+                                        ? 'You do not have permission to amend sales invoices.'
                                         : 'You do not have permission to create sales invoices.',
                                   ),
                                 ),
@@ -711,19 +820,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                               ),
                               const SizedBox(height: 14),
                               const _FieldLabel(label: 'Currency *'),
-                              if (hasLockedCurrency)
-                                TextFormField(
-                                  controller: _currencyController,
-                                  readOnly: true,
-                                  decoration: const InputDecoration(),
-                                  validator: (String? value) {
-                                    if (value == null || value.trim().isEmpty) {
-                                      return 'Currency is required';
-                                    }
-                                    return null;
-                                  },
-                                )
-                              else if (availableCurrencyOptions.isNotEmpty)
+                              if (availableCurrencyOptions.isNotEmpty)
                                 AppSearchableMenuField(
                                   controller: _currencyController,
                                   hintText: 'Search currency',
@@ -742,6 +839,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                           ? null
                                           : normalized;
                                       _currencyController.text = normalized;
+                                      _lastAutoSyncedCurrency = null;
                                     });
                                   },
                                 )
@@ -836,6 +934,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                     hintText: 'Source Warehouse',
                                   ),
                                 ),
+                              const SizedBox(height: 14),
                               const SizedBox(height: 20),
                               LayoutBuilder(
                                 builder: (
@@ -919,80 +1018,60 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                               if (_isPos) ...<Widget>[
                                 const SizedBox(height: 14),
                                 const _FieldLabel(label: 'Mode of Payment *'),
-                                if (_modeOfPaymentOptions.isNotEmpty)
-                                  AppSearchableMenuField(
-                                    controller: _modeOfPaymentController,
-                                    hintText: 'Search mode of payment',
-                                    options: _modeOfPaymentOptions,
-                                    validator: (String? value) {
-                                      if (!_isPos) {
-                                        return null;
-                                      }
-                                      if (value == null ||
-                                          value.trim().isEmpty) {
-                                        return 'Mode of Payment is required';
-                                      }
-                                      return null;
-                                    },
-                                    onSelected: (String? value) {
-                                      setState(() {
-                                        final String normalized =
-                                            (value ?? '').trim();
-                                        _selectedModeOfPayment =
-                                            normalized.isEmpty
-                                            ? null
-                                            : normalized;
-                                        _modeOfPaymentController.text =
-                                            normalized;
-                                      });
-                                    },
-                                  )
-                                else
-                                  TextFormField(
-                                    controller: _modeOfPaymentController,
-                                    decoration: const InputDecoration(
-                                      hintText: 'Mode of Payment',
-                                    ),
-                                    validator: (String? value) {
-                                      if (!_isPos) {
-                                        return null;
-                                      }
-                                      if (value == null ||
-                                          value.trim().isEmpty) {
-                                        return 'Mode of Payment is required';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                              ],
-                              const SizedBox(height: 14),
-                              const _FieldLabel(label: 'Status'),
-                              if (_statusOptions.isNotEmpty)
-                                AppSearchableMenuField(
-                                  controller: _statusController,
-                                  hintText: 'Search status',
-                                  options: _statusOptions,
-                                  onSelected: (String? value) {
-                                    setState(() {
-                                      final String normalized =
-                                          (value ?? '').trim();
-                                      _selectedStatus = normalized.isEmpty
-                                          ? null
-                                          : normalized;
-                                      _statusController.text = normalized;
-                                    });
-                                  },
-                                )
-                              else
-                                TextFormField(
-                                  controller: _statusController,
-                                  decoration: const InputDecoration(
-                                    hintText: 'Status',
-                                  ),
-                                  onChanged: (_) {
-                                    setState(() {});
+                                const SizedBox(height: 8),
+                                Builder(
+                                  builder: (BuildContext context) {
+                                    final List<String> paymentModeChoices =
+                                        _paymentModeChoices();
+                                    final String selectedValue =
+                                        _normalizedModeOfPayment();
+                                    if (paymentModeChoices.isEmpty) {
+                                      return Text(
+                                        'No payment modes available.',
+                                        style:
+                                            theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                      );
+                                    }
+                                    return SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        children: paymentModeChoices
+                                            .map((String option) {
+                                              return Padding(
+                                                padding: const EdgeInsets.only(
+                                                  right: 10,
+                                                ),
+                                                child: _ModeOfPaymentChip(
+                                                  label: option,
+                                                  icon: _iconForPaymentMode(
+                                                    option,
+                                                  ),
+                                                  selected:
+                                                      selectedValue == option,
+                                                  readOnly:
+                                                      isBusy || !canSubmit,
+                                                  onTap: () {
+                                                    setState(() {
+                                                      _selectedModeOfPayment =
+                                                          option;
+                                                      _modeOfPaymentController
+                                                          .text = option;
+                                                    });
+                                                  },
+                                                ),
+                                              );
+                                            })
+                                            .toList(growable: false),
+                                      ),
+                                    );
                                   },
                                 ),
+                              ],
                             ],
                           ),
                         ),
@@ -1051,22 +1130,15 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   }
 
   double _resolvedGrandTotalAmount(double previewTotal) {
+    if (previewTotal > 0) {
+      return previewTotal;
+    }
     final double savedTotal = _parseAmount(_grandTotalController.text);
     return savedTotal > 0 ? savedTotal : previewTotal;
   }
 
   String _resolvedGrandTotalText(double previewTotal) {
     return NumberDisplay.amount(_resolvedGrandTotalAmount(previewTotal));
-  }
-
-  String _normalizedRequestedStatus() {
-    final String status = _statusController.text.trim().isNotEmpty
-        ? _statusController.text.trim()
-        : (_selectedStatus ?? '').trim();
-    if (status.isEmpty) {
-      return 'Draft';
-    }
-    return status;
   }
 
   String _normalizedModeOfPayment() {
@@ -1076,8 +1148,11 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     return paymentMode;
   }
 
-  bool _statusRequiresPaidFlow(String status) {
-    return status.trim().toLowerCase() == 'paid';
+  List<String> _paymentModeChoices() {
+    return _mergeWithCurrent(
+      _modeOfPaymentOptions,
+      _normalizedModeOfPayment(),
+    );
   }
 
   String? _currencyForSelectedPriceList() {
@@ -1095,9 +1170,19 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   }
 
   List<String> _availableCurrencyOptionsForInvoice() {
-    final String? lockedCurrency = _currencyForSelectedPriceList();
-    if (lockedCurrency != null) {
-      return <String>[lockedCurrency];
+    final String? suggestedCurrency = _currencyForSelectedPriceList();
+    if (suggestedCurrency != null) {
+      final String currentValue = _currencyController.text.trim().isNotEmpty
+          ? _currencyController.text.trim()
+          : (_selectedCurrency ?? '').trim();
+      final List<String> options = _mergeWithCurrent(
+        _currencyOptions,
+        currentValue,
+      );
+      return <String>[
+        suggestedCurrency,
+        ...options.where((String option) => option != suggestedCurrency),
+      ];
     }
     final String currentValue = _currencyController.text.trim().isNotEmpty
         ? _currencyController.text.trim()
@@ -1105,13 +1190,23 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     return _mergeWithCurrent(_currencyOptions, currentValue);
   }
 
-  void _syncCurrencyWithSelectedPriceList() {
-    final String? lockedCurrency = _currencyForSelectedPriceList();
-    if (lockedCurrency == null) {
+  void _syncCurrencyWithSelectedPriceList({bool force = false}) {
+    final String? suggestedCurrency = _currencyForSelectedPriceList();
+    if (suggestedCurrency == null) {
       return;
     }
-    _selectedCurrency = lockedCurrency;
-    _currencyController.text = lockedCurrency;
+    final String currentCurrency = _currencyController.text.trim();
+    final bool shouldSync =
+        force ||
+        currentCurrency.isEmpty ||
+        (_lastAutoSyncedCurrency != null &&
+            currentCurrency == _lastAutoSyncedCurrency);
+    if (!shouldSync) {
+      return;
+    }
+    _selectedCurrency = suggestedCurrency;
+    _currencyController.text = suggestedCurrency;
+    _lastAutoSyncedCurrency = suggestedCurrency;
   }
 
   List<Widget> _buildItemLines(bool isBusy) {
@@ -1152,6 +1247,13 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                       ),
                     ),
                   ),
+                  IconButton(
+                    onPressed: isBusy
+                        ? null
+                        : () => _scanBarcodeForLine(index, line),
+                    icon: const Icon(Icons.qr_code_scanner_rounded),
+                    tooltip: 'Scan barcode',
+                  ),
                   if (_lines.length > 1)
                     IconButton(
                       onPressed: isBusy ? null : () => _removeItemLine(index),
@@ -1164,14 +1266,21 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
               const _FieldLabel(label: 'Item *'),
               if (_itemOptions.isNotEmpty)
                 AppSearchableValueField(
+                  key: ValueKey<String>(
+                    'sales-invoice-item-$index-${line.selectedItemCode ?? ''}',
+                  ),
                   value: line.selectedItemCode,
                   hintText: 'Search item',
                   entries: itemEntries,
+                  showTrailingIcon: false,
                   enabled: !isBusy,
                   onSelected: (String? value) {
                     setState(() {
-                      line.selectedItemCode = value;
-                      line.itemCodeController.text = (value ?? '').trim();
+                      final String normalized = (value ?? '').trim();
+                      line.selectedItemCode = normalized.isEmpty
+                          ? null
+                          : normalized;
+                      line.itemCodeController.text = normalized;
                     });
                     unawaited(_hydrateLineRate(line, force: true));
                   },
@@ -1367,7 +1476,11 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       final String value =
           (line.selectedItemCode ?? line.itemCodeController.text).trim();
       if (value.isNotEmpty && !byValue.containsKey(value)) {
-        byValue[value] = SalesInvoiceItemOption(value: value, label: value);
+        byValue[value] = SalesInvoiceItemOption(
+          value: value,
+          label: value,
+          itemCode: value,
+        );
       }
     }
 
@@ -1379,6 +1492,42 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
           a.label.toLowerCase().compareTo(b.label.toLowerCase()),
     );
     return merged;
+  }
+
+  SalesInvoiceItemOption? _findItemOptionByBarcode(String rawBarcode) {
+    final String normalized = rawBarcode.trim().toLowerCase();
+    if (normalized.isEmpty) {
+      return null;
+    }
+
+    for (final SalesInvoiceItemOption option in _itemOptions) {
+      final String barcode = (option.barcode ?? '').trim().toLowerCase();
+      final String itemCode = option.itemCode.trim().toLowerCase();
+      final String value = option.value.trim().toLowerCase();
+      if (barcode == normalized || itemCode == normalized || value == normalized) {
+        return option;
+      }
+    }
+    return null;
+  }
+
+  IconData _iconForPaymentMode(String label) {
+    final String normalized = label.toLowerCase();
+    if (normalized.contains('card')) {
+      return Icons.credit_card_rounded;
+    }
+    if (normalized.contains('cash')) {
+      return Icons.payments_outlined;
+    }
+    if (normalized.contains('digital') ||
+        normalized.contains('wallet') ||
+        normalized.contains('mobile')) {
+      return Icons.smartphone_outlined;
+    }
+    if (normalized.contains('bank')) {
+      return Icons.account_balance_outlined;
+    }
+    return Icons.wallet_outlined;
   }
 }
 
@@ -1411,5 +1560,59 @@ class _FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppFieldLabel(label: label);
+  }
+}
+
+class _ModeOfPaymentChip extends StatelessWidget {
+  const _ModeOfPaymentChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.readOnly,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final bool readOnly;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    return InkWell(
+      onTap: readOnly ? null : onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? scheme.secondaryContainer : scheme.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 20,
+              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: selected ? scheme.primary : scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

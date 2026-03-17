@@ -17,6 +17,7 @@ import '../../domain/repositories/item_repository.dart';
 import '../../domain/usecases/get_item_groups_usecase.dart';
 import '../../domain/usecases/get_items_usecase.dart';
 import '../../domain/usecases/get_uoms_usecase.dart';
+import '../../domain/usecases/can_hard_delete_item_usecase.dart';
 import '../../domain/usecases/hard_delete_item_usecase.dart';
 import '../../domain/usecases/soft_delete_item_usecase.dart';
 import '../../domain/usecases/update_item_usecase.dart';
@@ -70,6 +71,12 @@ final hardDeleteUseCaseProvider = Provider<HardDeleteItemUseCase>((Ref ref) {
   return HardDeleteItemUseCase(ref.watch(itemRepositoryProvider));
 });
 
+final canHardDeleteItemUseCaseProvider = Provider<CanHardDeleteItemUseCase>((
+  Ref ref,
+) {
+  return CanHardDeleteItemUseCase(ref.watch(itemRepositoryProvider));
+});
+
 final getItemGroupsUseCaseProvider = Provider<GetItemGroupsUseCase>((Ref ref) {
   return GetItemGroupsUseCase(ref.watch(itemRepositoryProvider));
 });
@@ -89,6 +96,21 @@ final itemDetailProvider = FutureProvider.family<ItemEntity, String>((
   );
 });
 
+final itemHardDeleteVisibilityProvider = FutureProvider.family<bool, String>((
+  Ref ref,
+  String id,
+) async {
+  try {
+    final ItemEntity item = await ref.watch(itemDetailProvider(id).future);
+    final result = await ref
+        .watch(canHardDeleteItemUseCaseProvider)
+        .execute(id: item.id, itemCode: item.itemCode);
+    return result.fold((_) => true, (bool canHardDelete) => canHardDelete);
+  } catch (_) {
+    return true;
+  }
+});
+
 final itemsControllerProvider =
     StateNotifierProvider<ItemsController, ItemsState>((Ref ref) {
       return ItemsController(
@@ -97,6 +119,7 @@ final itemsControllerProvider =
         updateItemUseCase: ref.watch(updateItemUseCaseProvider),
         softDeleteItemUseCase: ref.watch(softDeleteUseCaseProvider),
         hardDeleteItemUseCase: ref.watch(hardDeleteUseCaseProvider),
+        canHardDeleteItemUseCase: ref.watch(canHardDeleteItemUseCaseProvider),
       );
     });
 
@@ -107,11 +130,13 @@ class ItemsController extends StateNotifier<ItemsState> {
     required UpdateItemUseCase updateItemUseCase,
     required SoftDeleteItemUseCase softDeleteItemUseCase,
     required HardDeleteItemUseCase hardDeleteItemUseCase,
+    required CanHardDeleteItemUseCase canHardDeleteItemUseCase,
   }) : _getItemsUseCase = getItemsUseCase,
        _getItemGroupsUseCase = getItemGroupsUseCase,
        _updateItemUseCase = updateItemUseCase,
        _softDeleteItemUseCase = softDeleteItemUseCase,
        _hardDeleteItemUseCase = hardDeleteItemUseCase,
+       _canHardDeleteItemUseCase = canHardDeleteItemUseCase,
        super(const ItemsState.initial());
 
   final GetItemsUseCase _getItemsUseCase;
@@ -119,6 +144,7 @@ class ItemsController extends StateNotifier<ItemsState> {
   final UpdateItemUseCase _updateItemUseCase;
   final SoftDeleteItemUseCase _softDeleteItemUseCase;
   final HardDeleteItemUseCase _hardDeleteItemUseCase;
+  final CanHardDeleteItemUseCase _canHardDeleteItemUseCase;
 
   Timer? _searchDebounce;
 
@@ -298,7 +324,16 @@ class ItemsController extends StateNotifier<ItemsState> {
 
   Future<Failure?> hardDelete(String id) async {
     final result = await _hardDeleteItemUseCase.execute(id);
-    return result.fold((Failure failure) => failure, (_) {
+    return result.fold((Failure failure) {
+      if (_isHardDeleteBlockedFailure(failure)) {
+        final Set<String> blocked = <String>{
+          ...state.hardDeleteBlockedItemIds,
+          id,
+        };
+        state = state.copyWith(hardDeleteBlockedItemIds: blocked);
+      }
+      return failure;
+    }, (_) {
       final List<ItemEntity> mapped = state.items
           .where((ItemEntity item) => item.id != id)
           .toList(growable: false);
@@ -309,6 +344,17 @@ class ItemsController extends StateNotifier<ItemsState> {
       );
       return null;
     });
+  }
+
+  Future<bool> canHardDeleteItem({required String id, String? itemCode}) async {
+    if (state.hardDeleteBlockedItemIds.contains(id)) {
+      return false;
+    }
+    final result = await _canHardDeleteItemUseCase.execute(
+      id: id,
+      itemCode: itemCode,
+    );
+    return result.fold((_) => true, (bool canHardDelete) => canHardDelete);
   }
 
   Future<void> _loadItemGroups() async {
@@ -322,5 +368,12 @@ class ItemsController extends StateNotifier<ItemsState> {
   void dispose() {
     _searchDebounce?.cancel();
     super.dispose();
+  }
+
+  bool _isHardDeleteBlockedFailure(Failure failure) {
+    final String message = failure.message.toLowerCase();
+    return message.contains('is linked with') ||
+        message.contains('hard delete is blocked') ||
+        failure is ForbiddenFailure;
   }
 }

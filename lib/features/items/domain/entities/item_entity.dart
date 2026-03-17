@@ -12,8 +12,6 @@ class ItemEntity {
     required this.disabled,
     required this.hasVariants,
     required this.maintainStock,
-    this.isFixedAsset = false,
-    this.assetCategory,
     required this.valuationRate,
     required this.standardRate,
     this.currency,
@@ -32,8 +30,6 @@ class ItemEntity {
   final bool disabled;
   final bool hasVariants;
   final bool maintainStock;
-  final bool isFixedAsset;
-  final String? assetCategory;
   final double? valuationRate;
   final double? standardRate;
   final String? currency;
@@ -52,8 +48,6 @@ class ItemEntity {
     bool? disabled,
     bool? hasVariants,
     bool? maintainStock,
-    bool? isFixedAsset,
-    String? assetCategory,
     double? valuationRate,
     double? standardRate,
     String? currency,
@@ -72,8 +66,6 @@ class ItemEntity {
       disabled: disabled ?? this.disabled,
       hasVariants: hasVariants ?? this.hasVariants,
       maintainStock: maintainStock ?? this.maintainStock,
-      isFixedAsset: isFixedAsset ?? this.isFixedAsset,
-      assetCategory: assetCategory ?? this.assetCategory,
       valuationRate: valuationRate ?? this.valuationRate,
       standardRate: standardRate ?? this.standardRate,
       currency: currency ?? this.currency,

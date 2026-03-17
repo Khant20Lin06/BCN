@@ -6,6 +6,7 @@ class PosProfileEntity {
     required this.priceList,
     required this.currency,
     required this.customer,
+    required this.defaultUsers,
     required this.modeOfPayment,
     required this.writeOffAccount,
     required this.writeOffCostCenter,
@@ -21,6 +22,7 @@ class PosProfileEntity {
   final String priceList;
   final String currency;
   final String customer;
+  final List<String> defaultUsers;
   final String modeOfPayment;
   final String writeOffAccount;
   final String writeOffCostCenter;
@@ -35,6 +37,33 @@ class PosProfileEntity {
       return normalizedId;
     }
     return 'POS Profile';
+  }
+
+  String get defaultUser {
+    if (defaultUsers.isEmpty) {
+      return '';
+    }
+    return defaultUsers.first;
+  }
+
+  bool hasDefaultUser(String username) {
+    final String normalizedUsername = username.trim().toLowerCase();
+    if (normalizedUsername.isEmpty) {
+      return false;
+    }
+    return defaultUsers.any(
+      (String user) => user.trim().toLowerCase() == normalizedUsername,
+    );
+  }
+
+  String defaultUserFor(String username) {
+    final String normalizedUsername = username.trim().toLowerCase();
+    for (final String user in defaultUsers) {
+      if (user.trim().toLowerCase() == normalizedUsername) {
+        return user;
+      }
+    }
+    return defaultUser;
   }
 
   String get statusLabel => disabled ? 'Disabled' : 'Enabled';

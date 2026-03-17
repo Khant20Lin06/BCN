@@ -33,6 +33,8 @@ class AuthRemoteDataSource {
         AppModule.salesInvoices: <String>['Sales Invoice'],
         AppModule.itemPrices: <String>['Item Price'],
         AppModule.stockBalances: <String>['Bin', 'Stock Reconciliation'],
+        AppModule.expenses: <String>['BCN Expense Type'],
+        AppModule.expenseEntries: <String>['BCN Expense Entry'],
         AppModule.profile: <String>['User'],
       };
 
@@ -50,6 +52,8 @@ class AuthRemoteDataSource {
         AppModule.salesInvoices: <String>['Sales Invoice'],
         AppModule.itemPrices: <String>['Item Price'],
         AppModule.stockBalances: <String>['Bin', 'Stock Reconciliation'],
+        AppModule.expenses: <String>['BCN Expense Type'],
+        AppModule.expenseEntries: <String>['BCN Expense Entry'],
         AppModule.profile: <String>['User'],
       };
 
@@ -168,6 +172,10 @@ class AuthRemoteDataSource {
         session: baseSession,
         username: baseSession.username,
       );
+      final bool hasDeskAccess = await _fetchDeskAccess(
+        session: baseSession,
+        username: baseSession.username,
+      );
       final Map<String, PermissionFlags> permissions =
           Map<String, PermissionFlags>.from(
             await _fetchModulePermissions(session: baseSession, roles: roles),
@@ -188,7 +196,11 @@ class AuthRemoteDataSource {
             permissions[entry.key] ?? PermissionFlags.none;
         permissions[entry.key] = current.merge(entry.value);
       }
-      return baseSession.copyWith(roles: roles, permissions: permissions);
+      return baseSession.copyWith(
+        roles: roles,
+        permissions: permissions,
+        hasDeskAccess: hasDeskAccess,
+      );
     } on DioException catch (error) {
       if (_isTimeoutError(error) && _hasCachedAuthContext(baseSession)) {
         // Preserve cached auth when startup refresh probes time out.
@@ -213,6 +225,9 @@ class AuthRemoteDataSource {
       bool canCreate = false;
       bool canWrite = false;
       bool canDelete = false;
+      bool canSubmit = false;
+      bool canCancel = false;
+      bool canAmend = false;
 
       for (final String doctype in entry.value) {
         canCreate =
@@ -236,13 +251,44 @@ class AuthRemoteDataSource {
               doctype: doctype,
               ptype: 'delete',
             );
+        canSubmit =
+            canSubmit ||
+            await _hasPermission(
+              session: session,
+              doctype: doctype,
+              ptype: 'submit',
+            );
+        canCancel =
+            canCancel ||
+            await _hasPermission(
+              session: session,
+              doctype: doctype,
+              ptype: 'cancel',
+            );
+        canAmend =
+            canAmend ||
+            await _hasPermission(
+              session: session,
+              doctype: doctype,
+              ptype: 'amend',
+            );
 
-        if (canCreate && canWrite && canDelete) {
+        if (canCreate &&
+            canWrite &&
+            canDelete &&
+            canSubmit &&
+            canCancel &&
+            canAmend) {
           break;
         }
       }
 
-      if (!(canCreate || canWrite || canDelete)) {
+      if (!(canCreate ||
+          canWrite ||
+          canDelete ||
+          canSubmit ||
+          canCancel ||
+          canAmend)) {
         continue;
       }
 
@@ -250,6 +296,9 @@ class AuthRemoteDataSource {
         create: canCreate,
         write: canWrite,
         delete: canDelete,
+        submit: canSubmit,
+        cancel: canCancel,
+        amend: canAmend,
       );
     }
 
@@ -368,6 +417,68 @@ class AuthRemoteDataSource {
     return sorted;
   }
 
+  Future<bool> _fetchDeskAccess({
+    required SessionEntity session,
+    required String username,
+  }) async {
+    try {
+      final Map<String, dynamic> response = await _apiClient.get(
+        '${ApiConstants.userPath}/${Uri.encodeComponent(username)}',
+        requireAuth: true,
+        sessionOverride: session,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>['user_type', 'desk_access']),
+        },
+      );
+      final Map<String, dynamic> data =
+          (response['data'] as Map<String, dynamic>?) ??
+          const <String, dynamic>{};
+      final bool? deskAccess = _toBool(data['desk_access']);
+      if (deskAccess != null) {
+        return deskAccess;
+      }
+      final String userType = (data['user_type'] as String? ?? '').trim();
+      if (userType.isNotEmpty) {
+        return userType.toLowerCase() == 'system user';
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        rethrow;
+      }
+      // fallback below
+    } catch (_) {
+      // fallback below
+    }
+
+    try {
+      final Map<String, dynamic> response = await _apiClient.get(
+        '/api/method/frappe.client.get',
+        requireAuth: true,
+        sessionOverride: session,
+        queryParameters: <String, dynamic>{'doctype': 'User', 'name': username},
+      );
+      final dynamic message = response['message'];
+      if (message is Map<String, dynamic>) {
+        final bool? deskAccess = _toBool(message['desk_access']);
+        if (deskAccess != null) {
+          return deskAccess;
+        }
+        final String userType = (message['user_type'] as String? ?? '').trim();
+        if (userType.isNotEmpty) {
+          return userType.toLowerCase() == 'system user';
+        }
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        rethrow;
+      }
+    } catch (_) {
+      // keep false if all user endpoints are unavailable
+    }
+
+    return false;
+  }
+
   Future<Map<String, PermissionFlags>> _fetchModulePermissions({
     required SessionEntity session,
     required List<String> roles,
@@ -480,6 +591,9 @@ class AuthRemoteDataSource {
             'write',
             'create',
             'delete',
+            'submit',
+            'cancel',
+            'amend',
           ]),
           'filters': jsonEncode(<List<dynamic>>[
             <dynamic>['DocPerm', 'parent', '=', doctype],
@@ -614,7 +728,9 @@ class AuthRemoteDataSource {
   }
 
   static bool _hasCachedAuthContext(SessionEntity session) {
-    return session.roles.isNotEmpty || session.permissions.isNotEmpty;
+    return session.roles.isNotEmpty ||
+        session.permissions.isNotEmpty ||
+        session.hasDeskAccess;
   }
 
   Future<String> _resolveBaseUrl() async {

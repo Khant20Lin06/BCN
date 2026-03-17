@@ -41,11 +41,6 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
   PurchaseInvoicesController(this._apiClient)
     : super(const PurchaseInvoicesState.initial());
 
-  static const List<String> _defaultStatusOptions = <String>[
-    'Draft',
-    'Submitted',
-  ];
-
   final FrappeApiClient _apiClient;
   Timer? _searchDebounce;
 
@@ -188,28 +183,79 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
   }
 
   Future<List<PurchaseInvoiceItemOption>> fetchItemOptions() async {
+    List<PurchaseInvoiceItemOption> options =
+        const <PurchaseInvoiceItemOption>[];
+
     try {
-      return _fetchAllItemOptions(
+      options = await _fetchAllItemOptions(
         fields: <String>['name', 'item_code', 'item_name'],
         orderBy: 'item_name asc',
       );
     } catch (_) {
-      final List<String> names = await _fetchAllFieldOptions(
-        endpoint: ApiConstants.itemPath,
-        fieldName: 'name',
-        orderBy: 'name asc',
-      );
-      return names
-          .map(
-            (String name) =>
-                PurchaseInvoiceItemOption(value: name, label: name),
-          )
-          .toList(growable: false);
+      options = const <PurchaseInvoiceItemOption>[];
     }
-  }
 
-  Future<List<String>> fetchStatusOptions() async {
-    return List<String>.from(_defaultStatusOptions);
+    if (options.isEmpty) {
+      try {
+        options = await _fetchAllItemOptions(
+          fields: <String>['name', 'item_code'],
+          orderBy: 'item_code asc',
+        );
+      } catch (_) {
+        options = const <PurchaseInvoiceItemOption>[];
+      }
+    }
+
+    if (options.isEmpty) {
+      try {
+        final List<String> names = await _fetchAllFieldOptions(
+          endpoint: ApiConstants.itemPath,
+          fieldName: 'name',
+          orderBy: 'name asc',
+        );
+        options = names
+            .map(
+              (String name) => PurchaseInvoiceItemOption(
+                value: name,
+                label: name,
+                itemCode: name,
+              ),
+            )
+            .toList(growable: false);
+      } catch (_) {
+        options = const <PurchaseInvoiceItemOption>[];
+      }
+    }
+
+    if (options.isEmpty) {
+      return const <PurchaseInvoiceItemOption>[];
+    }
+
+    Map<String, String> barcodeByItem = const <String, String>{};
+    try {
+      barcodeByItem = await _fetchAllItemBarcodes();
+    } catch (_) {
+      barcodeByItem = const <String, String>{};
+    }
+
+    if (barcodeByItem.isEmpty) {
+      return options;
+    }
+
+    return options
+        .map((PurchaseInvoiceItemOption option) {
+          final String barcode =
+              barcodeByItem[option.itemCode] ??
+              barcodeByItem[option.value] ??
+              (option.barcode ?? '');
+          return PurchaseInvoiceItemOption(
+            value: option.value,
+            label: option.label,
+            itemCode: option.itemCode,
+            barcode: barcode.trim().isEmpty ? null : barcode.trim(),
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<Failure?> createPurchaseInvoice({
@@ -219,11 +265,12 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     required String dueDate,
     required String currency,
     String? warehouse,
-    String? requestedStatus,
+    String? amendedFrom,
     required List<PurchaseInvoiceLineInput> lines,
   }) async {
     try {
       final String normalizedWarehouse = (warehouse ?? '').trim();
+      final String normalizedAmendedFrom = (amendedFrom ?? '').trim();
       final Map<String, dynamic> payload = <String, dynamic>{
         'supplier': supplier.trim(),
         'company': company.trim(),
@@ -232,6 +279,8 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         'currency': currency.trim(),
         if (normalizedWarehouse.isNotEmpty)
           'set_warehouse': normalizedWarehouse,
+        if (normalizedAmendedFrom.isNotEmpty)
+          'amended_from': normalizedAmendedFrom,
         'items': lines
             .map(
               (PurchaseInvoiceLineInput line) =>
@@ -244,14 +293,15 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         ApiConstants.purchaseInvoicePath,
         data: payload,
       );
-      final String id = _extractDocumentName(created);
-      if (_shouldSubmitForStatus(requestedStatus) && id.isNotEmpty) {
-        await _submitPurchaseInvoice(id);
-      }
+      _extractDocumentName(created);
       await loadPurchaseInvoices();
       return null;
     } catch (error) {
-      return _toFailure(error);
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext rejected Purchase Invoice. Please check supplier, company defaults, payable account, warehouse, currency, and item lines.',
+      );
     }
   }
 
@@ -263,7 +313,6 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     required String dueDate,
     required String currency,
     String? warehouse,
-    String? requestedStatus,
     required List<PurchaseInvoiceLineInput> lines,
   }) async {
     try {
@@ -287,13 +336,42 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         '${ApiConstants.purchaseInvoicePath}/${Uri.encodeComponent(id)}',
         data: payload,
       );
-      if (_shouldSubmitForStatus(requestedStatus)) {
-        await _submitPurchaseInvoice(id);
-      }
       await loadPurchaseInvoices();
       return null;
     } catch (error) {
-      return _toFailure(error);
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext could not update this Purchase Invoice. Please review warehouse, currency, payable account, and item lines.',
+      );
+    }
+  }
+
+  Future<Failure?> submitPurchaseInvoice(String id) async {
+    try {
+      await _applyDocAction(id: id, action: 'submit');
+      await loadPurchaseInvoices();
+      return null;
+    } catch (error) {
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext could not submit this Purchase Invoice. Please review supplier, warehouse, stock receipt dependencies, and payable account setup.',
+      );
+    }
+  }
+
+  Future<Failure?> cancelPurchaseInvoice(String id) async {
+    try {
+      await _applyDocAction(id: id, action: 'cancel');
+      await loadPurchaseInvoices();
+      return null;
+    } catch (error) {
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext could not cancel this Purchase Invoice. It may be linked to stock, payments, or accounting entries.',
+      );
     }
   }
 
@@ -305,11 +383,15 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
       await loadPurchaseInvoices();
       return null;
     } catch (error) {
-      return _toFailure(error);
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext could not delete this Purchase Invoice. Only draft or cancelled invoices can be deleted, and linked records must be removed first.',
+      );
     }
   }
 
-  Failure _toFailure(Object error) {
+  Failure _toFailure(Object error, {String? fallbackMessage}) {
     final Failure failure = error is Failure
         ? error
         : mapExceptionToFailure(error);
@@ -337,8 +419,9 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         (normalized.isEmpty ||
             normalized == 'server error' ||
             normalized.contains('status code of 500'))) {
-      return const ValidationFailure(
+      return ValidationFailure(
         message:
+            fallbackMessage ??
             'ERPNext rejected Purchase Invoice. Please check supplier, company defaults, payable account, warehouse, currency, and item lines.',
       );
     }
@@ -346,25 +429,34 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     return failure;
   }
 
-  bool _shouldSubmitForStatus(String? requestedStatus) {
-    return (requestedStatus ?? '').trim().toLowerCase() == 'submitted';
-  }
-
-  Future<void> _submitPurchaseInvoice(String id) async {
+  Future<void> _applyDocAction({
+    required String id,
+    required String action,
+  }) async {
     final String normalizedId = id.trim();
     if (normalizedId.isEmpty) {
-      return;
+      throw const ValidationFailure(message: 'Purchase Invoice ID is missing.');
     }
+
+    try {
+      await _postResourceDocAction(id: normalizedId, action: action);
+      return;
+    } on DioException catch (error) {
+      if (!_shouldFallbackToClientDocAction(error)) {
+        rethrow;
+      }
+    }
+
+    final String method = action == 'submit'
+        ? '/api/method/frappe.client.submit'
+        : '/api/method/frappe.client.cancel';
 
     for (int attempt = 0; attempt < 3; attempt++) {
       final Map<String, dynamic> doc = await _fetchPurchaseInvoiceDoc(
         normalizedId,
       );
-      if (_toInt(doc['docstatus']) == 1) {
-        return;
-      }
       try {
-        await _postSubmitDoc(doc);
+        await _postClientDocAction(method, doc);
         return;
       } on DioException catch (error) {
         if (_isStaleDocumentError(error) && attempt < 2) {
@@ -375,25 +467,57 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     }
   }
 
+  String _extractDocumentName(Map<String, dynamic> response) {
+    final Map<String, dynamic> data =
+        (response['data'] as Map<String, dynamic>?) ??
+        const <String, dynamic>{};
+    return (data['name'] as String? ?? '').trim();
+  }
+
   Future<Map<String, dynamic>> _fetchPurchaseInvoiceDoc(String id) async {
     final Map<String, dynamic> json = await _apiClient.get(
       '${ApiConstants.purchaseInvoicePath}/${Uri.encodeComponent(id)}',
     );
-    return (json['data'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+    return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
   }
 
-  Future<void> _postSubmitDoc(Map<String, dynamic> doc) async {
+  Future<void> _postResourceDocAction({
+    required String id,
+    required String action,
+  }) async {
+    await _apiClient.postRaw(
+      '${ApiConstants.purchaseInvoicePath}/${Uri.encodeComponent(id)}',
+      data: <String, dynamic>{'run_method': action},
+    );
+  }
+
+  Future<void> _postClientDocAction(
+    String method,
+    Map<String, dynamic> doc,
+  ) async {
     try {
-      await _apiClient.postRaw(
-        '/api/method/frappe.client.submit',
-        data: <String, dynamic>{'doc': doc},
-      );
+      await _apiClient.postRaw(method, data: <String, dynamic>{'doc': doc});
     } on DioException {
       await _apiClient.postRaw(
-        '/api/method/frappe.client.submit',
+        method,
         data: <String, dynamic>{'doc': jsonEncode(doc)},
       );
     }
+  }
+
+  bool _shouldFallbackToClientDocAction(DioException error) {
+    final int? statusCode = error.response?.statusCode;
+    if (statusCode == 404 || statusCode == 405) {
+      return true;
+    }
+
+    final String payload = <String>[
+      error.message ?? '',
+      _toText(error.response?.data),
+    ].join(' ').toLowerCase();
+    return payload.contains('run_method') ||
+        payload.contains('unknown method') ||
+        payload.contains('not permitted in resource');
   }
 
   bool _isStaleDocumentError(DioException error) {
@@ -404,13 +528,6 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     return payload.contains(
       'document has been modified after you have opened it',
     );
-  }
-
-  String _extractDocumentName(Map<String, dynamic> response) {
-    final Map<String, dynamic> data =
-        (response['data'] as Map<String, dynamic>?) ??
-        const <String, dynamic>{};
-    return (data['name'] as String? ?? '').trim();
   }
 
   @override
@@ -476,10 +593,10 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         <String, PurchaseInvoiceItemOption>{};
 
     while (true) {
-      final Map<String, dynamic> json = await _apiClient.get(
-        ApiConstants.itemPath,
+      final Map<String, dynamic> json = await _getWithFieldFallback(
+        path: ApiConstants.itemPath,
+        fields: fields,
         queryParameters: <String, dynamic>{
-          'fields': jsonEncode(fields),
           'order_by': orderBy,
           'limit_start': offset,
           'limit_page_length': pageSize,
@@ -492,19 +609,25 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
           .toList(growable: false);
 
       for (final Map<String, dynamic> row in rows) {
-        final String value = (row['name'] as String? ?? '').trim();
-        if (value.isEmpty) {
+        final String name = (row['name'] as String? ?? '').trim();
+        if (name.isEmpty) {
           continue;
         }
 
         final String itemCode = (row['item_code'] as String? ?? '').trim();
         final String itemName = (row['item_name'] as String? ?? '').trim();
-        final String lead = itemCode.isNotEmpty ? itemCode : value;
+        final String barcode = _resolveBarcodeFromRow(row);
+        final String lead = itemCode.isNotEmpty ? itemCode : name;
         final String label = itemName.isNotEmpty && itemName != lead
             ? '$lead - $itemName'
             : lead;
 
-        byValue[value] = PurchaseInvoiceItemOption(value: value, label: label);
+        byValue[lead] = PurchaseInvoiceItemOption(
+          value: lead,
+          label: label,
+          itemCode: lead,
+          barcode: barcode.trim().isEmpty ? null : barcode.trim(),
+        );
       }
 
       if (rows.length < pageSize) {
@@ -522,13 +645,127 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     );
     return result;
   }
+
+  Future<Map<String, String>> _fetchAllItemBarcodes() async {
+    const int pageSize = 200;
+    int offset = 0;
+    final Map<String, String> byItem = <String, String>{};
+
+    while (true) {
+      final Map<String, dynamic> json = await _getWithFieldFallback(
+        path: ApiConstants.itemPath,
+        fields: <String>['name', 'item_code', 'barcode', 'barcodes'],
+        queryParameters: <String, dynamic>{
+          'order_by': 'modified desc',
+          'limit_start': offset,
+          'limit_page_length': pageSize,
+        },
+      );
+
+      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+      final List<Map<String, dynamic>> rows = raw
+          .whereType<Map<String, dynamic>>()
+          .toList(growable: false);
+
+      for (final Map<String, dynamic> row in rows) {
+        final String barcode = _resolveBarcodeFromRow(row);
+        if (barcode.isEmpty) {
+          continue;
+        }
+        final String name = (row['name'] as String? ?? '').trim();
+        final String itemCode = (row['item_code'] as String? ?? '').trim();
+        if (itemCode.isNotEmpty) {
+          byItem[itemCode] = barcode;
+        }
+        if (name.isNotEmpty) {
+          byItem[name] = barcode;
+        }
+      }
+
+      if (rows.length < pageSize) {
+        break;
+      }
+      offset += pageSize;
+    }
+
+    return byItem;
+  }
+
+  Future<Map<String, dynamic>> _getWithFieldFallback({
+    required String path,
+    required List<String> fields,
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    final List<String> activeFields = List<String>.from(fields);
+    String? orderBy = (queryParameters?['order_by'] as String?)?.trim();
+
+    while (true) {
+      final Map<String, dynamic> params = <String, dynamic>{
+        ...?queryParameters,
+        'fields': jsonEncode(activeFields),
+        if (orderBy != null && orderBy.isNotEmpty) 'order_by': orderBy,
+      };
+
+      try {
+        return await _apiClient.get(path, queryParameters: params);
+      } on DioException catch (error) {
+        final String? blockedField = _extractBlockedField(error);
+        if (blockedField == null) {
+          rethrow;
+        }
+        if (activeFields.remove(blockedField)) {
+          continue;
+        }
+        if (orderBy != null &&
+            orderBy.isNotEmpty &&
+            orderBy.toLowerCase().contains(blockedField.toLowerCase())) {
+          orderBy = 'modified desc';
+          continue;
+        }
+        rethrow;
+      }
+    }
+  }
+
+  String _resolveBarcodeFromRow(Map<String, dynamic> row) {
+    final String direct = (row['barcode'] as String? ?? '').trim();
+    if (direct.isNotEmpty) {
+      return direct;
+    }
+
+    final dynamic childRows = row['barcodes'];
+    if (childRows is List) {
+      for (final dynamic child in childRows) {
+        if (child is Map<String, dynamic>) {
+          final String value = (child['barcode'] as String? ?? '').trim();
+          if (value.isNotEmpty) {
+            return value;
+          }
+        } else if (child is Map) {
+          final String value = (child['barcode'] as String? ?? '').trim();
+          if (value.isNotEmpty) {
+            return value;
+          }
+        }
+      }
+    }
+
+    return '';
+  }
 }
 
 class PurchaseInvoiceItemOption {
-  const PurchaseInvoiceItemOption({required this.value, required this.label});
+  const PurchaseInvoiceItemOption({
+    required this.value,
+    required this.label,
+    required this.itemCode,
+    this.barcode,
+  });
 
   final String value;
   final String label;
+  final String itemCode;
+  final String? barcode;
 }
 
 class PurchaseInvoiceLineInput {
@@ -580,6 +817,7 @@ PurchaseInvoiceEntity _mapPurchaseInvoice(Map<String, dynamic> data) {
     warehouse: (data['set_warehouse'] as String? ?? '').trim(),
     status: (data['status'] as String? ?? '').trim(),
     docStatus: _toInt(data['docstatus']) ?? 0,
+    amendedFrom: (data['amended_from'] as String? ?? '').trim(),
     postingDate: _toDate(data['posting_date']),
     dueDate: _toDate(data['due_date']),
     grandTotal: _toDouble(data['grand_total']) ?? 0,
@@ -625,6 +863,18 @@ int? _toInt(dynamic value) {
     return int.tryParse(value.trim());
   }
   return null;
+}
+
+String? _extractBlockedField(DioException error) {
+  final String payload = <String>[
+    error.message ?? '',
+    _toText(error.response?.data),
+  ].join(' ');
+  final RegExpMatch? match = RegExp(
+    r'Field not permitted in query:\s*([a-zA-Z0-9_]+)',
+    caseSensitive: false,
+  ).firstMatch(payload);
+  return match?.group(1);
 }
 
 String _toText(dynamic value) {
