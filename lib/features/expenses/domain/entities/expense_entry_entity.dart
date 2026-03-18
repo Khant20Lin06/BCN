@@ -14,4 +14,19 @@ class ExpenseEntryEntity {
   bool get isDraft => docstatus == 0;
   bool get isSubmitted => docstatus == 1;
   bool get isCancelled => docstatus == 2;
+  bool get canDeleteDirectly => isDraft || isCancelled;
+
+  String get statusLabel {
+    final String normalized = status.trim();
+    if (normalized.isNotEmpty) {
+      return normalized;
+    }
+    if (isCancelled) {
+      return 'Cancelled';
+    }
+    if (isSubmitted) {
+      return 'Submitted';
+    }
+    return 'Draft';
+  }
 }

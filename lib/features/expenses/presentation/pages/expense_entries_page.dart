@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/expense_entry_entity.dart';
@@ -21,6 +25,7 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
   static const int _pageSize = 10;
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
   int _visibleCount = _pageSize;
   bool _isLoadingMore = false;
 
@@ -31,12 +36,25 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
     _scrollController = ScrollController()..addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(expenseEntriesControllerProvider.notifier).loadEntries();
+      _liveRefreshBinding = DoctypeLiveRefreshBinding(
+        ref: ref,
+        session: ref.read(authControllerProvider).session,
+        doctype: 'BCN Expense Entry',
+        onRefresh: () async {
+          if (!mounted) {
+            return;
+          }
+          await ref.read(expenseEntriesControllerProvider.notifier).loadEntries();
+        },
+      );
+      unawaited(_liveRefreshBinding?.attach());
     });
   }
 
   @override
   void dispose() {
     _scrollController.removeListener(_handleScroll);
+    _liveRefreshBinding?.dispose();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -95,6 +113,21 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
       AppModule.expenseEntries,
       PermissionAction.write,
     );
+    final bool canSubmit = AppPermissionResolver.can(
+      session,
+      AppModule.expenseEntries,
+      PermissionAction.submit,
+    );
+    final bool canDelete = AppPermissionResolver.can(
+      session,
+      AppModule.expenseEntries,
+      PermissionAction.delete,
+    );
+    final bool canCancel = AppPermissionResolver.can(
+      session,
+      AppModule.expenseEntries,
+      PermissionAction.cancel,
+    );
 
     return Column(
       children: <Widget>[
@@ -142,6 +175,9 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
             state,
             canRead: canRead,
             canWrite: canWrite,
+            canSubmit: canSubmit,
+            canDelete: canDelete,
+            canCancel: canCancel,
           ),
         ),
       ],
@@ -153,6 +189,9 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
     ExpenseEntriesState state, {
     required bool canRead,
     required bool canWrite,
+    required bool canSubmit,
+    required bool canDelete,
+    required bool canCancel,
   }) {
     final ExpenseEntriesController controller = ref.read(
       expenseEntriesControllerProvider.notifier,
@@ -249,12 +288,18 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
                         item: item,
                         canRead: canRead,
                         canWrite: canWrite && item.isDraft,
+                        canSubmit: canSubmit && item.isDraft,
+                        canDelete: canDelete && item.canDeleteDirectly,
+                        canCancel: canCancel && item.isSubmitted,
                         onTap: () => _openEntry(item, canWrite: canWrite),
                         onAction: (String action) => _onAction(
                           action,
                           item,
                           canRead: canRead,
                           canWrite: canWrite && item.isDraft,
+                          canSubmit: canSubmit && item.isDraft,
+                          canDelete: canDelete && item.canDeleteDirectly,
+                          canCancel: canCancel && item.isSubmitted,
                         ),
                       ),
                       if (index != pageItems.length - 1)
@@ -301,6 +346,9 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
     ExpenseEntryEntity item, {
     required bool canRead,
     required bool canWrite,
+    required bool canSubmit,
+    required bool canDelete,
+    required bool canCancel,
   }) async {
     switch (action) {
       case 'view':
@@ -313,6 +361,151 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
           await _openEntry(item, canWrite: true);
         }
         return;
+      case 'submit':
+        if (canSubmit) {
+          await _confirmSubmit(item);
+        }
+        return;
+      case 'cancel':
+        if (canCancel) {
+          await _confirmCancel(item);
+        }
+        return;
+      case 'delete':
+        if (canDelete) {
+          await _confirmDelete(item);
+        }
+        return;
+    }
+  }
+
+  Future<void> _confirmSubmit(ExpenseEntryEntity item) async {
+    if (!item.isDraft) {
+      return;
+    }
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Submit Expense Entry'),
+          content: Text('Submit ${item.id}?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: const Text('Keep Draft'),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: const Text('Submit'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    final Failure? failure = await ref
+        .read(expenseEntriesControllerProvider.notifier)
+        .submitEntry(item.id);
+    if (!mounted) {
+      return;
+    }
+
+    if (failure == null) {
+      context.showAppSuccess('Expense entry submitted.');
+    } else {
+      context.showAppFailure(failure);
+    }
+  }
+
+  Future<void> _confirmCancel(ExpenseEntryEntity item) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Cancel Expense Entry'),
+          content: Text('Cancel ${item.id}?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: const Text('Keep Submitted'),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: const Text('Cancel Entry'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    final Failure? failure = await ref
+        .read(expenseEntriesControllerProvider.notifier)
+        .cancelEntry(item.id);
+    if (!mounted) {
+      return;
+    }
+
+    if (failure == null) {
+      context.showAppSuccess(
+        'Expense entry cancelled. You can delete it now.',
+      );
+    } else {
+      context.showAppFailure(failure);
+    }
+  }
+
+  Future<void> _confirmDelete(ExpenseEntryEntity item) async {
+    if (!item.canDeleteDirectly) {
+      context.showAppError(
+        'Submitted expense entries must be cancelled before deletion.',
+      );
+      return;
+    }
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Delete Expense Entry'),
+          content: Text('Delete ${item.id}?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    final Failure? failure = await ref
+        .read(expenseEntriesControllerProvider.notifier)
+        .deleteEntry(item.id);
+    if (!mounted) {
+      return;
+    }
+
+    if (failure == null) {
+      context.showAppSuccess('Expense entry deleted.');
+    } else {
+      context.showAppFailure(failure);
     }
   }
 }
@@ -352,6 +545,9 @@ class _ExpenseEntryListRow extends StatelessWidget {
     required this.item,
     required this.canRead,
     required this.canWrite,
+    required this.canSubmit,
+    required this.canDelete,
+    required this.canCancel,
     required this.onTap,
     required this.onAction,
   });
@@ -359,6 +555,9 @@ class _ExpenseEntryListRow extends StatelessWidget {
   final ExpenseEntryEntity item;
   final bool canRead;
   final bool canWrite;
+  final bool canSubmit;
+  final bool canDelete;
+  final bool canCancel;
   final VoidCallback onTap;
   final ValueChanged<String> onAction;
 
@@ -390,17 +589,17 @@ class _ExpenseEntryListRow extends StatelessWidget {
               flex: 3,
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                   decoration: BoxDecoration(
                     color: tone.background,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    item.status,
+                    item.statusLabel,
                     style: theme.textTheme.labelMedium!.copyWith(
                       fontWeight: FontWeight.w800,
                       color: tone.foreground,
@@ -427,6 +626,9 @@ class _ExpenseEntryListRow extends StatelessWidget {
               child: _ExpenseEntryActionButton(
                 canRead: canRead,
                 canWrite: canWrite,
+                canSubmit: canSubmit,
+                canDelete: canDelete,
+                canCancel: canCancel,
                 onAction: onAction,
               ),
             ),
@@ -461,11 +663,17 @@ class _ExpenseEntryActionButton extends StatelessWidget {
   const _ExpenseEntryActionButton({
     required this.canRead,
     required this.canWrite,
+    required this.canSubmit,
+    required this.canDelete,
+    required this.canCancel,
     required this.onAction,
   });
 
   final bool canRead;
   final bool canWrite;
+  final bool canSubmit;
+  final bool canDelete;
+  final bool canCancel;
   final ValueChanged<String> onAction;
 
   @override
@@ -479,6 +687,21 @@ class _ExpenseEntryActionButton extends StatelessWidget {
     if (canWrite) {
       entries.add(
         const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+      );
+    }
+    if (canSubmit) {
+      entries.add(
+        const PopupMenuItem<String>(value: 'submit', child: Text('Submit')),
+      );
+    }
+    if (canCancel) {
+      entries.add(
+        const PopupMenuItem<String>(value: 'cancel', child: Text('Cancel')),
+      );
+    }
+    if (canDelete) {
+      entries.add(
+        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
       );
     }
 

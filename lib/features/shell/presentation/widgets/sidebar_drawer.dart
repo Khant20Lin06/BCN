@@ -8,14 +8,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/storage/secure_storage_service.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
 final appVersionProvider = FutureProvider<String>((Ref ref) async {
   final PackageInfo info = await PackageInfo.fromPlatform();
   return 'APK version - ${info.version}';
 });
-
-const String _portalUrl = 'https://bcn-mobile.s.frappe.cloud/';
 
 class SidebarDrawer extends ConsumerWidget {
   const SidebarDrawer({super.key});
@@ -300,7 +299,13 @@ class SidebarDrawer extends ConsumerWidget {
                         title: 'Show in Browser',
                         selected: false,
                         onTap: () {
-                          unawaited(_openPortal(context));
+                          unawaited(
+                            _openCurrentRouteInBrowser(
+                              context,
+                              ref,
+                              location,
+                            ),
+                          );
                         },
                       ),
                     ],
@@ -350,9 +355,31 @@ class SidebarDrawer extends ConsumerWidget {
     );
   }
 
-  Future<void> _openPortal(BuildContext context) async {
+  Future<void> _openCurrentRouteInBrowser(
+    BuildContext context,
+    WidgetRef ref,
+    String location,
+  ) async {
     Navigator.pop(context);
-    final Uri uri = Uri.parse(_portalUrl);
+    final session = ref.read(authControllerProvider).session;
+    final String? sessionBaseUrl = session?.baseUrl.trim();
+    final String? baseUrl =
+        sessionBaseUrl != null && sessionBaseUrl.isNotEmpty
+        ? sessionBaseUrl
+        : await ref.read(secureStorageServiceProvider).getPreferredBaseUrl();
+    final String? resolvedBaseUrl = baseUrl?.trim();
+    if (resolvedBaseUrl == null || resolvedBaseUrl.isEmpty) {
+      if (context.mounted) {
+        context.showAppError('Server URL is not configured.');
+      }
+      return;
+    }
+
+    final String browserPath = _mapAppLocationToBrowserPath(
+      location,
+      session?.username.trim() ?? '',
+    );
+    final Uri uri = Uri.parse('$resolvedBaseUrl$browserPath');
     final bool launched = await launchUrl(
       uri,
       mode: LaunchMode.externalApplication,
@@ -361,6 +388,59 @@ class SidebarDrawer extends ConsumerWidget {
       return;
     }
     context.showAppError('Unable to open in browser.');
+  }
+
+  String _mapAppLocationToBrowserPath(String location, String username) {
+    final String normalizedLocation = Uri.parse(location).path;
+    final List<String> segments = Uri.parse(normalizedLocation).pathSegments;
+    if (segments.isEmpty) {
+      return '/app';
+    }
+
+    final Map<String, String> listRouteToDoctype = <String, String>{
+      'items': 'item',
+      'item-groups': 'item-group',
+      'brands': 'brand',
+      'warehouses': 'warehouse',
+      'suppliers': 'supplier',
+      'purchase-invoices': 'purchase-invoice',
+      'mode-of-payments': 'mode-of-payment',
+      'pos-profiles': 'pos-profile',
+      'customers': 'customer',
+      'sales-invoices': 'sales-invoice',
+      'item-prices': 'item-price',
+      'stock-balances': 'bin',
+      'expense-types': 'bcn-expense-type',
+      'expense-entries': 'bcn-expense-entry',
+      'expenses': 'bcn-expense-entry',
+      'profile': 'user',
+    };
+
+    final String? doctypeRoute = listRouteToDoctype[segments.first];
+    if (doctypeRoute == null) {
+      if (normalizedLocation.startsWith('/reports/theme')) {
+        return '/app';
+      }
+      return '/app';
+    }
+
+    if (segments.first == 'profile' && username.isNotEmpty) {
+      return '/app/user/${Uri.encodeComponent(username)}';
+    }
+
+    if (segments.length == 1) {
+      if (segments.first == 'expenses') {
+        return '/app/$doctypeRoute/new-$doctypeRoute-1';
+      }
+      return '/app/$doctypeRoute';
+    }
+
+    if (segments.length >= 2 && segments[1] == 'new') {
+      return '/app/$doctypeRoute/new-$doctypeRoute-1';
+    }
+
+    final String id = segments[1];
+    return '/app/$doctypeRoute/${Uri.encodeComponent(id)}';
   }
 }
 

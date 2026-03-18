@@ -5,18 +5,77 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/sales_invoices_controller.dart';
 
-class SalesInvoiceDetailPage extends ConsumerWidget {
+class SalesInvoiceDetailPage extends ConsumerStatefulWidget {
   const SalesInvoiceDetailPage({super.key, required this.salesInvoiceId});
 
   final String salesInvoiceId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SalesInvoiceDetailPage> createState() =>
+      _SalesInvoiceDetailPageState();
+}
+
+class _SalesInvoiceDetailPageState
+    extends ConsumerState<SalesInvoiceDetailPage> {
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _attachLiveRefreshBinding();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant SalesInvoiceDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.salesInvoiceId == widget.salesInvoiceId) {
+      return;
+    }
+    _liveRefreshBinding?.dispose();
+    _liveRefreshBinding = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _attachLiveRefreshBinding();
+    });
+  }
+
+  @override
+  void dispose() {
+    _liveRefreshBinding?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _attachLiveRefreshBinding() async {
+    if (!mounted) {
+      return;
+    }
+    _liveRefreshBinding?.dispose();
+    _liveRefreshBinding = DoctypeLiveRefreshBinding(
+      ref: ref,
+      session: ref.read(authControllerProvider).session,
+      doctype: 'Sales Invoice',
+      onRefresh: _handleLiveRefresh,
+    );
+    await _liveRefreshBinding?.attach();
+  }
+
+  Future<void> _handleLiveRefresh() async {
+    if (!mounted) {
+      return;
+    }
+    ref.invalidate(salesInvoiceDetailProvider(widget.salesInvoiceId));
+    await ref.read(salesInvoicesControllerProvider.notifier).loadSalesInvoices();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final session = ref.watch(authControllerProvider).session;
     final bool canCreate = AppPermissionResolver.can(
@@ -51,7 +110,7 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
     );
 
     final AsyncValue<SalesInvoiceEntity> invoiceAsync = ref.watch(
-      salesInvoiceDetailProvider(salesInvoiceId),
+      salesInvoiceDetailProvider(widget.salesInvoiceId),
     );
 
     return invoiceAsync.when(
@@ -68,7 +127,7 @@ class SalesInvoiceDetailPage extends ConsumerWidget {
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: () => ref.invalidate(
-                    salesInvoiceDetailProvider(salesInvoiceId),
+                    salesInvoiceDetailProvider(widget.salesInvoiceId),
                   ),
                   child: const Text('Retry'),
                 ),

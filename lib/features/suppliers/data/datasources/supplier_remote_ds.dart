@@ -24,6 +24,9 @@ class SupplierRemoteDataSource {
     : _apiClient = apiClient;
 
   final FrappeApiClient _apiClient;
+  static const Duration _optionsCacheTtl = Duration(minutes: 10);
+  static List<String>? _cachedSupplierGroups;
+  static DateTime? _cachedSupplierGroupsAt;
 
   Future<List<SupplierEntity>> fetchSuppliers({
     required String search,
@@ -85,7 +88,20 @@ class SupplierRemoteDataSource {
   }
 
   Future<List<String>> fetchSupplierGroups() async {
-    return _fetchAllNameOptions(ApiConstants.supplierGroupPath);
+    final List<String>? cached = _freshOptions(
+      _cachedSupplierGroups,
+      _cachedSupplierGroupsAt,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
+    final List<String> values = await _fetchAllNameOptions(
+      ApiConstants.supplierGroupPath,
+    );
+    _cachedSupplierGroups = List<String>.unmodifiable(values);
+    _cachedSupplierGroupsAt = DateTime.now();
+    return values;
   }
 
   Future<void> createSupplier({
@@ -208,5 +224,15 @@ class SupplierRemoteDataSource {
     }
     return DateTime.tryParse(normalized) ??
         DateTime.tryParse(normalized.replaceFirst(' ', 'T'));
+  }
+
+  List<String>? _freshOptions(List<String>? values, DateTime? cachedAt) {
+    if (values == null || cachedAt == null) {
+      return null;
+    }
+    if (DateTime.now().difference(cachedAt) > _optionsCacheTtl) {
+      return null;
+    }
+    return List<String>.from(values, growable: false);
   }
 }

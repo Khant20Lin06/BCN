@@ -6,6 +6,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../domain/entities/customer_entity.dart';
 import '../controllers/customers_controller.dart';
 
 class CustomerFormPage extends ConsumerStatefulWidget {
@@ -63,21 +64,38 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
       customersControllerProvider.notifier,
     );
 
-    List<String> customerGroups = const <String>[];
-    List<String> territories = const <String>[];
+    final List<Object?> results = await Future.wait<Object?>(<Future<Object?>>[
+      () async {
+        try {
+          return await controller.fetchCustomerGroups();
+        } catch (_) {
+          return const <String>[];
+        }
+      }(),
+      () async {
+        try {
+          return await controller.fetchTerritories();
+        } catch (_) {
+          return const <String>[];
+        }
+      }(),
+      if (widget.isEdit)
+        () async {
+          try {
+            return await controller.getCustomerDetail(widget.customerId!);
+          } catch (error) {
+            return error;
+          }
+        }()
+      else
+        Future<Object?>.value(null),
+    ]);
+
+    List<String> customerGroups =
+        (results[0] as List<String>?) ?? const <String>[];
+    List<String> territories =
+        (results[1] as List<String>?) ?? const <String>[];
     String? errorMessage;
-
-    try {
-      customerGroups = await controller.fetchCustomerGroups();
-    } catch (_) {
-      customerGroups = const <String>[];
-    }
-
-    try {
-      territories = await controller.fetchTerritories();
-    } catch (_) {
-      territories = const <String>[];
-    }
 
     String customerId = '';
     String customerName = '';
@@ -86,8 +104,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
     String territory = '';
 
     if (widget.isEdit) {
-      try {
-        final customer = await controller.getCustomerDetail(widget.customerId!);
+      final Object? detailResult = results[2];
+      if (detailResult is CustomerEntity) {
+        final CustomerEntity customer = detailResult;
         customerId = customer.id;
         customerName = customer.customerName;
         customerType = customer.customerType.trim().isEmpty
@@ -95,8 +114,8 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
             : customer.customerType.trim();
         customerGroup = customer.customerGroup.trim();
         territory = customer.territory.trim();
-      } catch (error) {
-        errorMessage = error.toString();
+      } else if (detailResult != null) {
+        errorMessage = detailResult.toString();
       }
     }
 

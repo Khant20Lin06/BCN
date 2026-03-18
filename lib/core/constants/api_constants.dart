@@ -152,6 +152,7 @@ class ApiConstants {
     'due_date',
     'currency',
     'set_warehouse',
+    'update_stock',
     'grand_total',
     'status',
     'docstatus',

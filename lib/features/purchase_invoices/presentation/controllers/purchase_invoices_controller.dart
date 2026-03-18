@@ -10,6 +10,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
+import '../../../../core/network/frappe_document_action_service.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../domain/entities/purchase_invoice_entity.dart';
 import '../state/purchase_invoices_state.dart';
@@ -39,10 +40,18 @@ final purchaseInvoiceDetailProvider =
 
 class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
   PurchaseInvoicesController(this._apiClient)
-    : super(const PurchaseInvoicesState.initial());
+    : _documentActionService = FrappeDocumentActionService(_apiClient),
+      super(const PurchaseInvoicesState.initial());
 
   final FrappeApiClient _apiClient;
+  final FrappeDocumentActionService _documentActionService;
   Timer? _searchDebounce;
+  static const Duration _optionsCacheTtl = Duration(minutes: 5);
+  static _TimedCacheEntry<List<String>>? _supplierOptionsCache;
+  static _TimedCacheEntry<List<String>>? _companyOptionsCache;
+  static _TimedCacheEntry<List<String>>? _currencyOptionsCache;
+  static _TimedCacheEntry<List<String>>? _warehouseOptionsCache;
+  static _TimedCacheEntry<List<PurchaseInvoiceItemOption>>? _itemOptionsCache;
 
   Future<void> loadPurchaseInvoices() async {
     state = state.copyWith(
@@ -118,24 +127,47 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
   }
 
   Future<List<String>> fetchSupplierOptions() async {
-    return _fetchAllFieldOptions(
+    final List<String>? cached = _freshStringCache(_supplierOptionsCache);
+    if (cached != null) {
+      return cached;
+    }
+
+    final List<String> values = await _fetchAllFieldOptions(
       endpoint: ApiConstants.supplierPath,
       fieldName: 'name',
       orderBy: 'name asc',
     );
+    _supplierOptionsCache = _TimedCacheEntry<List<String>>(
+      List<String>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<List<String>> fetchCompanyOptions() async {
-    return _fetchAllFieldOptions(
+    final List<String>? cached = _freshStringCache(_companyOptionsCache);
+    if (cached != null) {
+      return cached;
+    }
+
+    final List<String> values = await _fetchAllFieldOptions(
       endpoint: ApiConstants.companyPath,
       fieldName: 'name',
       orderBy: 'name asc',
     );
+    _companyOptionsCache = _TimedCacheEntry<List<String>>(
+      List<String>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<List<String>> fetchCurrencyOptions() async {
+    final List<String>? cached = _freshStringCache(_currencyOptionsCache);
+    if (cached != null) {
+      return cached;
+    }
+
     try {
-      return _fetchAllFieldOptions(
+      final List<String> values = await _fetchAllFieldOptions(
         endpoint: ApiConstants.currencyPath,
         fieldName: 'name',
         orderBy: 'name asc',
@@ -143,16 +175,29 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
           <dynamic>['Currency', 'enabled', '=', 1],
         ],
       );
+      _currencyOptionsCache = _TimedCacheEntry<List<String>>(
+        List<String>.unmodifiable(values),
+      );
+      return values;
     } catch (_) {
-      return _fetchAllFieldOptions(
+      final List<String> values = await _fetchAllFieldOptions(
         endpoint: ApiConstants.currencyPath,
         fieldName: 'name',
         orderBy: 'name asc',
       );
+      _currencyOptionsCache = _TimedCacheEntry<List<String>>(
+        List<String>.unmodifiable(values),
+      );
+      return values;
     }
   }
 
   Future<List<String>> fetchWarehouseOptions() async {
+    final List<String>? cached = _freshStringCache(_warehouseOptionsCache);
+    if (cached != null) {
+      return cached;
+    }
+
     try {
       final List<String> leaf = await _fetchAllFieldOptions(
         endpoint: ApiConstants.warehousePath,
@@ -163,6 +208,9 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         ],
       );
       if (leaf.isNotEmpty) {
+        _warehouseOptionsCache = _TimedCacheEntry<List<String>>(
+          List<String>.unmodifiable(leaf),
+        );
         return leaf;
       }
     } catch (_) {
@@ -174,22 +222,38 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
       fieldName: 'name',
       orderBy: 'name asc',
     );
-    return all
+    final List<String> values = all
         .where(
           (String value) =>
               !value.trim().toLowerCase().startsWith('all warehouses'),
         )
         .toList(growable: false);
+    _warehouseOptionsCache = _TimedCacheEntry<List<String>>(
+      List<String>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<List<PurchaseInvoiceItemOption>> fetchItemOptions() async {
+    final List<PurchaseInvoiceItemOption>? cached = _freshItemCache(
+      _itemOptionsCache,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
     List<PurchaseInvoiceItemOption> options =
         const <PurchaseInvoiceItemOption>[];
+    const List<List<dynamic>> purchasableItemFilters = <List<dynamic>>[
+      <dynamic>['Item', 'disabled', '=', 0],
+      <dynamic>['Item', 'is_purchase_item', '=', 1],
+    ];
 
     try {
       options = await _fetchAllItemOptions(
         fields: <String>['name', 'item_code', 'item_name'],
         orderBy: 'item_name asc',
+        filters: purchasableItemFilters,
       );
     } catch (_) {
       options = const <PurchaseInvoiceItemOption>[];
@@ -200,6 +264,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         options = await _fetchAllItemOptions(
           fields: <String>['name', 'item_code'],
           orderBy: 'item_code asc',
+          filters: purchasableItemFilters,
         );
       } catch (_) {
         options = const <PurchaseInvoiceItemOption>[];
@@ -212,6 +277,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
           endpoint: ApiConstants.itemPath,
           fieldName: 'name',
           orderBy: 'name asc',
+          filters: purchasableItemFilters,
         );
         options = names
             .map(
@@ -233,16 +299,21 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
 
     Map<String, String> barcodeByItem = const <String, String>{};
     try {
-      barcodeByItem = await _fetchAllItemBarcodes();
+      barcodeByItem = await _fetchAllItemBarcodes(
+        filters: purchasableItemFilters,
+      );
     } catch (_) {
       barcodeByItem = const <String, String>{};
     }
 
     if (barcodeByItem.isEmpty) {
+      _itemOptionsCache = _TimedCacheEntry<List<PurchaseInvoiceItemOption>>(
+        List<PurchaseInvoiceItemOption>.unmodifiable(options),
+      );
       return options;
     }
 
-    return options
+    final List<PurchaseInvoiceItemOption> values = options
         .map((PurchaseInvoiceItemOption option) {
           final String barcode =
               barcodeByItem[option.itemCode] ??
@@ -256,6 +327,10 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
           );
         })
         .toList(growable: false);
+    _itemOptionsCache = _TimedCacheEntry<List<PurchaseInvoiceItemOption>>(
+      List<PurchaseInvoiceItemOption>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<Failure?> createPurchaseInvoice({
@@ -277,6 +352,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         'posting_date': postingDate.trim(),
         'due_date': dueDate.trim(),
         'currency': currency.trim(),
+        'update_stock': 1,
         if (normalizedWarehouse.isNotEmpty)
           'set_warehouse': normalizedWarehouse,
         if (normalizedAmendedFrom.isNotEmpty)
@@ -323,6 +399,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         'posting_date': postingDate.trim(),
         'due_date': dueDate.trim(),
         'currency': currency.trim(),
+        'update_stock': 1,
         'set_warehouse': normalizedWarehouse,
         'items': lines
             .map(
@@ -349,7 +426,12 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
 
   Future<Failure?> submitPurchaseInvoice(String id) async {
     try {
-      await _applyDocAction(id: id, action: 'submit');
+      await _documentActionService.applyDocAction(
+        resourcePath: ApiConstants.purchaseInvoicePath,
+        id: id,
+        action: 'submit',
+        fetchDocument: _fetchPurchaseInvoiceDoc,
+      );
       await loadPurchaseInvoices();
       return null;
     } catch (error) {
@@ -363,7 +445,12 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
 
   Future<Failure?> cancelPurchaseInvoice(String id) async {
     try {
-      await _applyDocAction(id: id, action: 'cancel');
+      await _documentActionService.applyDocAction(
+        resourcePath: ApiConstants.purchaseInvoicePath,
+        id: id,
+        action: 'cancel',
+        fetchDocument: _fetchPurchaseInvoiceDoc,
+      );
       await loadPurchaseInvoices();
       return null;
     } catch (error) {
@@ -377,8 +464,9 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
 
   Future<Failure?> deletePurchaseInvoice(String id) async {
     try {
-      await _apiClient.delete(
-        '${ApiConstants.purchaseInvoicePath}/${Uri.encodeComponent(id)}',
+      await _documentActionService.deleteDocument(
+        resourcePath: ApiConstants.purchaseInvoicePath,
+        id: id,
       );
       await loadPurchaseInvoices();
       return null;
@@ -429,44 +517,6 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     return failure;
   }
 
-  Future<void> _applyDocAction({
-    required String id,
-    required String action,
-  }) async {
-    final String normalizedId = id.trim();
-    if (normalizedId.isEmpty) {
-      throw const ValidationFailure(message: 'Purchase Invoice ID is missing.');
-    }
-
-    try {
-      await _postResourceDocAction(id: normalizedId, action: action);
-      return;
-    } on DioException catch (error) {
-      if (!_shouldFallbackToClientDocAction(error)) {
-        rethrow;
-      }
-    }
-
-    final String method = action == 'submit'
-        ? '/api/method/frappe.client.submit'
-        : '/api/method/frappe.client.cancel';
-
-    for (int attempt = 0; attempt < 3; attempt++) {
-      final Map<String, dynamic> doc = await _fetchPurchaseInvoiceDoc(
-        normalizedId,
-      );
-      try {
-        await _postClientDocAction(method, doc);
-        return;
-      } on DioException catch (error) {
-        if (_isStaleDocumentError(error) && attempt < 2) {
-          continue;
-        }
-        rethrow;
-      }
-    }
-  }
-
   String _extractDocumentName(Map<String, dynamic> response) {
     final Map<String, dynamic> data =
         (response['data'] as Map<String, dynamic>?) ??
@@ -479,55 +529,6 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
       '${ApiConstants.purchaseInvoicePath}/${Uri.encodeComponent(id)}',
     );
     return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
-  }
-
-  Future<void> _postResourceDocAction({
-    required String id,
-    required String action,
-  }) async {
-    await _apiClient.postRaw(
-      '${ApiConstants.purchaseInvoicePath}/${Uri.encodeComponent(id)}',
-      data: <String, dynamic>{'run_method': action},
-    );
-  }
-
-  Future<void> _postClientDocAction(
-    String method,
-    Map<String, dynamic> doc,
-  ) async {
-    try {
-      await _apiClient.postRaw(method, data: <String, dynamic>{'doc': doc});
-    } on DioException {
-      await _apiClient.postRaw(
-        method,
-        data: <String, dynamic>{'doc': jsonEncode(doc)},
-      );
-    }
-  }
-
-  bool _shouldFallbackToClientDocAction(DioException error) {
-    final int? statusCode = error.response?.statusCode;
-    if (statusCode == 404 || statusCode == 405) {
-      return true;
-    }
-
-    final String payload = <String>[
-      error.message ?? '',
-      _toText(error.response?.data),
-    ].join(' ').toLowerCase();
-    return payload.contains('run_method') ||
-        payload.contains('unknown method') ||
-        payload.contains('not permitted in resource');
-  }
-
-  bool _isStaleDocumentError(DioException error) {
-    final String payload = <String>[
-      error.message ?? '',
-      _toText(error.response?.data),
-    ].join(' ').toLowerCase();
-    return payload.contains(
-      'document has been modified after you have opened it',
-    );
   }
 
   @override
@@ -586,6 +587,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
   Future<List<PurchaseInvoiceItemOption>> _fetchAllItemOptions({
     required List<String> fields,
     required String orderBy,
+    List<List<dynamic>>? filters,
   }) async {
     const int pageSize = 200;
     int offset = 0;
@@ -600,6 +602,8 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
           'order_by': orderBy,
           'limit_start': offset,
           'limit_page_length': pageSize,
+          if (filters != null && filters.isNotEmpty)
+            'filters': jsonEncode(filters),
         },
       );
 
@@ -646,7 +650,9 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     return result;
   }
 
-  Future<Map<String, String>> _fetchAllItemBarcodes() async {
+  Future<Map<String, String>> _fetchAllItemBarcodes({
+    List<List<dynamic>>? filters,
+  }) async {
     const int pageSize = 200;
     int offset = 0;
     final Map<String, String> byItem = <String, String>{};
@@ -659,6 +665,8 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
           'order_by': 'modified desc',
           'limit_start': offset,
           'limit_page_length': pageSize,
+          if (filters != null && filters.isNotEmpty)
+            'filters': jsonEncode(filters),
         },
       );
 
@@ -752,6 +760,31 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
 
     return '';
   }
+
+  List<String>? _freshStringCache(_TimedCacheEntry<List<String>>? cache) {
+    if (cache == null || cache.isExpired(_optionsCacheTtl)) {
+      return null;
+    }
+    return List<String>.from(cache.value, growable: false);
+  }
+
+  List<PurchaseInvoiceItemOption>? _freshItemCache(
+    _TimedCacheEntry<List<PurchaseInvoiceItemOption>>? cache,
+  ) {
+    if (cache == null || cache.isExpired(_optionsCacheTtl)) {
+      return null;
+    }
+    return List<PurchaseInvoiceItemOption>.from(cache.value, growable: false);
+  }
+}
+
+class _TimedCacheEntry<T> {
+  _TimedCacheEntry(this.value) : cachedAt = DateTime.now();
+
+  final T value;
+  final DateTime cachedAt;
+
+  bool isExpired(Duration ttl) => DateTime.now().difference(cachedAt) > ttl;
 }
 
 class PurchaseInvoiceItemOption {
@@ -815,6 +848,7 @@ PurchaseInvoiceEntity _mapPurchaseInvoice(Map<String, dynamic> data) {
     company: (data['company'] as String? ?? '').trim(),
     currency: (data['currency'] as String? ?? '').trim(),
     warehouse: (data['set_warehouse'] as String? ?? '').trim(),
+    updateStock: _toInt(data['update_stock']) == 1,
     status: (data['status'] as String? ?? '').trim(),
     docStatus: _toInt(data['docstatus']) ?? 0,
     amendedFrom: (data['amended_from'] as String? ?? '').trim(),

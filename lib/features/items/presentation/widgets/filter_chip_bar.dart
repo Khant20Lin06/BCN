@@ -5,12 +5,18 @@ class FilterChipBar extends StatelessWidget {
     super.key,
     required this.itemGroups,
     required this.selectedItemGroup,
+    required this.showDisabled,
+    required this.onAllSelected,
     required this.onItemGroupChanged,
+    required this.onDisabledSelected,
   });
 
   final List<String> itemGroups;
   final String? selectedItemGroup;
+  final bool showDisabled;
+  final VoidCallback onAllSelected;
   final ValueChanged<String?> onItemGroupChanged;
+  final VoidCallback onDisabledSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -29,8 +35,8 @@ class FilterChipBar extends StatelessWidget {
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
               label: Text('All', style: chipLabelStyle),
-              selected: selectedItemGroup == null,
-              onSelected: (_) => onItemGroupChanged(null),
+              selected: !showDisabled && selectedItemGroup == null,
+              onSelected: (_) => onAllSelected(),
             ),
           ),
           ...itemGroups.map(
@@ -38,10 +44,15 @@ class FilterChipBar extends StatelessWidget {
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
                 label: Text(group, style: chipLabelStyle),
-                selected: selectedItemGroup == group,
+                selected: !showDisabled && selectedItemGroup == group,
                 onSelected: (_) => onItemGroupChanged(group),
               ),
             ),
+          ),
+          ChoiceChip(
+            label: Text('Disable', style: chipLabelStyle),
+            selected: showDisabled,
+            onSelected: (_) => onDisabledSelected(),
           ),
         ],
       ),

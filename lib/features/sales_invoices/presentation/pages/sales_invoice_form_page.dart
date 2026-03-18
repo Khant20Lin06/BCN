@@ -8,11 +8,14 @@ import 'package:intl/intl.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/pages/item_scan_page.dart';
+import '../../../pos_profiles/domain/entities/pos_profile_entity.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
+import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/sales_invoices_controller.dart';
 
 class SalesInvoiceFormPage extends ConsumerStatefulWidget {
@@ -55,7 +58,10 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   List<String> _modeOfPaymentOptions = const <String>[];
   Map<String, String> _priceListCurrencyMap = const <String, String>{};
   List<SalesInvoiceItemOption> _itemOptions = const <SalesInvoiceItemOption>[];
+  bool _itemOptionsLoading = false;
+  bool _itemOptionsLoadedOnce = false;
   final List<_SalesInvoiceLineDraft> _lines = <_SalesInvoiceLineDraft>[];
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
 
   String? _selectedCustomer;
   String? _selectedCurrency;
@@ -66,6 +72,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   bool _isPos = false;
   bool _loading = false;
   bool _submitting = false;
+  bool _hasLocalChanges = false;
+  bool _suspendDirtyTracking = false;
   String? _errorMessage;
   int? _loadedDocstatus;
 
@@ -84,13 +92,17 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     _postingDateController.text = DateFormat(
       'yyyy-MM-dd',
     ).format(DateTime.now());
-    _lines.add(_SalesInvoiceLineDraft());
+    final _SalesInvoiceLineDraft initialLine = _SalesInvoiceLineDraft();
+    _lines.add(initialLine);
+    _attachDirtyListeners();
+    _attachLineDirtyListeners(initialLine);
     _loading = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
   @override
   void dispose() {
+    _liveRefreshBinding?.dispose();
     _nameController.dispose();
     _customerController.dispose();
     _postingDateController.dispose();
@@ -105,7 +117,80 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant SalesInvoiceFormPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final bool routeChanged =
+        oldWidget.salesInvoiceId != widget.salesInvoiceId ||
+        oldWidget.amendedFromInvoiceId != widget.amendedFromInvoiceId;
+    if (!routeChanged) {
+      return;
+    }
+    _liveRefreshBinding?.dispose();
+    _liveRefreshBinding = null;
+    _hasLocalChanges = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
+  }
+
+  void _attachDirtyListeners() {
+    for (final TextEditingController controller in <TextEditingController>[
+      _customerController,
+      _postingDateController,
+      _currencyController,
+      _priceListController,
+      _sourceWarehouseController,
+      _modeOfPaymentController,
+    ]) {
+      controller.addListener(_markDirty);
+    }
+  }
+
+  void _attachLineDirtyListeners(_SalesInvoiceLineDraft line) {
+    for (final TextEditingController controller in <TextEditingController>[
+      line.itemCodeController,
+      line.qtyController,
+      line.rateController,
+    ]) {
+      controller.addListener(_markDirty);
+    }
+  }
+
+  void _markDirty() {
+    if (_suspendDirtyTracking || !widget.isEdit) {
+      return;
+    }
+    _hasLocalChanges = true;
+  }
+
+  Future<void> _attachLiveRefreshBinding() async {
+    if (!mounted || !widget.isEdit || widget.salesInvoiceId == null) {
+      return;
+    }
+    if (_liveRefreshBinding != null) {
+      return;
+    }
+    _liveRefreshBinding = DoctypeLiveRefreshBinding(
+      ref: ref,
+      session: ref.read(authControllerProvider).session,
+      doctype: 'Sales Invoice',
+      onRefresh: _handleLiveRefresh,
+    );
+    await _liveRefreshBinding?.attach();
+  }
+
+  Future<void> _handleLiveRefresh() async {
+    if (!mounted || !widget.isEdit || widget.salesInvoiceId == null) {
+      return;
+    }
+    if (_loading || _submitting || _hasLocalChanges) {
+      return;
+    }
+    await _initialize();
+  }
+
   Future<void> _initialize() async {
+    _suspendDirtyTracking = true;
+    _itemOptionsLoadedOnce = false;
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
     );
@@ -120,7 +205,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     List<String> warehouseOptions = const <String>[];
     List<String> modeOfPaymentOptions = const <String>[];
     Map<String, String> priceListCurrencyMap = const <String, String>{};
-    List<SalesInvoiceItemOption> itemOptions = const <SalesInvoiceItemOption>[];
 
     String id = '';
     String customer = '';
@@ -137,72 +221,89 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       _SalesInvoiceLineDraft(),
     ];
 
-    if (!widget.isEdit && !widget.isAmend && username.isNotEmpty) {
+    final List<Object?> bootstrapResults = await Future.wait<Object?>(
+      <Future<Object?>>[
+        () async {
+          try {
+            return await controller.fetchCustomerOptions();
+          } catch (_) {
+            return null;
+          }
+        }(),
+        () async {
+          try {
+            return await controller.fetchCurrencyOptions();
+          } catch (_) {
+            return null;
+          }
+        }(),
+        () async {
+          try {
+            return await controller.fetchPriceListOptions();
+          } catch (_) {
+            return null;
+          }
+        }(),
+        () async {
+          try {
+            return await controller.fetchPriceListCurrencyMap();
+          } catch (_) {
+            return null;
+          }
+        }(),
+        () async {
+          try {
+            return await controller.fetchWarehouseOptions();
+          } catch (_) {
+            return null;
+          }
+        }(),
+        () async {
+          try {
+            return await controller.fetchModeOfPaymentOptions();
+          } catch (_) {
+            return null;
+          }
+        }(),
+        () async {
+          try {
+            if (widget.isEdit || widget.isAmend) {
+              final String sourceInvoiceId = widget.isEdit
+                  ? widget.salesInvoiceId!
+                  : widget.amendedFromInvoiceId!;
+              return await controller.getSalesInvoiceDetail(sourceInvoiceId);
+            }
+            if (username.isNotEmpty) {
+              return await ref
+                  .read(posProfilesControllerProvider.notifier)
+                  .getDefaultPosProfileForUser(username);
+            }
+            return null;
+          } catch (_) {
+            return null;
+          }
+        }(),
+      ],
+    );
+    customerOptions =
+        bootstrapResults[0] as List<SalesInvoiceCustomerOption>? ??
+        const <SalesInvoiceCustomerOption>[];
+    currencyOptions =
+        bootstrapResults[1] as List<String>? ?? const <String>[];
+    priceListOptions =
+        bootstrapResults[2] as List<String>? ?? const <String>[];
+    priceListCurrencyMap =
+        bootstrapResults[3] as Map<String, String>? ??
+        const <String, String>{};
+    warehouseOptions =
+        bootstrapResults[4] as List<String>? ?? const <String>[];
+    modeOfPaymentOptions =
+        bootstrapResults[5] as List<String>? ?? const <String>[];
+
+    final Object? documentBootstrap = bootstrapResults[6];
+    if (documentBootstrap is SalesInvoiceEntity) {
       try {
-        final defaultPosProfile = await ref
-            .read(posProfilesControllerProvider.notifier)
-            .getDefaultPosProfileForUser(username);
-        if (defaultPosProfile != null) {
-          customer = defaultPosProfile.customer.trim();
-          currency = defaultPosProfile.currency.trim();
-          priceList = defaultPosProfile.priceList.trim();
-          sourceWarehouse = defaultPosProfile.warehouse.trim();
-          paymentMode = defaultPosProfile.modeOfPayment.trim();
-          isPos = paymentMode.isNotEmpty;
-        }
-      } catch (_) {
-        // Fall back to form-local defaults when POS Profile is unavailable.
-      }
-    }
-
-    try {
-      customerOptions = await controller.fetchCustomerOptions();
-    } catch (_) {
-      customerOptions = const <SalesInvoiceCustomerOption>[];
-    }
-
-    try {
-      currencyOptions = await controller.fetchCurrencyOptions();
-    } catch (_) {
-      currencyOptions = const <String>[];
-    }
-
-    try {
-      priceListOptions = await controller.fetchPriceListOptions();
-    } catch (_) {
-      priceListOptions = const <String>[];
-    }
-
-    try {
-      priceListCurrencyMap = await controller.fetchPriceListCurrencyMap();
-    } catch (_) {
-      priceListCurrencyMap = const <String, String>{};
-    }
-
-    try {
-      warehouseOptions = await controller.fetchWarehouseOptions();
-    } catch (_) {
-      warehouseOptions = const <String>[];
-    }
-
-    try {
-      modeOfPaymentOptions = await controller.fetchModeOfPaymentOptions();
-    } catch (_) {
-      modeOfPaymentOptions = const <String>[];
-    }
-
-    try {
-      itemOptions = await controller.fetchItemOptions();
-    } catch (_) {
-      itemOptions = const <SalesInvoiceItemOption>[];
-    }
-
-    if (widget.isEdit || widget.isAmend) {
-      try {
-        final String sourceInvoiceId = widget.isEdit
-            ? widget.salesInvoiceId!
-            : widget.amendedFromInvoiceId!;
-        final invoice = await controller.getSalesInvoiceDetail(sourceInvoiceId);
+        final SalesInvoiceEntity invoice = documentBootstrap;
         if (widget.isEdit) {
           id = invoice.id;
         }
@@ -235,6 +336,15 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       } catch (error) {
         errorMessage = error.toString();
       }
+    } else if (documentBootstrap is PosProfileEntity) {
+      customer = documentBootstrap.customer.trim();
+      currency = documentBootstrap.currency.trim();
+      priceList = documentBootstrap.priceList.trim();
+      sourceWarehouse = documentBootstrap.warehouse.trim();
+      paymentMode = documentBootstrap.modeOfPayment.trim();
+      isPos = paymentMode.isNotEmpty;
+    } else if ((widget.isEdit || widget.isAmend) && documentBootstrap != null) {
+      errorMessage = documentBootstrap.toString();
     }
 
     if (!mounted) {
@@ -244,7 +354,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       return;
     }
 
-    itemOptions = _mergeItemOptionsWithLines(itemOptions, loadedLines);
     final List<SalesInvoiceCustomerOption> mergedCustomerOptions =
         _mergeCustomerOptionsWithCurrent(
       customerOptions,
@@ -271,6 +380,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       if (line.qtyController.text.trim().isEmpty) {
         line.qtyController.text = '1';
       }
+      _attachLineDirtyListeners(line);
     }
 
     for (final _SalesInvoiceLineDraft line in _lines) {
@@ -288,7 +398,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       _warehouseOptions = mergedWarehouseOptions;
       _modeOfPaymentOptions = mergedModeOfPaymentOptions;
       _priceListCurrencyMap = priceListCurrencyMap;
-      _itemOptions = itemOptions;
+      _itemOptions = _mergeItemOptionsWithLines(_itemOptions, loadedLines);
 
       if (widget.isEdit && errorMessage == null) {
         _nameController.text = id;
@@ -364,9 +474,62 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       _errorMessage = errorMessage;
       _loadedDocstatus = loadedDocstatus;
       _loading = false;
+      _hasLocalChanges = false;
     });
 
-    await _hydrateAllLineRates(force: !widget.isEdit && !widget.isAmend);
+    unawaited(_ensureItemOptionsLoaded());
+    try {
+      await _hydrateAllLineRates(force: !widget.isEdit && !widget.isAmend);
+    } finally {
+      _hasLocalChanges = false;
+      _suspendDirtyTracking = false;
+    }
+    await _attachLiveRefreshBinding();
+  }
+
+  Future<void> _ensureItemOptionsLoaded({bool force = false}) async {
+    if (!mounted) {
+      return;
+    }
+    if (_itemOptionsLoading) {
+      return;
+    }
+    if (!force && (_itemOptionsLoadedOnce || _itemOptions.isNotEmpty)) {
+      return;
+    }
+
+    setState(() {
+      _itemOptionsLoading = true;
+    });
+
+    final SalesInvoicesController controller = ref.read(
+      salesInvoicesControllerProvider.notifier,
+    );
+
+    try {
+      final List<SalesInvoiceItemOption> itemOptions =
+          await controller.fetchItemOptions();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _itemOptions = _mergeItemOptionsWithLines(itemOptions, _lines);
+        _itemOptionsLoadedOnce = true;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _itemOptionsLoadedOnce = true;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _itemOptionsLoading = false;
+        });
+      }
+    }
   }
 
   Future<void> _pickPostingDate() async {
@@ -389,14 +552,18 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         'yyyy-MM-dd',
       ).format(selectedDate);
     });
+    _markDirty();
   }
 
   void _addItemLine() {
     late final _SalesInvoiceLineDraft draft;
     setState(() {
       draft = _SalesInvoiceLineDraft();
+      _attachLineDirtyListeners(draft);
       _lines.add(draft);
     });
+    _markDirty();
+    unawaited(_ensureItemOptionsLoaded());
     unawaited(_hydrateLineRate(draft, force: true));
   }
 
@@ -409,6 +576,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       final _SalesInvoiceLineDraft removed = _lines.removeAt(index);
       removed.dispose();
     });
+    _markDirty();
   }
 
   Future<void> _hydrateAllLineRates({bool force = false}) async {
@@ -491,6 +659,10 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     int index,
     _SalesInvoiceLineDraft line,
   ) async {
+    await _ensureItemOptionsLoaded();
+    if (!mounted) {
+      return;
+    }
     final String? scannedValue = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(builder: (_) => const ItemScanPage()),
     );
@@ -514,9 +686,12 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         line.qtyController.text = '1';
       }
       if (appendBlankLine) {
-        _lines.add(_SalesInvoiceLineDraft());
+        final _SalesInvoiceLineDraft draft = _SalesInvoiceLineDraft();
+        _attachLineDirtyListeners(draft);
+        _lines.add(draft);
       }
     });
+    _markDirty();
 
     await _hydrateLineRate(line, force: true);
   }
@@ -658,6 +833,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       return;
     }
 
+    _hasLocalChanges = false;
     context.showAppSuccess(
       widget.isEdit
           ? 'Sales invoice saved as draft.'
@@ -1013,6 +1189,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                             _modeOfPaymentController.clear();
                                           }
                                         });
+                                        _markDirty();
                                       },
                               ),
                               if (_isPos) ...<Widget>[
@@ -1062,6 +1239,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                                       _modeOfPaymentController
                                                           .text = option;
                                                     });
+                                                    _markDirty();
                                                   },
                                                 ),
                                               );
@@ -1284,6 +1462,22 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                     });
                     unawaited(_hydrateLineRate(line, force: true));
                   },
+                )
+              else if (_itemOptionsLoading)
+                TextFormField(
+                  controller: line.itemCodeController,
+                  readOnly: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Loading items...',
+                    suffixIcon: Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
                 )
               else
                 TextFormField(

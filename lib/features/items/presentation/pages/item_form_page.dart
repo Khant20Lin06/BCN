@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../stock_balances/presentation/controllers/stock_balances_controller.dart';
@@ -69,6 +70,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   late final TextEditingController _standardRateController;
   late final TextEditingController _descriptionController;
   late final ImagePicker _imagePicker;
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
 
   bool _hydratedFromItem = false;
   bool _uploadingImage = false;
@@ -79,6 +81,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   String? _pickedImagePath;
   bool _removeImageRequested = false;
   bool _inventorySnapshotLoaded = false;
+  bool _hasLocalChanges = false;
+  bool _suspendDirtyTracking = false;
 
   @override
   void initState() {
@@ -95,16 +99,19 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _standardRateController = TextEditingController();
     _descriptionController = TextEditingController();
     _imagePicker = ImagePicker();
+    _attachDirtyListeners();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
           .read(itemFormControllerProvider.notifier)
           .initialize(itemId: widget.itemId);
+      _attachLiveRefreshBinding();
     });
   }
 
   @override
   void dispose() {
+    _liveRefreshBinding?.dispose();
     _itemCodeController.dispose();
     _itemNameController.dispose();
     _itemGroupController.dispose();
@@ -117,6 +124,82 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _standardRateController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant ItemFormPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.itemId == widget.itemId) {
+      return;
+    }
+    _liveRefreshBinding?.dispose();
+    _liveRefreshBinding = null;
+    _hydratedFromItem = false;
+    _inventorySnapshotLoaded = false;
+    _hasLocalChanges = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(itemFormControllerProvider.notifier)
+          .initialize(itemId: widget.itemId);
+      _attachLiveRefreshBinding();
+    });
+  }
+
+  void _attachDirtyListeners() {
+    for (final TextEditingController controller in <TextEditingController>[
+      _itemNameController,
+      _itemGroupController,
+      _uomController,
+      _barcodeController,
+      _openingStockController,
+      _valuationController,
+      _standardRateController,
+      _descriptionController,
+    ]) {
+      controller.addListener(_markDirty);
+    }
+  }
+
+  void _markDirty() {
+    if (_suspendDirtyTracking || !widget.isEdit) {
+      return;
+    }
+    _hasLocalChanges = true;
+  }
+
+  Future<void> _attachLiveRefreshBinding() async {
+    if (!mounted || !widget.isEdit || widget.itemId == null) {
+      return;
+    }
+    _liveRefreshBinding?.dispose();
+    _liveRefreshBinding = DoctypeLiveRefreshBinding(
+      ref: ref,
+      session: ref.read(authControllerProvider).session,
+      doctype: 'Item',
+      onRefresh: _handleLiveRefresh,
+    );
+    await _liveRefreshBinding?.attach();
+  }
+
+  Future<void> _handleLiveRefresh() async {
+    if (!mounted || !widget.isEdit || widget.itemId == null) {
+      return;
+    }
+    if (_uploadingImage) {
+      return;
+    }
+    final ItemFormState formState = ref.read(itemFormControllerProvider);
+    if (formState.status == ItemFormStatus.loading ||
+        formState.status == ItemFormStatus.submitting ||
+        _hasLocalChanges) {
+      return;
+    }
+    _hydratedFromItem = false;
+    _inventorySnapshotLoaded = false;
+    await ref.read(itemFormControllerProvider.notifier).initialize(
+          itemId: widget.itemId,
+        );
+    ref.invalidate(itemDetailProvider(widget.itemId!));
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -133,6 +216,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       _pickedImagePath = picked.path;
       _removeImageRequested = false;
     });
+    _markDirty();
   }
 
   void _removeImage() {
@@ -141,6 +225,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       _existingImage = null;
       _removeImageRequested = true;
     });
+    _markDirty();
   }
 
   Future<void> _scanBarcode() async {
@@ -178,6 +263,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       return;
     }
 
+    _hasLocalChanges = false;
     ref.invalidate(itemDetailProvider(widget.itemId!));
     await ref.read(itemsControllerProvider.notifier).refresh();
     if (!mounted) {
@@ -291,6 +377,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       return;
     }
 
+    _hasLocalChanges = false;
     if (widget.isEdit) {
       ref.invalidate(itemDetailProvider(widget.itemId!));
     }
@@ -304,6 +391,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   }
 
   void _hydrate(ItemEntity item) {
+    _suspendDirtyTracking = true;
     _itemCodeController.text = (item.itemCode ?? '').trim();
     _itemNameController.text = item.itemName;
     _itemGroupController.text = item.itemGroup;
@@ -324,6 +412,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _pickedImagePath = null;
     _removeImageRequested = false;
     _hydratedFromItem = true;
+    _hasLocalChanges = false;
+    _suspendDirtyTracking = false;
   }
 
   Future<void> _loadInventorySnapshot(ItemEntity item) async {
@@ -363,6 +453,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     final double nextValue = (current + delta).clamp(0, 999999999).toDouble();
     _openingStockController.text = _formatNumber(nextValue);
     setState(() {});
+    _markDirty();
   }
 
   List<String> _preferredUomOptions(
@@ -661,6 +752,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                     _openingStockController.clear();
                                   }
                                 });
+                                _markDirty();
                               },
                             ),
                             const SizedBox(height: 12),
@@ -710,6 +802,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                 setState(() {
                                   _disabled = value;
                                 });
+                                _markDirty();
                               },
                             ),
                           ],

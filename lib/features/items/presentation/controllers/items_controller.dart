@@ -231,6 +231,7 @@ class ItemsController extends StateNotifier<ItemsState> {
       query: state.query.copyWith(
         itemGroup: group,
         clearItemGroup: group == null,
+        disabled: false,
         offset: 0,
       ),
     );
@@ -242,6 +243,19 @@ class ItemsController extends StateNotifier<ItemsState> {
       query: state.query.copyWith(
         disabled: disabled,
         clearDisabled: disabled == null,
+        clearItemGroup: disabled == true,
+        offset: 0,
+      ),
+    );
+    unawaited(loadInitial());
+  }
+
+  void onFilterChipChanged({String? itemGroup, required bool showDisabled}) {
+    state = state.copyWith(
+      query: state.query.copyWith(
+        itemGroup: showDisabled ? null : itemGroup,
+        clearItemGroup: showDisabled || itemGroup == null,
+        disabled: showDisabled,
         offset: 0,
       ),
     );
@@ -289,14 +303,9 @@ class ItemsController extends StateNotifier<ItemsState> {
         errorMessage: failure.message,
       ),
       (updated) {
-        final List<ItemEntity> mapped = state.items
-            .map(
-              (ItemEntity element) =>
-                  element.id == updated.id ? updated : element,
-            )
-            .toList(growable: false);
+        final List<ItemEntity> mapped = _applyUpdatedItemToVisibleList(updated);
         return state.copyWith(
-          status: ItemsStatus.success,
+          status: mapped.isEmpty ? ItemsStatus.empty : ItemsStatus.success,
           items: mapped,
           errorMessage: null,
         );
@@ -307,15 +316,17 @@ class ItemsController extends StateNotifier<ItemsState> {
   Future<Failure?> softDelete(String id) async {
     final result = await _softDeleteItemUseCase.execute(id);
     return result.fold((Failure failure) => failure, (_) {
-      final List<ItemEntity> mapped = state.items
-          .map(
-            (ItemEntity item) =>
-                item.id == id ? item.copyWith(disabled: true) : item,
-          )
-          .toList(growable: false);
+      final int index = state.items.indexWhere((ItemEntity item) => item.id == id);
+      final List<ItemEntity> mapped;
+      if (index == -1) {
+        mapped = state.items;
+      } else {
+        final ItemEntity updated = state.items[index].copyWith(disabled: true);
+        mapped = _applyUpdatedItemToVisibleList(updated);
+      }
       state = state.copyWith(
         items: mapped,
-        status: ItemsStatus.success,
+        status: mapped.isEmpty ? ItemsStatus.empty : ItemsStatus.success,
         errorMessage: null,
       );
       return null;
@@ -375,5 +386,42 @@ class ItemsController extends StateNotifier<ItemsState> {
     return message.contains('is linked with') ||
         message.contains('hard delete is blocked') ||
         failure is ForbiddenFailure;
+  }
+
+  List<ItemEntity> _applyUpdatedItemToVisibleList(ItemEntity updated) {
+    final bool matches = _matchesCurrentFilters(updated);
+    final List<ItemEntity> items = List<ItemEntity>.from(state.items);
+    final int existingIndex = items.indexWhere(
+      (ItemEntity item) => item.id == updated.id,
+    );
+
+    if (existingIndex == -1) {
+      if (matches) {
+        items.add(updated);
+      }
+      return items;
+    }
+
+    if (matches) {
+      items[existingIndex] = updated;
+    } else {
+      items.removeAt(existingIndex);
+    }
+
+    return items;
+  }
+
+  bool _matchesCurrentFilters(ItemEntity item) {
+    final bool? disabled = state.query.disabled;
+    if (disabled != null && item.disabled != disabled) {
+      return false;
+    }
+    final String? itemGroup = state.query.itemGroup?.trim();
+    if (itemGroup != null &&
+        itemGroup.isNotEmpty &&
+        item.itemGroup != itemGroup) {
+      return false;
+    }
+    return true;
   }
 }

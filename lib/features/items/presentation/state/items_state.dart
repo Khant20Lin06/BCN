@@ -22,7 +22,7 @@ class ItemsState {
     : this(
         status: ItemsStatus.idle,
         items: const <ItemEntity>[],
-        query: const ItemQuery(),
+        query: const ItemQuery(disabled: false),
         hasMore: true,
         itemGroups: const <String>[],
         viewMode: ItemListViewMode.list,

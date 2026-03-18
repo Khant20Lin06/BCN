@@ -10,6 +10,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
+import '../../../../core/network/frappe_document_action_service.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
@@ -38,10 +39,21 @@ final salesInvoiceDetailProvider =
 
 class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   SalesInvoicesController(this._apiClient)
-    : super(const SalesInvoicesState.initial());
+    : _documentActionService = FrappeDocumentActionService(_apiClient),
+      super(const SalesInvoicesState.initial());
 
   final FrappeApiClient _apiClient;
+  final FrappeDocumentActionService _documentActionService;
   Timer? _searchDebounce;
+  static const Duration _optionsCacheTtl = Duration(minutes: 5);
+  static _TimedCacheEntry<List<SalesInvoiceCustomerOption>>?
+  _customerOptionsCache;
+  static _TimedCacheEntry<List<String>>? _currencyOptionsCache;
+  static _TimedCacheEntry<List<String>>? _priceListOptionsCache;
+  static _TimedCacheEntry<Map<String, String>>? _priceListCurrencyMapCache;
+  static _TimedCacheEntry<List<String>>? _warehouseOptionsCache;
+  static _TimedCacheEntry<List<String>>? _modeOfPaymentOptionsCache;
+  static _TimedCacheEntry<List<SalesInvoiceItemOption>>? _itemOptionsCache;
 
   Future<void> loadSalesInvoices() async {
     state = state.copyWith(
@@ -116,12 +128,29 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   }
 
   Future<List<SalesInvoiceCustomerOption>> fetchCustomerOptions() async {
-    return _fetchAllCustomerOptions(orderBy: 'customer_name asc, name asc');
+    final List<SalesInvoiceCustomerOption>? cached = _freshCustomerCache(
+      _customerOptionsCache,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
+    final List<SalesInvoiceCustomerOption> values =
+        await _fetchAllCustomerOptions(orderBy: 'customer_name asc, name asc');
+    _customerOptionsCache = _TimedCacheEntry<List<SalesInvoiceCustomerOption>>(
+      List<SalesInvoiceCustomerOption>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<List<String>> fetchCurrencyOptions() async {
+    final List<String>? cached = _freshStringCache(_currencyOptionsCache);
+    if (cached != null) {
+      return cached;
+    }
+
     try {
-      return _fetchAllFieldOptions(
+      final List<String> values = await _fetchAllFieldOptions(
         endpoint: ApiConstants.currencyPath,
         fieldName: 'name',
         orderBy: 'name asc',
@@ -129,18 +158,31 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
           <dynamic>['Currency', 'enabled', '=', 1],
         ],
       );
+      _currencyOptionsCache = _TimedCacheEntry<List<String>>(
+        List<String>.unmodifiable(values),
+      );
+      return values;
     } catch (_) {
-      return _fetchAllFieldOptions(
+      final List<String> values = await _fetchAllFieldOptions(
         endpoint: ApiConstants.currencyPath,
         fieldName: 'name',
         orderBy: 'name asc',
       );
+      _currencyOptionsCache = _TimedCacheEntry<List<String>>(
+        List<String>.unmodifiable(values),
+      );
+      return values;
     }
   }
 
   Future<List<String>> fetchPriceListOptions() async {
+    final List<String>? cached = _freshStringCache(_priceListOptionsCache);
+    if (cached != null) {
+      return cached;
+    }
+
     try {
-      return _fetchAllFieldOptions(
+      final List<String> values = await _fetchAllFieldOptions(
         endpoint: ApiConstants.priceListPath,
         fieldName: 'name',
         orderBy: 'name asc',
@@ -149,16 +191,31 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
           <dynamic>['Price List', 'enabled', '=', 1],
         ],
       );
+      _priceListOptionsCache = _TimedCacheEntry<List<String>>(
+        List<String>.unmodifiable(values),
+      );
+      return values;
     } catch (_) {
-      return _fetchAllFieldOptions(
+      final List<String> values = await _fetchAllFieldOptions(
         endpoint: ApiConstants.priceListPath,
         fieldName: 'name',
         orderBy: 'name asc',
       );
+      _priceListOptionsCache = _TimedCacheEntry<List<String>>(
+        List<String>.unmodifiable(values),
+      );
+      return values;
     }
   }
 
   Future<Map<String, String>> fetchPriceListCurrencyMap() async {
+    final Map<String, String>? cached = _freshMapCache(
+      _priceListCurrencyMapCache,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
     try {
       final Map<String, String> sellingEnabled = await _fetchAllFieldValueMap(
         endpoint: ApiConstants.priceListPath,
@@ -171,21 +228,33 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         ],
       );
       if (sellingEnabled.isNotEmpty) {
+        _priceListCurrencyMapCache = _TimedCacheEntry<Map<String, String>>(
+          Map<String, String>.unmodifiable(sellingEnabled),
+        );
         return sellingEnabled;
       }
     } catch (_) {
       // Fallback to unfiltered list below.
     }
 
-    return _fetchAllFieldValueMap(
+    final Map<String, String> values = await _fetchAllFieldValueMap(
       endpoint: ApiConstants.priceListPath,
       keyField: 'name',
       valueField: 'currency',
       orderBy: 'name asc',
     );
+    _priceListCurrencyMapCache = _TimedCacheEntry<Map<String, String>>(
+      Map<String, String>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<List<String>> fetchWarehouseOptions() async {
+    final List<String>? cached = _freshStringCache(_warehouseOptionsCache);
+    if (cached != null) {
+      return cached;
+    }
+
     try {
       final List<String> leaf = await _fetchAllFieldOptions(
         endpoint: ApiConstants.warehousePath,
@@ -196,6 +265,9 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         ],
       );
       if (leaf.isNotEmpty) {
+        _warehouseOptionsCache = _TimedCacheEntry<List<String>>(
+          List<String>.unmodifiable(leaf),
+        );
         return leaf;
       }
     } catch (_) {
@@ -207,17 +279,26 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       fieldName: 'name',
       orderBy: 'name asc',
     );
-    return all
+    final List<String> values = all
         .where(
           (String name) =>
               !name.trim().toLowerCase().startsWith('all warehouses'),
         )
         .toList(growable: false);
+    _warehouseOptionsCache = _TimedCacheEntry<List<String>>(
+      List<String>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<List<String>> fetchModeOfPaymentOptions() async {
+    final List<String>? cached = _freshStringCache(_modeOfPaymentOptionsCache);
+    if (cached != null) {
+      return cached;
+    }
+
     try {
-      return _fetchAllFieldOptions(
+      final List<String> values = await _fetchAllFieldOptions(
         endpoint: ApiConstants.modeOfPaymentPath,
         fieldName: 'name',
         orderBy: 'name asc',
@@ -225,22 +306,42 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
           <dynamic>['Mode of Payment', 'enabled', '=', 1],
         ],
       );
+      _modeOfPaymentOptionsCache = _TimedCacheEntry<List<String>>(
+        List<String>.unmodifiable(values),
+      );
+      return values;
     } catch (_) {
-      return _fetchAllFieldOptions(
+      final List<String> values = await _fetchAllFieldOptions(
         endpoint: ApiConstants.modeOfPaymentPath,
         fieldName: 'name',
         orderBy: 'name asc',
       );
+      _modeOfPaymentOptionsCache = _TimedCacheEntry<List<String>>(
+        List<String>.unmodifiable(values),
+      );
+      return values;
     }
   }
 
   Future<List<SalesInvoiceItemOption>> fetchItemOptions() async {
+    final List<SalesInvoiceItemOption>? cached = _freshItemCache(
+      _itemOptionsCache,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
     List<SalesInvoiceItemOption> options = const <SalesInvoiceItemOption>[];
+    const List<List<dynamic>> sellableItemFilters = <List<dynamic>>[
+      <dynamic>['Item', 'disabled', '=', 0],
+      <dynamic>['Item', 'is_sales_item', '=', 1],
+    ];
 
     try {
       options = await _fetchAllItemOptions(
         fields: <String>['name', 'item_code', 'item_name'],
         orderBy: 'item_name asc',
+        filters: sellableItemFilters,
       );
     } catch (_) {
       options = const <SalesInvoiceItemOption>[];
@@ -251,6 +352,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         options = await _fetchAllItemOptions(
           fields: <String>['name', 'item_code'],
           orderBy: 'item_code asc',
+          filters: sellableItemFilters,
         );
       } catch (_) {
         options = const <SalesInvoiceItemOption>[];
@@ -263,6 +365,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
           endpoint: ApiConstants.itemPath,
           fieldName: 'name',
           orderBy: 'name asc',
+          filters: sellableItemFilters,
         );
         options = names
             .map(
@@ -284,16 +387,19 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
 
     Map<String, String> barcodeByItem = const <String, String>{};
     try {
-      barcodeByItem = await _fetchAllItemBarcodes();
+      barcodeByItem = await _fetchAllItemBarcodes(filters: sellableItemFilters);
     } catch (_) {
       barcodeByItem = const <String, String>{};
     }
 
     if (barcodeByItem.isEmpty) {
+      _itemOptionsCache = _TimedCacheEntry<List<SalesInvoiceItemOption>>(
+        List<SalesInvoiceItemOption>.unmodifiable(options),
+      );
       return options;
     }
 
-    return options
+    final List<SalesInvoiceItemOption> values = options
         .map((SalesInvoiceItemOption option) {
           final String barcode =
               barcodeByItem[option.itemCode] ??
@@ -307,6 +413,10 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
           );
         })
         .toList(growable: false);
+    _itemOptionsCache = _TimedCacheEntry<List<SalesInvoiceItemOption>>(
+      List<SalesInvoiceItemOption>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<Map<String, double>> fetchItemRateMap({
@@ -478,7 +588,13 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
 
   Future<Failure?> submitSalesInvoice(String id) async {
     try {
-      await _applyDocAction(id: id, action: 'submit');
+      await _documentActionService.applyDocAction(
+        resourcePath: ApiConstants.salesInvoicePath,
+        id: id,
+        action: 'submit',
+        fetchDocument: _fetchSalesInvoiceDoc,
+        enableDeskFallback: true,
+      );
       await loadSalesInvoices();
       return null;
     } catch (error) {
@@ -492,7 +608,13 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
 
   Future<Failure?> cancelSalesInvoice(String id) async {
     try {
-      await _applyDocAction(id: id, action: 'cancel');
+      await _documentActionService.applyDocAction(
+        resourcePath: ApiConstants.salesInvoicePath,
+        id: id,
+        action: 'cancel',
+        fetchDocument: _fetchSalesInvoiceDoc,
+        enableDeskFallback: true,
+      );
       await loadSalesInvoices();
       return null;
     } catch (error) {
@@ -506,8 +628,9 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
 
   Future<Failure?> deleteSalesInvoice(String id) async {
     try {
-      await _apiClient.delete(
-        '${ApiConstants.salesInvoicePath}/${Uri.encodeComponent(id)}',
+      await _documentActionService.deleteDocument(
+        resourcePath: ApiConstants.salesInvoicePath,
+        id: id,
       );
       await loadSalesInvoices();
       return null;
@@ -539,151 +662,11 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     return failure;
   }
 
-  Future<void> _applyDocAction({
-    required String id,
-    required String action,
-  }) async {
-    final String normalizedId = id.trim();
-    if (normalizedId.isEmpty) {
-      throw const ValidationFailure(message: 'Sales Invoice ID is missing.');
-    }
-
-    try {
-      await _postResourceDocAction(id: normalizedId, action: action);
-      return;
-    } on DioException catch (error) {
-      if (!_shouldFallbackToClientDocAction(error)) {
-        rethrow;
-      }
-    }
-
-    for (int attempt = 0; attempt < 3; attempt++) {
-      final Map<String, dynamic> doc = await _fetchSalesInvoiceDoc(normalizedId);
-      try {
-        await _postDeskDocAction(action: action, doc: doc);
-        return;
-      } on DioException catch (error) {
-        if (_isStaleDocumentError(error) && attempt < 2) {
-          continue;
-        }
-        if (!_shouldFallbackFromDeskDocAction(error)) {
-          rethrow;
-        }
-        break;
-      }
-    }
-
-    final String method = action == 'submit'
-        ? '/api/method/frappe.client.submit'
-        : '/api/method/frappe.client.cancel';
-
-    for (int attempt = 0; attempt < 3; attempt++) {
-      final Map<String, dynamic> doc = await _fetchSalesInvoiceDoc(normalizedId);
-      try {
-        await _postClientDocAction(method, doc);
-        return;
-      } on DioException catch (error) {
-        if (_isStaleDocumentError(error) && attempt < 2) {
-          continue;
-        }
-        rethrow;
-      }
-    }
-  }
-
   Future<Map<String, dynamic>> _fetchSalesInvoiceDoc(String id) async {
     final Map<String, dynamic> json = await _apiClient.get(
       '${ApiConstants.salesInvoicePath}/${Uri.encodeComponent(id)}',
     );
     return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
-  }
-
-  Future<void> _postResourceDocAction({
-    required String id,
-    required String action,
-  }) async {
-    await _apiClient.postRaw(
-      '${ApiConstants.salesInvoicePath}/${Uri.encodeComponent(id)}',
-      data: <String, dynamic>{'run_method': action},
-    );
-  }
-
-  Future<void> _postClientDocAction(
-    String method,
-    Map<String, dynamic> doc,
-  ) async {
-    try {
-      await _apiClient.postRaw(method, data: <String, dynamic>{'doc': doc});
-    } on DioException {
-      await _apiClient.postRaw(
-        method,
-        data: <String, dynamic>{'doc': jsonEncode(doc)},
-      );
-    }
-  }
-
-  Future<void> _postDeskDocAction({
-    required String action,
-    required Map<String, dynamic> doc,
-  }) async {
-    if (action == 'cancel') {
-      await _apiClient.postRaw(
-        '/api/method/frappe.desk.form.save.cancel',
-        data: <String, dynamic>{'docs': jsonEncode(doc)},
-      );
-      return;
-    }
-
-    await _apiClient.postRaw(
-      '/api/method/frappe.desk.form.save.savedocs',
-      data: <String, dynamic>{
-        'doc': jsonEncode(doc),
-        'action': 'Submit',
-      },
-    );
-  }
-
-  bool _shouldFallbackToClientDocAction(DioException error) {
-    final int? statusCode = error.response?.statusCode;
-    if (statusCode == 404 || statusCode == 405) {
-      return true;
-    }
-
-    final String payload = <String>[
-      error.message ?? '',
-      _toText(error.response?.data),
-    ].join(' ').toLowerCase();
-    return payload.contains('run_method') ||
-        payload.contains('unknown method') ||
-        payload.contains('not permitted in resource');
-  }
-
-  bool _shouldFallbackFromDeskDocAction(DioException error) {
-    final int? statusCode = error.response?.statusCode;
-    if (statusCode == 404 || statusCode == 405) {
-      return true;
-    }
-
-    final String payload = <String>[
-      error.message ?? '',
-      _toText(error.response?.data),
-    ].join(' ').toLowerCase();
-    return payload.contains('frappe.desk.form.save') ||
-        payload.contains('not whitelisted') ||
-        payload.contains('unknown method') ||
-        payload.contains('module has no attribute') ||
-        payload.contains('has no attribute') ||
-        payload.contains('not found');
-  }
-
-  bool _isStaleDocumentError(DioException error) {
-    final String payload = <String>[
-      error.message ?? '',
-      _toText(error.response?.data),
-    ].join(' ').toLowerCase();
-    return payload.contains(
-      'document has been modified after you have opened it',
-    );
   }
 
   String _extractDocumentName(
@@ -814,6 +797,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   Future<List<SalesInvoiceItemOption>> _fetchAllItemOptions({
     required List<String> fields,
     required String orderBy,
+    List<List<dynamic>>? filters,
   }) async {
     const int pageSize = 200;
     int offset = 0;
@@ -829,6 +813,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
           'order_by': orderBy,
           'limit_start': offset,
           'limit_page_length': pageSize,
+          if (filters != null && filters.isNotEmpty)
+            'filters': jsonEncode(filters),
         },
       );
 
@@ -875,7 +861,9 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     return result;
   }
 
-  Future<Map<String, String>> _fetchAllItemBarcodes() async {
+  Future<Map<String, String>> _fetchAllItemBarcodes({
+    List<List<dynamic>>? filters,
+  }) async {
     const int pageSize = 200;
     int offset = 0;
     final Map<String, String> byItem = <String, String>{};
@@ -888,6 +876,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
           'order_by': 'modified desc',
           'limit_start': offset,
           'limit_page_length': pageSize,
+          if (filters != null && filters.isNotEmpty)
+            'filters': jsonEncode(filters),
         },
       );
 
@@ -1036,6 +1026,40 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     }
 
     return '';
+  }
+
+  List<SalesInvoiceCustomerOption>? _freshCustomerCache(
+    _TimedCacheEntry<List<SalesInvoiceCustomerOption>>? cache,
+  ) {
+    if (cache == null || cache.isExpired(_optionsCacheTtl)) {
+      return null;
+    }
+    return List<SalesInvoiceCustomerOption>.from(cache.value, growable: false);
+  }
+
+  List<String>? _freshStringCache(_TimedCacheEntry<List<String>>? cache) {
+    if (cache == null || cache.isExpired(_optionsCacheTtl)) {
+      return null;
+    }
+    return List<String>.from(cache.value, growable: false);
+  }
+
+  Map<String, String>? _freshMapCache(
+    _TimedCacheEntry<Map<String, String>>? cache,
+  ) {
+    if (cache == null || cache.isExpired(_optionsCacheTtl)) {
+      return null;
+    }
+    return Map<String, String>.from(cache.value);
+  }
+
+  List<SalesInvoiceItemOption>? _freshItemCache(
+    _TimedCacheEntry<List<SalesInvoiceItemOption>>? cache,
+  ) {
+    if (cache == null || cache.isExpired(_optionsCacheTtl)) {
+      return null;
+    }
+    return List<SalesInvoiceItemOption>.from(cache.value, growable: false);
   }
 
   Future<Map<String, String>> _fetchAllFieldValueMap({
@@ -1242,6 +1266,15 @@ class SalesInvoiceCustomerOption {
 
   final String value;
   final String label;
+}
+
+class _TimedCacheEntry<T> {
+  _TimedCacheEntry(this.value) : cachedAt = DateTime.now();
+
+  final T value;
+  final DateTime cachedAt;
+
+  bool isExpired(Duration ttl) => DateTime.now().difference(cachedAt) > ttl;
 }
 
 class SalesInvoiceLineInput {

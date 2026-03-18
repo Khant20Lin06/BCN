@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/error/exception_mapper.dart';
+import '../../../../core/error/failure.dart';
 import '../../../../core/network/frappe_api_client.dart';
+import '../../../../core/network/frappe_document_action_service.dart';
 import '../../domain/entities/expense_entry_entity.dart';
 import '../state/expense_entries_state.dart';
 import 'expense_api_providers.dart';
@@ -18,11 +21,15 @@ final expenseEntriesControllerProvider =
     });
 
 class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
+  static const String _doctypePath = '/api/resource/BCN Expense Entry';
+
   ExpenseEntriesController({required FrappeApiClient apiClient})
     : _apiClient = apiClient,
+      _documentActionService = FrappeDocumentActionService(apiClient),
       super(const ExpenseEntriesState.initial());
 
   final FrappeApiClient _apiClient;
+  final FrappeDocumentActionService _documentActionService;
 
   static const List<List<String>> _fieldSets = <List<String>>[
     <String>['name', 'status', 'docstatus', 'entry_date'],
@@ -99,6 +106,61 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
       allItems: apply(state.allItems),
       visibleItems: apply(state.visibleItems),
     );
+  }
+
+  Future<Failure?> cancelEntry(String id) async {
+    try {
+      await _documentActionService.applyDocAction(
+        resourcePath: _doctypePath,
+        id: id,
+        action: 'cancel',
+        fetchDocument: _fetchExpenseEntryDoc,
+      );
+      await loadEntries();
+      return null;
+    } catch (error) {
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext could not cancel this Expense Entry. It may be linked to other submitted records.',
+      );
+    }
+  }
+
+  Future<Failure?> submitEntry(String id) async {
+    try {
+      await _documentActionService.applyDocAction(
+        resourcePath: _doctypePath,
+        id: id,
+        action: 'submit',
+        fetchDocument: _fetchExpenseEntryDoc,
+      );
+      await loadEntries();
+      return null;
+    } catch (error) {
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext could not submit this Expense Entry. Please review the submitted fields.',
+      );
+    }
+  }
+
+  Future<Failure?> deleteEntry(String id) async {
+    try {
+      await _documentActionService.deleteDocument(
+        resourcePath: _doctypePath,
+        id: id,
+      );
+      await loadEntries();
+      return null;
+    } catch (error) {
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext could not delete this Expense Entry. Only draft or cancelled entries can be deleted.',
+      );
+    }
   }
 
   Future<List<ExpenseEntryEntity>> _fetchEntries() async {
@@ -223,5 +285,32 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
       }
     }
     return 'Failed to load expense entries.';
+  }
+
+  Failure _toFailure(Object error, {String? fallbackMessage}) {
+    final Failure failure = error is Failure
+        ? error
+        : mapExceptionToFailure(error);
+
+    final String message = failure.message.trim();
+    final String normalized = message.toLowerCase();
+    if (failure is ServerFailure &&
+        (normalized.isEmpty ||
+            normalized == 'server error' ||
+            normalized.contains('status code of 500'))) {
+      return ValidationFailure(
+        message:
+            fallbackMessage ??
+            'ERPNext rejected the Expense Entry request.',
+      );
+    }
+    return failure;
+  }
+
+  Future<Map<String, dynamic>> _fetchExpenseEntryDoc(String id) async {
+    final Map<String, dynamic> json = await _apiClient.get(
+      '$_doctypePath/${Uri.encodeComponent(id)}',
+    );
+    return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
   }
 }

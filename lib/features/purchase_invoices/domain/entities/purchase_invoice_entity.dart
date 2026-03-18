@@ -5,6 +5,7 @@ class PurchaseInvoiceEntity {
     required this.company,
     required this.currency,
     required this.warehouse,
+    required this.updateStock,
     required this.status,
     required this.docStatus,
     this.amendedFrom = '',
@@ -21,6 +22,7 @@ class PurchaseInvoiceEntity {
   final String company;
   final String currency;
   final String warehouse;
+  final bool updateStock;
   final String status;
   final int docStatus;
   final String amendedFrom;

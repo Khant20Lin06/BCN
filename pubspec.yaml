@@ -1,7 +1,7 @@
 ﻿name: frappe_mobile_item_app
 description: "Production-grade Flutter mobile app for Frappe Item CRUD"
 publish_to: 'none'
-version: 0.1.0
+version: 0.1.1
 
 environment:
   sdk: ^3.10.8
@@ -31,6 +31,7 @@ dependencies:
   package_info_plus: ^8.1.4
   mobile_scanner: ^6.0.7
   url_launcher: ^6.3.2
+  socket_io_client: ^3.1.4
 
 dev_dependencies:
   integration_test:

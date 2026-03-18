@@ -9,6 +9,7 @@ import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/pages/item_scan_page.dart';
+import '../../../pos_profiles/domain/entities/pos_profile_entity.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../domain/entities/purchase_invoice_entity.dart';
 import '../controllers/purchase_invoices_controller.dart';
@@ -96,49 +97,68 @@ class _PurchaseInvoiceFormPageState
     List<PurchaseInvoiceItemOption> itemOptions =
         const <PurchaseInvoiceItemOption>[];
 
-    try {
-      final List<Object> results = await Future.wait<Object>(<Future<Object>>[
-        controller.fetchSupplierOptions(),
-        controller.fetchCompanyOptions(),
-        controller.fetchCurrencyOptions(),
-        controller.fetchWarehouseOptions(),
-        controller.fetchItemOptions(),
-      ]);
-      supplierOptions = results[0] as List<String>;
-      companyOptions = results[1] as List<String>;
-      currencyOptions = results[2] as List<String>;
-      warehouseOptions = results[3] as List<String>;
-      itemOptions = results[4] as List<PurchaseInvoiceItemOption>;
-    } catch (_) {}
+    final List<Object?> bootstrap = await Future.wait<Object?>(<Future<Object?>>[
+      () async {
+        try {
+          return await Future.wait<Object>(<Future<Object>>[
+            controller.fetchSupplierOptions(),
+            controller.fetchCompanyOptions(),
+            controller.fetchCurrencyOptions(),
+            controller.fetchWarehouseOptions(),
+            controller.fetchItemOptions(),
+          ]);
+        } catch (_) {
+          return null;
+        }
+      }(),
+      () async {
+        if (widget.isEdit || widget.isAmend) {
+          try {
+            return await controller.getPurchaseInvoiceDetail(
+              widget.isEdit
+                  ? widget.purchaseInvoiceId!
+                  : widget.amendedFromInvoiceId!,
+            );
+          } catch (error) {
+            return error;
+          }
+        }
+        if (!widget.isEdit && !widget.isAmend && username.isNotEmpty) {
+          try {
+            return await ref
+                .read(posProfilesControllerProvider.notifier)
+                .getDefaultPosProfileForUser(username);
+          } catch (_) {
+            return null;
+          }
+        }
+        return null;
+      }(),
+    ]);
+
+    final List<Object>? optionResults = bootstrap[0] as List<Object>?;
+    if (optionResults != null) {
+      supplierOptions = optionResults[0] as List<String>;
+      companyOptions = optionResults[1] as List<String>;
+      currencyOptions = optionResults[2] as List<String>;
+      warehouseOptions = optionResults[3] as List<String>;
+      itemOptions = optionResults[4] as List<PurchaseInvoiceItemOption>;
+    }
 
     PurchaseInvoiceEntity? invoice;
     String defaultCompany = '';
     String defaultCurrency = '';
     String defaultWarehouse = '';
 
-    if (!widget.isEdit && !widget.isAmend && username.isNotEmpty) {
-      try {
-        final defaultPosProfile = await ref
-            .read(posProfilesControllerProvider.notifier)
-            .getDefaultPosProfileForUser(username);
-        if (defaultPosProfile != null) {
-          defaultCompany = defaultPosProfile.company.trim();
-          defaultCurrency = defaultPosProfile.currency.trim();
-          defaultWarehouse = defaultPosProfile.warehouse.trim();
-        }
-      } catch (_) {
-        // Ignore POS Profile lookup failures and keep form-local defaults.
-      }
-    }
-
-    if (widget.isEdit || widget.isAmend) {
-      try {
-        invoice = await controller.getPurchaseInvoiceDetail(
-          widget.isEdit ? widget.purchaseInvoiceId! : widget.amendedFromInvoiceId!,
-        );
-      } catch (error) {
-        errorMessage = error.toString();
-      }
+    final Object? bootstrapResult = bootstrap[1];
+    if (bootstrapResult is PurchaseInvoiceEntity) {
+      invoice = bootstrapResult;
+    } else if (bootstrapResult is PosProfileEntity) {
+      defaultCompany = bootstrapResult.company.trim();
+      defaultCurrency = bootstrapResult.currency.trim();
+      defaultWarehouse = bootstrapResult.warehouse.trim();
+    } else if (bootstrapResult != null && (widget.isEdit || widget.isAmend)) {
+      errorMessage = bootstrapResult.toString();
     }
 
     if (!mounted) {
@@ -214,6 +234,12 @@ class _PurchaseInvoiceFormPageState
       return;
     }
 
+    final String normalizedWarehouse = _warehouseController.text.trim();
+    if (normalizedWarehouse.isEmpty) {
+      context.showAppError('Warehouse is required.');
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _errorMessage = null;
@@ -230,7 +256,7 @@ class _PurchaseInvoiceFormPageState
             postingDate: _postingDateController.text,
             dueDate: _dueDateController.text,
             currency: _currencyController.text,
-            warehouse: _warehouseController.text,
+            warehouse: normalizedWarehouse,
             lines: lines,
           )
         : await controller.createPurchaseInvoice(
@@ -240,7 +266,7 @@ class _PurchaseInvoiceFormPageState
             postingDate: _postingDateController.text,
             dueDate: _dueDateController.text,
             currency: _currencyController.text,
-            warehouse: _warehouseController.text,
+            warehouse: normalizedWarehouse,
             lines: lines,
           );
 
@@ -422,14 +448,14 @@ class _PurchaseInvoiceFormPageState
                             ],
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel('Warehouse'),
+                          const _FieldLabel('Warehouse *'),
                           _stringField(
                             keyPrefix: 'warehouse',
                             controller: _warehouseController,
                             value: _selectedWarehouse,
                             options: _warehouseOptions,
-                            hintText: 'Optional warehouse',
-                            validatorText: null,
+                            hintText: 'Select warehouse',
+                            validatorText: 'Warehouse is required',
                             onChanged: (String? value) {
                               setState(() {
                                 _selectedWarehouse = value;

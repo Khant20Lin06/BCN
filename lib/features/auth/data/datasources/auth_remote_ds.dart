@@ -168,29 +168,25 @@ class AuthRemoteDataSource {
     SessionEntity baseSession,
   ) async {
     try {
-      final List<String> roles = await _fetchUserRoles(
-        session: baseSession,
-        username: baseSession.username,
-      );
-      final bool hasDeskAccess = await _fetchDeskAccess(
-        session: baseSession,
-        username: baseSession.username,
-      );
+      final (List<String> roles, bool hasDeskAccess) =
+          await _fetchAuthBootstrapContext(baseSession);
       final Map<String, PermissionFlags> permissions =
           Map<String, PermissionFlags>.from(
             await _fetchModulePermissions(session: baseSession, roles: roles),
           );
-      final Map<String, PermissionFlags> crudProbed =
-          await _probeCrudPermissions(session: baseSession);
+      final (
+        Map<String, PermissionFlags> crudProbed,
+        Map<String, PermissionFlags> probed,
+      ) = await _probeSupplementalPermissions(
+        session: baseSession,
+        knownPermissions: permissions,
+      );
       for (final MapEntry<String, PermissionFlags> entry
           in crudProbed.entries) {
         final PermissionFlags current =
             permissions[entry.key] ?? PermissionFlags.none;
         permissions[entry.key] = current.merge(entry.value);
       }
-      final Map<String, PermissionFlags> probed = await _probeReadPermissions(
-        session: baseSession,
-      );
       for (final MapEntry<String, PermissionFlags> entry in probed.entries) {
         final PermissionFlags current =
             permissions[entry.key] ?? PermissionFlags.none;
@@ -210,96 +206,68 @@ class AuthRemoteDataSource {
     }
   }
 
+  Future<(List<String>, bool)> _fetchAuthBootstrapContext(
+    SessionEntity session,
+  ) async {
+    final List<dynamic> results = await Future.wait<dynamic>(<Future<dynamic>>[
+      _fetchUserRoles(session: session, username: session.username),
+      _fetchDeskAccess(session: session, username: session.username),
+    ]);
+    return (results[0] as List<String>, results[1] as bool);
+  }
+
+  Future<(Map<String, PermissionFlags>, Map<String, PermissionFlags>)>
+  _probeSupplementalPermissions({
+    required SessionEntity session,
+    required Map<String, PermissionFlags> knownPermissions,
+  }) async {
+    final List<dynamic> results = await Future.wait<dynamic>(<Future<dynamic>>[
+      _probeCrudPermissions(
+        session: session,
+        knownPermissions: knownPermissions,
+      ),
+      _probeReadPermissions(
+        session: session,
+        knownPermissions: knownPermissions,
+      ),
+    ]);
+    return (
+      results[0] as Map<String, PermissionFlags>,
+      results[1] as Map<String, PermissionFlags>,
+    );
+  }
+
   Future<Map<String, PermissionFlags>> _probeCrudPermissions({
     required SessionEntity session,
+    Map<String, PermissionFlags> knownPermissions =
+        const <String, PermissionFlags>{},
   }) async {
     if (_crudPermissionProbeUnavailable) {
       return const <String, PermissionFlags>{};
     }
 
+    final List<MapEntry<AppModule, PermissionFlags>> results =
+        await Future.wait<MapEntry<AppModule, PermissionFlags>>(
+          _moduleDocTypes.entries.map(
+            (MapEntry<AppModule, List<String>> entry) async =>
+                MapEntry<AppModule, PermissionFlags>(
+                  entry.key,
+                  await _probeCrudPermissionsForModule(
+                    session: session,
+                    doctypes: entry.value,
+                    knownPermission:
+                        knownPermissions[entry.key.key] ?? PermissionFlags.none,
+                  ),
+                ),
+          ),
+        );
+
     final Map<String, PermissionFlags> permissions =
         <String, PermissionFlags>{};
-
-    for (final MapEntry<AppModule, List<String>> entry
-        in _moduleDocTypes.entries) {
-      bool canCreate = false;
-      bool canWrite = false;
-      bool canDelete = false;
-      bool canSubmit = false;
-      bool canCancel = false;
-      bool canAmend = false;
-
-      for (final String doctype in entry.value) {
-        canCreate =
-            canCreate ||
-            await _hasPermission(
-              session: session,
-              doctype: doctype,
-              ptype: 'create',
-            );
-        canWrite =
-            canWrite ||
-            await _hasPermission(
-              session: session,
-              doctype: doctype,
-              ptype: 'write',
-            );
-        canDelete =
-            canDelete ||
-            await _hasPermission(
-              session: session,
-              doctype: doctype,
-              ptype: 'delete',
-            );
-        canSubmit =
-            canSubmit ||
-            await _hasPermission(
-              session: session,
-              doctype: doctype,
-              ptype: 'submit',
-            );
-        canCancel =
-            canCancel ||
-            await _hasPermission(
-              session: session,
-              doctype: doctype,
-              ptype: 'cancel',
-            );
-        canAmend =
-            canAmend ||
-            await _hasPermission(
-              session: session,
-              doctype: doctype,
-              ptype: 'amend',
-            );
-
-        if (canCreate &&
-            canWrite &&
-            canDelete &&
-            canSubmit &&
-            canCancel &&
-            canAmend) {
-          break;
-        }
+    for (final MapEntry<AppModule, PermissionFlags> entry in results) {
+      if (_hasCrudPermission(entry.value)) {
+        permissions[entry.key.key] = entry.value;
       }
-
-      if (!(canCreate ||
-          canWrite ||
-          canDelete ||
-          canSubmit ||
-          canCancel ||
-          canAmend)) {
-        continue;
-      }
-
-      permissions[entry.key.key] = PermissionFlags(
-        create: canCreate,
-        write: canWrite,
-        delete: canDelete,
-        submit: canSubmit,
-        cancel: canCancel,
-        amend: canAmend,
-      );
     }
 
     return permissions;
@@ -487,28 +455,27 @@ class AuthRemoteDataSource {
       return <String, PermissionFlags>{};
     }
 
+    final List<MapEntry<AppModule, PermissionFlags?>> results =
+        await Future.wait<MapEntry<AppModule, PermissionFlags?>>(
+          _moduleDocTypes.entries.map(
+            (MapEntry<AppModule, List<String>> moduleEntry) async =>
+                MapEntry<AppModule, PermissionFlags?>(
+                  moduleEntry.key,
+                  await _fetchModulePermissionForDocTypes(
+                    session: session,
+                    roles: roles,
+                    doctypes: moduleEntry.value,
+                  ),
+                ),
+          ),
+        );
+
     final Map<String, PermissionFlags> permissions =
         <String, PermissionFlags>{};
-    for (final MapEntry<AppModule, List<String>> moduleEntry
-        in _moduleDocTypes.entries) {
-      PermissionFlags merged = PermissionFlags.none;
-      bool fetchedAny = false;
-
-      for (final String doctype in moduleEntry.value) {
-        final PermissionFlags? doctypePermission =
-            await _fetchDoctypePermission(
-              session: session,
-              doctype: doctype,
-              roles: roles,
-            );
-        if (doctypePermission != null) {
-          fetchedAny = true;
-          merged = merged.merge(doctypePermission);
-        }
-      }
-
-      if (fetchedAny) {
-        permissions[moduleEntry.key.key] = merged;
+    for (final MapEntry<AppModule, PermissionFlags?> entry in results) {
+      final PermissionFlags? flags = entry.value;
+      if (flags != null) {
+        permissions[entry.key.key] = flags;
       }
     }
     return permissions;
@@ -516,24 +483,38 @@ class AuthRemoteDataSource {
 
   Future<Map<String, PermissionFlags>> _probeReadPermissions({
     required SessionEntity session,
+    Map<String, PermissionFlags> knownPermissions =
+        const <String, PermissionFlags>{},
   }) async {
+    final List<MapEntry<AppModule, bool>> results =
+        await Future.wait<MapEntry<AppModule, bool>>(
+          _moduleReadDocTypes.entries.map(
+            (MapEntry<AppModule, List<String>> entry) async {
+              final PermissionFlags known =
+                  knownPermissions[entry.key.key] ?? PermissionFlags.none;
+              if (known.read || known.select) {
+                return MapEntry<AppModule, bool>(entry.key, true);
+              }
+
+              for (final String doctype in entry.value) {
+                final bool canRead = await _canReadDoctype(
+                  session: session,
+                  doctype: doctype,
+                );
+                if (canRead) {
+                  return MapEntry<AppModule, bool>(entry.key, true);
+                }
+              }
+
+              return MapEntry<AppModule, bool>(entry.key, false);
+            },
+          ),
+        );
+
     final Map<String, PermissionFlags> permissions =
         <String, PermissionFlags>{};
-
-    for (final MapEntry<AppModule, List<String>> entry
-        in _moduleReadDocTypes.entries) {
-      bool canReadAny = false;
-      for (final String doctype in entry.value) {
-        final bool canRead = await _canReadDoctype(
-          session: session,
-          doctype: doctype,
-        );
-        if (canRead) {
-          canReadAny = true;
-          break;
-        }
-      }
-      if (!canReadAny) {
+    for (final MapEntry<AppModule, bool> entry in results) {
+      if (!entry.value) {
         continue;
       }
       permissions[entry.key.key] = const PermissionFlags(
@@ -619,6 +600,119 @@ class AuthRemoteDataSource {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<PermissionFlags?> _fetchModulePermissionForDocTypes({
+    required SessionEntity session,
+    required List<String> roles,
+    required List<String> doctypes,
+  }) async {
+    final List<PermissionFlags?> results = await Future.wait<PermissionFlags?>(
+      doctypes.map(
+        (String doctype) => _fetchDoctypePermission(
+          session: session,
+          doctype: doctype,
+          roles: roles,
+        ),
+      ),
+    );
+
+    PermissionFlags merged = PermissionFlags.none;
+    bool fetchedAny = false;
+    for (final PermissionFlags? flags in results) {
+      if (flags == null) {
+        continue;
+      }
+      fetchedAny = true;
+      merged = merged.merge(flags);
+    }
+
+    return fetchedAny ? merged : null;
+  }
+
+  Future<PermissionFlags> _probeCrudPermissionsForModule({
+    required SessionEntity session,
+    required List<String> doctypes,
+    required PermissionFlags knownPermission,
+  }) async {
+    bool canCreate = knownPermission.create;
+    bool canWrite = knownPermission.write;
+    bool canDelete = knownPermission.delete;
+    bool canSubmit = knownPermission.submit;
+    bool canCancel = knownPermission.cancel;
+    bool canAmend = knownPermission.amend;
+
+    for (final String doctype in doctypes) {
+      if (!canCreate) {
+        canCreate = await _hasPermission(
+          session: session,
+          doctype: doctype,
+          ptype: 'create',
+        );
+      }
+      if (!canWrite) {
+        canWrite = await _hasPermission(
+          session: session,
+          doctype: doctype,
+          ptype: 'write',
+        );
+      }
+      if (!canDelete) {
+        canDelete = await _hasPermission(
+          session: session,
+          doctype: doctype,
+          ptype: 'delete',
+        );
+      }
+      if (!canSubmit) {
+        canSubmit = await _hasPermission(
+          session: session,
+          doctype: doctype,
+          ptype: 'submit',
+        );
+      }
+      if (!canCancel) {
+        canCancel = await _hasPermission(
+          session: session,
+          doctype: doctype,
+          ptype: 'cancel',
+        );
+      }
+      if (!canAmend) {
+        canAmend = await _hasPermission(
+          session: session,
+          doctype: doctype,
+          ptype: 'amend',
+        );
+      }
+
+      if (canCreate &&
+          canWrite &&
+          canDelete &&
+          canSubmit &&
+          canCancel &&
+          canAmend) {
+        break;
+      }
+    }
+
+    return PermissionFlags(
+      create: canCreate,
+      write: canWrite,
+      delete: canDelete,
+      submit: canSubmit,
+      cancel: canCancel,
+      amend: canAmend,
+    );
+  }
+
+  bool _hasCrudPermission(PermissionFlags flags) {
+    return flags.create ||
+        flags.write ||
+        flags.delete ||
+        flags.submit ||
+        flags.cancel ||
+        flags.amend;
   }
 
   Future<bool> _hasPermission({

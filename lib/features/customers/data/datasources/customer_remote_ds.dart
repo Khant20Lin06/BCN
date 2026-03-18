@@ -24,6 +24,11 @@ class CustomerRemoteDataSource {
     : _apiClient = apiClient;
 
   final FrappeApiClient _apiClient;
+  static const Duration _optionsCacheTtl = Duration(minutes: 10);
+  static List<String>? _cachedCustomerGroups;
+  static DateTime? _cachedCustomerGroupsAt;
+  static List<String>? _cachedTerritories;
+  static DateTime? _cachedTerritoriesAt;
 
   Future<List<CustomerEntity>> fetchCustomers({required String search}) async {
     final Map<String, dynamic> params = <String, dynamic>{
@@ -66,11 +71,37 @@ class CustomerRemoteDataSource {
   }
 
   Future<List<String>> fetchCustomerGroups() async {
-    return _fetchAllNameOptions(ApiConstants.customerGroupPath);
+    final List<String>? cached = _freshOptions(
+      _cachedCustomerGroups,
+      _cachedCustomerGroupsAt,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
+    final List<String> values = await _fetchAllNameOptions(
+      ApiConstants.customerGroupPath,
+    );
+    _cachedCustomerGroups = List<String>.unmodifiable(values);
+    _cachedCustomerGroupsAt = DateTime.now();
+    return values;
   }
 
   Future<List<String>> fetchTerritories() async {
-    return _fetchAllNameOptions(ApiConstants.territoryPath);
+    final List<String>? cached = _freshOptions(
+      _cachedTerritories,
+      _cachedTerritoriesAt,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
+    final List<String> values = await _fetchAllNameOptions(
+      ApiConstants.territoryPath,
+    );
+    _cachedTerritories = List<String>.unmodifiable(values);
+    _cachedTerritoriesAt = DateTime.now();
+    return values;
   }
 
   Future<void> createCustomer({
@@ -191,5 +222,15 @@ class CustomerRemoteDataSource {
 
     return DateTime.tryParse(normalized) ??
         DateTime.tryParse(normalized.replaceFirst(' ', 'T'));
+  }
+
+  List<String>? _freshOptions(List<String>? values, DateTime? cachedAt) {
+    if (values == null || cachedAt == null) {
+      return null;
+    }
+    if (DateTime.now().difference(cachedAt) > _optionsCacheTtl) {
+      return null;
+    }
+    return List<String>.from(values, growable: false);
   }
 }

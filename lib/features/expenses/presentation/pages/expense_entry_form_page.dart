@@ -1,25 +1,23 @@
-import 'dart:convert';
-
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_theme.dart';
-import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
-import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
+import '../controllers/expense_entry_form_controller.dart';
 import '../controllers/expense_entries_controller.dart';
-import '../controllers/expense_api_providers.dart';
+import '../state/expense_entry_form_state.dart';
 
-final Map<String, DateTime> _recentlySubmittedExpenseEntries =
-    <String, DateTime>{};
+typedef _ExpenseEntryFieldMap = ExpenseEntryFieldMap;
+typedef _ExpenseEntrySelectableOptions = ExpenseEntrySelectableOptions;
+typedef _SelectableFieldOption = ExpenseEntrySelectableOption;
 
 class ExpenseEntryFormPage extends ConsumerStatefulWidget {
   const ExpenseEntryFormPage({
@@ -44,47 +42,17 @@ class ExpenseEntryFormPage extends ConsumerStatefulWidget {
 
 class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
   static const String _doctype = 'BCN Expense Entry';
-  static const String _doctypePath = '/api/resource/BCN Expense Entry';
-  static const String _doctypeMetaPath =
-      '/api/resource/DocType/BCN Expense Entry';
-  static const List<String> _amountCandidates = <String>[
-    'amount',
-    'expense_amount',
-    'total_amount',
-    'paid_amount',
-  ];
-  static const List<String> _currencyCandidates = <String>['currency'];
-  static const List<String> _dateCandidates = <String>[
-    'entry_date',
-    'posting_date',
-    'expense_date',
-    'date',
-  ];
-  static const List<String> _expenseTypeCandidates = <String>[
-    'expense_type',
-    'bcn_expense_type',
-    'type',
-  ];
-  static const List<String> _paymentModeCandidates = <String>[
-    'mode_of_payment',
-    'payment_mode',
-  ];
-  static const List<String> _remarkCandidates = <String>[
-    'remark',
-    'remarks',
-    'description',
-    'note',
-    'notes',
-  ];
 
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _remarkController = TextEditingController();
   final DateFormat _longDateFormat = DateFormat('MMM d, yyyy');
-  final DateFormat _serverDateFormat = DateFormat('yyyy-MM-dd');
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
 
   bool _loading = true;
   bool _busy = false;
   bool _forceReadOnly = false;
+  bool _hasLocalChanges = false;
+  bool _suspendDirtyTracking = false;
   String? _errorMessage;
   _ExpenseEntryFieldMap? _fieldMap;
   String? _currentId;
@@ -101,7 +69,8 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
   List<_SelectableFieldOption> _paymentModeOptions =
       const <_SelectableFieldOption>[];
 
-  FrappeApiClient get _apiClient => ref.read(expenseApiClientProvider);
+  ExpenseEntryFormController get _formController =>
+      ref.read(expenseEntryFormControllerProvider);
 
   bool get _isReadOnlyDocument =>
       widget.readOnly || _forceReadOnly || _docstatus != 0;
@@ -132,6 +101,18 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     PermissionAction.submit,
   );
 
+  bool get _canDelete => AppPermissionResolver.can(
+    ref.read(authControllerProvider).session,
+    AppModule.expenseEntries,
+    PermissionAction.delete,
+  );
+
+  bool get _canCancel => AppPermissionResolver.can(
+    ref.read(authControllerProvider).session,
+    AppModule.expenseEntries,
+    PermissionAction.cancel,
+  );
+
   bool get _canSaveAction {
     if (_isReadOnlyDocument || _busy || _fieldMap == null) {
       return false;
@@ -140,11 +121,25 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
   }
 
   bool get _canSubmitAction {
-    return !_isReadOnlyDocument &&
-        _currentId != null &&
+    return _currentId != null &&
         _isDraft &&
         _canSubmit &&
         _fieldMap != null &&
+        !_busy;
+  }
+
+  bool get _canCancelAction {
+    return _currentId != null &&
+        _docstatus == 1 &&
+        _canCancel &&
+        _fieldMap != null &&
+        !_busy;
+  }
+
+  bool get _canDeleteAction {
+    return _currentId != null &&
+        (_docstatus == 0 || _docstatus == 2) &&
+        _canDelete &&
         !_busy;
   }
 
@@ -158,6 +153,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
   @override
   void initState() {
     super.initState();
+    _attachDirtyListeners();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
@@ -171,12 +167,15 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       return;
     }
 
+    _liveRefreshBinding?.dispose();
+    _liveRefreshBinding = null;
     _resetForRouteChange();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
   @override
   void dispose() {
+    _liveRefreshBinding?.dispose();
     _amountController.dispose();
     _remarkController.dispose();
     super.dispose();
@@ -190,9 +189,61 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     _status = 'Draft';
     _docstatus = 0;
     _forceReadOnly = false;
+    _hasLocalChanges = false;
+    _suspendDirtyTracking = false;
     _selectedDate = DateTime.now();
     _amountController.clear();
     _remarkController.clear();
+  }
+
+  void _attachDirtyListeners() {
+    _amountController.addListener(_markDirty);
+    _remarkController.addListener(_markDirty);
+  }
+
+  void _markDirty() {
+    if (_suspendDirtyTracking || !widget.isEdit || _isReadOnlyDocument) {
+      return;
+    }
+    _hasLocalChanges = true;
+  }
+
+  Future<void> _attachLiveRefreshBinding() async {
+    if (!mounted || _currentId == null) {
+      return;
+    }
+    if (_liveRefreshBinding != null) {
+      return;
+    }
+    _liveRefreshBinding = DoctypeLiveRefreshBinding(
+      ref: ref,
+      session: ref.read(authControllerProvider).session,
+      doctype: _doctype,
+      onRefresh: _handleLiveRefresh,
+    );
+    await _liveRefreshBinding?.attach();
+  }
+
+  Future<void> _syncLiveRefreshBinding() async {
+    if (_currentId == null) {
+      _liveRefreshBinding?.dispose();
+      _liveRefreshBinding = null;
+      return;
+    }
+    await _attachLiveRefreshBinding();
+  }
+
+  Future<void> _handleLiveRefresh() async {
+    if (!mounted || _currentId == null) {
+      return;
+    }
+    if (_loading || _busy) {
+      return;
+    }
+    if (_hasLocalChanges && _docstatus == 0) {
+      return;
+    }
+    await _initialize();
   }
 
   @override
@@ -445,20 +496,26 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                       ),
                       onTap: _isReadOnlyDocument
                           ? null
-                          : () => setState(() {
-                              _selectedDate = DateTime.now().subtract(
-                                const Duration(days: 1),
-                              );
-                            }),
+                          : () {
+                              setState(() {
+                                _selectedDate = DateTime.now().subtract(
+                                  const Duration(days: 1),
+                                );
+                              });
+                              _markDirty();
+                            },
                     ),
                     _DateChip(
                       label: 'Today',
                       selected: _isSameDay(_selectedDate, DateTime.now()),
                       onTap: _isReadOnlyDocument
                           ? null
-                          : () => setState(() {
-                              _selectedDate = DateTime.now();
-                            }),
+                          : () {
+                              setState(() {
+                                _selectedDate = DateTime.now();
+                              });
+                              _markDirty();
+                            },
                     ),
                   ],
                 ),
@@ -487,9 +544,12 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                                         option.value == _selectedExpenseType,
                                     icon: _iconForExpenseType(option.label),
                                     readOnly: _isReadOnlyDocument,
-                                    onTap: () => setState(() {
-                                      _selectedExpenseType = option.value;
-                                    }),
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedExpenseType = option.value;
+                                      });
+                                      _markDirty();
+                                    },
                                   ),
                                 ),
                               )
@@ -521,9 +581,12 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                                         option.value == _selectedPaymentMode,
                                     icon: _iconForPaymentMode(option.label),
                                     readOnly: _isReadOnlyDocument,
-                                    onTap: () => setState(() {
-                                      _selectedPaymentMode = option.value;
-                                    }),
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedPaymentMode = option.value;
+                                      });
+                                      _markDirty();
+                                    },
                                   ),
                                 ),
                               )
@@ -620,6 +683,29 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                     ),
                   ],
                 ),
+                if (_canCancelAction || _canDeleteAction) ...<Widget>[
+                  const SizedBox(height: 18),
+                  if (_canCancelAction) ...<Widget>[
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: _handleCancel,
+                        icon: const Icon(Icons.undo_rounded),
+                        label: const Text('Cancel Expense Entry'),
+                      ),
+                    ),
+                    if (_canDeleteAction) const SizedBox(height: 12),
+                  ],
+                  if (_canDeleteAction)
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _handleDelete,
+                        icon: const Icon(Icons.delete_forever_rounded),
+                        label: const Text('Delete Expense Entry'),
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
@@ -629,26 +715,13 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
   }
 
   Future<void> _initialize() async {
+    _suspendDirtyTracking = true;
     setState(() {
       _loading = true;
       _errorMessage = null;
     });
 
-    _ExpenseEntryFieldMap fieldMap = _fallbackFieldMap();
-    _ExpenseEntrySelectableOptions options = _fallbackSelectableOptions();
-
     try {
-      try {
-        final List<_ExpenseFieldMeta> metas = await _fetchDoctypeFieldMeta();
-        fieldMap = _resolveFieldMap(metas);
-      } catch (_) {
-        fieldMap = _fallbackFieldMap();
-      }
-      try {
-        options = await _loadSelectableOptions(fieldMap);
-      } catch (_) {
-        options = _fallbackSelectableOptions();
-      }
       final String username =
           ref.read(authControllerProvider).session?.username.trim() ?? '';
       String defaultCurrency = '';
@@ -668,454 +741,102 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
         }
       }
 
+      final ExpenseEntryFormLoadData loadData = await _formController.loadForm(
+        expenseEntryId: widget.expenseEntryId,
+        initialDocument: widget.initialDocument,
+        defaults: ExpenseEntryFormDefaults(
+          currency: defaultCurrency,
+          paymentMode: defaultPaymentMode,
+        ),
+      );
+
       if (!mounted) {
         return;
       }
 
       setState(() {
-        _fieldMap = fieldMap;
-        _currencyOptions = options.currency;
-        _expenseTypeOptions = options.expenseTypes;
-        _paymentModeOptions = options.paymentModes;
-        _selectedCurrency = defaultCurrency.isNotEmpty
+        _fieldMap = loadData.fieldMap;
+        _currencyOptions = loadData.currencyOptions;
+        _expenseTypeOptions = loadData.expenseTypeOptions;
+        _paymentModeOptions = loadData.paymentModeOptions;
+        _selectedCurrency = loadData.defaultCurrency.isNotEmpty
             ? _normalizeSelection(
-                defaultCurrency,
+                loadData.defaultCurrency,
                 _currencyOptions,
                 kind: _PickerKind.currency,
               )
-            : _firstValueOrNull(_currencyOptions);
-        _selectedExpenseType = _firstValueOrNull(_expenseTypeOptions);
-        _selectedPaymentMode = defaultPaymentMode.isNotEmpty
+            : _formController.firstValueOrNull(_currencyOptions);
+        _selectedExpenseType = _formController.firstValueOrNull(
+          _expenseTypeOptions,
+        );
+        _selectedPaymentMode = loadData.defaultPaymentMode.isNotEmpty
             ? _normalizeSelection(
-                defaultPaymentMode,
+                loadData.defaultPaymentMode,
                 _paymentModeOptions,
                 kind: _PickerKind.paymentMode,
               )
-            : _firstValueOrNull(_paymentModeOptions);
+            : _formController.firstValueOrNull(_paymentModeOptions);
         _errorMessage = null;
+        _hasLocalChanges = false;
       });
 
-      if (widget.expenseEntryId != null) {
-        final Map<String, dynamic>? initialDocument = _initialDocumentForRoute();
-        if (initialDocument != null) {
-          setState(() {
-            _applyDocument(initialDocument);
-          });
-          if (_isSubmittedDocument(initialDocument)) {
-            return;
-          }
-        }
-
-        final Map<String, dynamic> document = await _fetchExpenseEntryForDisplay(
-          widget.expenseEntryId!,
-        );
-        if (!mounted) {
-          return;
-        }
+      if (loadData.document != null) {
         setState(() {
-          _applyDocument(document);
+          _applyDocument(loadData.document!);
         });
       }
+
+      await _syncLiveRefreshBinding();
     } catch (error) {
       if (!mounted) {
         return;
       }
       setState(() {
-        _fieldMap ??= fieldMap;
+        _fieldMap ??= _formController.fallbackFieldMap();
+        final _ExpenseEntrySelectableOptions fallbackOptions =
+            _formController.fallbackSelectableOptions();
         _currencyOptions = _currencyOptions.isEmpty
-            ? options.currency
+            ? fallbackOptions.currency
             : _currencyOptions;
         _expenseTypeOptions = _expenseTypeOptions.isEmpty
-            ? options.expenseTypes
+            ? fallbackOptions.expenseTypes
             : _expenseTypeOptions;
         _paymentModeOptions = _paymentModeOptions.isEmpty
-            ? options.paymentModes
+            ? fallbackOptions.paymentModes
             : _paymentModeOptions;
-        _selectedCurrency ??= _firstValueOrNull(_currencyOptions);
-        _selectedExpenseType ??= _firstValueOrNull(_expenseTypeOptions);
-        _selectedPaymentMode ??= _firstValueOrNull(_paymentModeOptions);
-        _errorMessage = _extractServerMessage(error) ??
+        _selectedCurrency ??= _formController.firstValueOrNull(_currencyOptions);
+        _selectedExpenseType ??= _formController.firstValueOrNull(
+          _expenseTypeOptions,
+        );
+        _selectedPaymentMode ??= _formController.firstValueOrNull(
+          _paymentModeOptions,
+        );
+        _errorMessage = _formController.extractServerMessage(error) ??
             'Failed to load expense entry form.';
       });
     } finally {
       if (mounted) {
         setState(() {
           _loading = false;
+          _hasLocalChanges = false;
         });
       }
+      _suspendDirtyTracking = false;
     }
-  }
-
-  Future<List<_ExpenseFieldMeta>> _fetchDoctypeFieldMeta() async {
-    final Map<String, dynamic> response = await _apiClient.get(_doctypeMetaPath);
-    final Map<String, dynamic> data =
-        (response['data'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
-    final List<dynamic> rawFields =
-        (data['fields'] as List<dynamic>?) ?? const <dynamic>[];
-    return rawFields.whereType<Map<String, dynamic>>().map((Map<String, dynamic> rawField) {
-      return _ExpenseFieldMeta(
-        fieldName: (rawField['fieldname'] as String? ?? '').trim(),
-        fieldType: (rawField['fieldtype'] as String? ?? '').trim(),
-        options: (rawField['options'] as String? ?? '').trim(),
-      );
-    }).where((_ExpenseFieldMeta meta) => meta.fieldName.isNotEmpty).toList(
-      growable: false,
-    );
-  }
-
-  _ExpenseEntryFieldMap _resolveFieldMap(List<_ExpenseFieldMeta> metas) {
-    final String amountField = _pickFieldName(metas, _amountCandidates);
-    final String currencyField = _pickFieldName(metas, _currencyCandidates);
-    final String dateField = _pickFieldName(metas, _dateCandidates);
-    final String expenseTypeField = _pickFieldName(
-      metas,
-      _expenseTypeCandidates,
-    );
-    final String paymentModeField = _pickFieldName(
-      metas,
-      _paymentModeCandidates,
-    );
-    final String? remarkField = _pickOptionalFieldName(metas, _remarkCandidates);
-
-    return _ExpenseEntryFieldMap(
-      amountField: amountField,
-      currencyField: currencyField,
-      dateField: dateField,
-      expenseTypeField: expenseTypeField,
-      paymentModeField: paymentModeField,
-      remarkField: remarkField,
-      currencyMeta: _pickMeta(metas, currencyField),
-      expenseTypeMeta: _pickMeta(metas, expenseTypeField),
-      paymentModeMeta: _pickMeta(metas, paymentModeField),
-    );
-  }
-
-  Future<_ExpenseEntrySelectableOptions> _loadSelectableOptions(
-    _ExpenseEntryFieldMap fieldMap,
-  ) async {
-    final List<_SelectableFieldOption> currency = await _loadCurrencyOptions(
-      fieldMap.currencyMeta,
-    );
-    final List<_SelectableFieldOption> expenseTypes =
-        await _loadExpenseTypeOptions(fieldMap.expenseTypeMeta);
-    final List<_SelectableFieldOption> paymentModes =
-        await _loadPaymentModeOptions(fieldMap.paymentModeMeta);
-    return _ExpenseEntrySelectableOptions(
-      currency: currency,
-      expenseTypes: expenseTypes,
-      paymentModes: paymentModes,
-    );
-  }
-
-  _ExpenseEntrySelectableOptions _fallbackSelectableOptions() {
-    return const _ExpenseEntrySelectableOptions(
-      currency: <_SelectableFieldOption>[
-        _SelectableFieldOption(value: 'MMK', label: 'MMK'),
-      ],
-      expenseTypes: <_SelectableFieldOption>[],
-      paymentModes: <_SelectableFieldOption>[],
-    );
-  }
-
-  Future<List<_SelectableFieldOption>> _loadCurrencyOptions(
-    _ExpenseFieldMeta? meta,
-  ) async {
-    if (meta != null && meta.fieldType.toLowerCase() == 'select') {
-      final List<_SelectableFieldOption> selectOptions = _parseSelectOptions(
-        meta.options,
-      );
-      if (selectOptions.isNotEmpty) {
-        return selectOptions;
-      }
-    }
-
-    final List<_SelectableFieldOption> options = await _fetchKnownDoctypeOptions(
-      doctype: 'Currency',
-      fieldSets: const <List<String>>[
-        <String>['name', 'enabled'],
-        <String>['name'],
-      ],
-      labelFields: const <String>['name'],
-      includeWhen: (Map<String, dynamic> row) {
-        final dynamic enabled = row['enabled'];
-        if (enabled == null) {
-          return true;
-        }
-        return _toBool(enabled);
-      },
-    );
-    if (options.isNotEmpty) {
-      return options;
-    }
-    return const <_SelectableFieldOption>[
-      _SelectableFieldOption(value: 'MMK', label: 'MMK'),
-    ];
-  }
-
-  Future<List<_SelectableFieldOption>> _loadExpenseTypeOptions(
-    _ExpenseFieldMeta? meta,
-  ) async {
-    if (meta != null && meta.fieldType.toLowerCase() == 'select') {
-      final List<_SelectableFieldOption> selectOptions = _parseSelectOptions(
-        meta.options,
-      );
-      if (selectOptions.isNotEmpty) {
-        return selectOptions;
-      }
-    }
-
-    return _fetchKnownDoctypeOptions(
-      doctype: 'BCN Expense Type',
-      fieldSets: const <List<String>>[
-        <String>['name', 'expense_type', 'disabled'],
-        <String>['name', 'expense_type'],
-        <String>['name'],
-      ],
-      labelFields: const <String>['expense_type', 'name'],
-      includeWhen: (Map<String, dynamic> row) => !_toBool(row['disabled']),
-    );
-  }
-
-  Future<List<_SelectableFieldOption>> _loadPaymentModeOptions(
-    _ExpenseFieldMeta? meta,
-  ) async {
-    if (meta != null && meta.fieldType.toLowerCase() == 'select') {
-      final List<_SelectableFieldOption> selectOptions = _parseSelectOptions(
-        meta.options,
-      );
-      if (selectOptions.isNotEmpty) {
-        return selectOptions;
-      }
-    }
-
-    return _fetchKnownDoctypeOptions(
-      doctype: 'Mode of Payment',
-      fieldSets: const <List<String>>[
-        <String>['name', 'mode_of_payment', 'enabled'],
-        <String>['name', 'mode_of_payment'],
-        <String>['name'],
-      ],
-      labelFields: const <String>['mode_of_payment', 'name'],
-      includeWhen: (Map<String, dynamic> row) {
-        final dynamic enabled = row['enabled'];
-        if (enabled == null) {
-          return true;
-        }
-        return _toBool(enabled);
-      },
-    );
-  }
-
-  List<_SelectableFieldOption> _parseSelectOptions(String rawOptions) {
-    return rawOptions
-        .split('\n')
-        .map((String line) => line.trim())
-        .where((String line) => line.isNotEmpty)
-        .map(
-          (String value) => _SelectableFieldOption(value: value, label: value),
-        )
-        .toList(growable: false);
-  }
-
-  Future<List<_SelectableFieldOption>> _fetchKnownDoctypeOptions({
-    required String doctype,
-    required List<List<String>> fieldSets,
-    required List<String> labelFields,
-    required bool Function(Map<String, dynamic> row) includeWhen,
-  }) async {
-    Object? lastError;
-
-    for (final List<String> fieldSet in fieldSets) {
-      try {
-        final Map<String, dynamic> response = await _apiClient.get(
-          '/api/resource/${Uri.encodeComponent(doctype)}',
-          queryParameters: <String, dynamic>{
-            'fields': jsonEncode(fieldSet),
-            'order_by': 'modified desc',
-            'limit_page_length': 200,
-          },
-        );
-        final List<dynamic> data =
-            (response['data'] as List<dynamic>?) ?? const <dynamic>[];
-        final List<_SelectableFieldOption> options = data
-            .whereType<Map<String, dynamic>>()
-            .where(includeWhen)
-            .map((Map<String, dynamic> row) {
-              final String value = (row['name'] as String? ?? '').trim();
-              if (value.isEmpty) {
-                return null;
-              }
-              String label = value;
-              for (final String field in labelFields) {
-                final String candidate = (row[field] as String? ?? '').trim();
-                if (candidate.isNotEmpty) {
-                  label = candidate;
-                  break;
-                }
-              }
-              return _SelectableFieldOption(value: value, label: label);
-            })
-            .whereType<_SelectableFieldOption>()
-            .toList(growable: false);
-        if (options.isNotEmpty) {
-          return options;
-        }
-      } catch (error) {
-        lastError = error;
-      }
-    }
-
-    if (lastError != null) {
-      throw lastError;
-    }
-    return const <_SelectableFieldOption>[];
-  }
-
-  bool _toBool(dynamic value) {
-    if (value is bool) {
-      return value;
-    }
-    if (value is num) {
-      return value != 0;
-    }
-    if (value is String) {
-      final String normalized = value.trim().toLowerCase();
-      return normalized == '1' ||
-          normalized == 'true' ||
-          normalized == 'yes' ||
-          normalized == 'enabled';
-    }
-    return false;
-  }
-
-  _ExpenseEntryFieldMap _fallbackFieldMap() {
-    return const _ExpenseEntryFieldMap(
-      amountField: 'amount',
-      currencyField: 'currency',
-      dateField: 'entry_date',
-      expenseTypeField: 'expense_type',
-      paymentModeField: 'mode_of_payment',
-      remarkField: 'remark',
-      currencyMeta: _ExpenseFieldMeta(
-        fieldName: 'currency',
-        fieldType: 'Link',
-        options: 'Currency',
-      ),
-      expenseTypeMeta: _ExpenseFieldMeta(
-        fieldName: 'expense_type',
-        fieldType: 'Link',
-        options: 'BCN Expense Type',
-      ),
-      paymentModeMeta: _ExpenseFieldMeta(
-        fieldName: 'mode_of_payment',
-        fieldType: 'Link',
-        options: 'Mode of Payment',
-      ),
-    );
-  }
-
-  Future<Map<String, dynamic>> _fetchExpenseEntryDocument(String id) async {
-    final Map<String, dynamic> response = await _apiClient.get(
-      '$_doctypePath/${Uri.encodeComponent(id)}',
-    );
-    return (response['data'] as Map<String, dynamic>?) ??
-        const <String, dynamic>{};
-  }
-
-  Future<Map<String, dynamic>?> _fetchExpenseEntryStatusSnapshot(
-    String id,
-  ) async {
-    final Map<String, dynamic> response = await _apiClient.get(
-      _doctypePath,
-      queryParameters: <String, dynamic>{
-        'fields': jsonEncode(<String>['name', 'status', 'docstatus']),
-        'filters': jsonEncode(<List<dynamic>>[
-          <dynamic>['name', '=', id],
-        ]),
-        'limit_page_length': 1,
-      },
-    );
-    final List<dynamic> data =
-        (response['data'] as List<dynamic>?) ?? const <dynamic>[];
-    if (data.isEmpty || data.first is! Map<String, dynamic>) {
-      return null;
-    }
-    return data.first as Map<String, dynamic>;
-  }
-
-  Future<Map<String, dynamic>> _fetchExpenseEntryForDisplay(String id) async {
-    final Map<String, dynamic> document = await _fetchExpenseEntryDocument(id);
-    try {
-      final Map<String, dynamic>? snapshot = await _fetchExpenseEntryStatusSnapshot(
-        id,
-      );
-      if (snapshot == null) {
-        return _applyRecentSubmittedOverride(id, document);
-      }
-      final Map<String, dynamic> merged = <String, dynamic>{
-        ...document,
-        if (snapshot['status'] != null) 'status': snapshot['status'],
-        if (snapshot['docstatus'] != null) 'docstatus': snapshot['docstatus'],
-      };
-      return _applyRecentSubmittedOverride(id, merged);
-    } catch (_) {
-      return _applyRecentSubmittedOverride(id, document);
-    }
-  }
-
-  Map<String, dynamic> _applyRecentSubmittedOverride(
-    String id,
-    Map<String, dynamic> document,
-  ) {
-    if (_isSubmittedDocument(document)) {
-      _recentlySubmittedExpenseEntries.remove(id);
-      return document;
-    }
-
-    final DateTime? submittedAt = _recentlySubmittedExpenseEntries[id];
-    if (submittedAt == null) {
-      return document;
-    }
-
-    final Duration age = DateTime.now().difference(submittedAt);
-    if (age > const Duration(minutes: 1)) {
-      _recentlySubmittedExpenseEntries.remove(id);
-      return document;
-    }
-
-    return <String, dynamic>{
-      ...document,
-      'docstatus': 1,
-      'status': 'Submitted',
-    };
-  }
-
-  Map<String, dynamic>? _initialDocumentForRoute() {
-    final Map<String, dynamic>? initialDocument = widget.initialDocument;
-    final String routeId = (widget.expenseEntryId ?? '').trim();
-    if (initialDocument == null || routeId.isEmpty) {
-      return null;
-    }
-
-    final String documentId = (initialDocument['name'] as String? ?? '').trim();
-    if (documentId != routeId) {
-      return null;
-    }
-
-    return _applyRecentSubmittedOverride(routeId, initialDocument);
   }
 
   void _applyDocument(Map<String, dynamic> document) {
+    _suspendDirtyTracking = true;
     final _ExpenseEntryFieldMap fieldMap = _fieldMap!;
     final String resolvedId =
         (document['name'] as String? ?? widget.expenseEntryId ?? '').trim();
     final Map<String, dynamic> effectiveDocument = resolvedId.isEmpty
         ? document
-        : _applyRecentSubmittedOverride(resolvedId, document);
+        : _formController.applyRecentSubmittedOverride(resolvedId, document);
 
     _currentId = resolvedId;
-    _docstatus = _toInt(effectiveDocument['docstatus']) ?? 0;
-    _status = _resolveStatus(effectiveDocument);
+    _docstatus = _formController.toInt(effectiveDocument['docstatus']) ?? 0;
+    _status = _formController.resolveStatus(effectiveDocument);
     _selectedCurrency = _normalizeSelection(
       (effectiveDocument[fieldMap.currencyField] as String? ?? '').trim(),
       _currencyOptions,
@@ -1131,15 +852,17 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       _paymentModeOptions,
       kind: _PickerKind.paymentMode,
     );
-    _selectedDate =
-        _parseDate(effectiveDocument[fieldMap.dateField]) ?? DateTime.now();
+    _selectedDate = _formController.parseDate(effectiveDocument[fieldMap.dateField]) ??
+        DateTime.now();
     _amountController.text = _formatEditableAmount(
-      _toDouble(effectiveDocument[fieldMap.amountField]) ?? 0,
+      _formController.toDouble(effectiveDocument[fieldMap.amountField]) ?? 0,
     );
     _remarkController.text = fieldMap.remarkField == null
         ? ''
         : (effectiveDocument[fieldMap.remarkField] as String? ?? '').trim();
     _forceReadOnly = _docstatus != 0;
+    _hasLocalChanges = false;
+    _suspendDirtyTracking = false;
   }
 
   String _normalizeSelection(
@@ -1148,7 +871,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     required _PickerKind kind,
   }) {
     if (value.isEmpty) {
-      return _firstValueOrNull(options) ?? '';
+      return _formController.firstValueOrNull(options) ?? '';
     }
     if (options.any((_SelectableFieldOption option) => option.value == value)) {
       return value;
@@ -1187,6 +910,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     setState(() {
       _selectedDate = result;
     });
+    _markDirty();
   }
 
   Future<void> _openPicker(_PickerKind kind) async {
@@ -1274,6 +998,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
           break;
       }
     });
+    _markDirty();
   }
 
   Future<void> _handleSave() async {
@@ -1306,16 +1031,18 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     });
 
     try {
-      await _submitDraft(id);
-      final Map<String, dynamic> submittedDocument =
-          await _fetchExpenseEntryDocumentUntilSubmitted(id);
+      final Map<String, dynamic> submittedDocument = await _submitDraft(id);
       if (!mounted) {
         return;
       }
       setState(() {
         _applyDocument(submittedDocument);
       });
-      _recentlySubmittedExpenseEntries[id] = DateTime.now();
+      await _syncLiveRefreshBinding();
+      if (!mounted) {
+        return;
+      }
+      _formController.rememberSubmitted(id);
       ref.read(expenseEntriesControllerProvider.notifier).markSubmitted(id);
       context.showAppSuccess('Expense entry submitted.');
       if (widget.isCreate && context.canPop()) {
@@ -1325,12 +1052,153 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       if (!mounted) {
         return;
       }
-      final String message = _extractServerMessage(error) ??
+      final String message = _formController.extractServerMessage(error) ??
           'Failed to submit expense entry.';
       setState(() {
         _errorMessage = message;
       });
       context.showAppError(message);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleCancel() async {
+    final String id = (_currentId ?? '').trim();
+    if (id.isEmpty || !_canCancelAction) {
+      return;
+    }
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Cancel Expense Entry'),
+          content: Text('Cancel $id?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: const Text('Keep Submitted'),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: const Text('Cancel Entry'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final Failure? failure = await ref
+          .read(expenseEntriesControllerProvider.notifier)
+          .cancelEntry(id);
+      if (!mounted) {
+        return;
+      }
+      if (failure != null) {
+        context.showAppFailure(failure);
+        return;
+      }
+
+      _formController.clearRememberedSubmitted(id);
+      setState(() {
+        _docstatus = 2;
+        _status = 'Cancelled';
+        _forceReadOnly = true;
+      });
+
+      try {
+        final Map<String, dynamic> document = await _fetchExpenseEntryForDisplay(
+          id,
+        );
+        if (mounted) {
+          setState(() {
+            _applyDocument(document);
+          });
+        }
+      } catch (_) {
+        // Local cancelled state above keeps UI consistent if re-fetch lags.
+      }
+
+      if (!mounted) {
+        return;
+      }
+      context.showAppSuccess(
+        'Expense entry cancelled. You can delete it now.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleDelete() async {
+    final String id = (_currentId ?? '').trim();
+    if (id.isEmpty || !_canDeleteAction) {
+      return;
+    }
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Delete Expense Entry'),
+          content: Text('Delete $id?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final Failure? failure = await ref
+          .read(expenseEntriesControllerProvider.notifier)
+          .deleteEntry(id);
+      if (!mounted) {
+        return;
+      }
+      if (failure != null) {
+        context.showAppFailure(failure);
+        return;
+      }
+
+      _formController.clearRememberedSubmitted(id);
+      context.showAppSuccess('Expense entry deleted.');
+      context.go('/expense-entries');
     } finally {
       if (mounted) {
         setState(() {
@@ -1354,35 +1222,29 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     });
 
     try {
-      final Map<String, dynamic> payload = _buildPayload();
-      String id = _currentId ?? '';
-
-      if (widget.isCreate || _currentId == null) {
-        final Map<String, dynamic> response = await _apiClient.post(
-          _doctypePath,
-          data: payload,
-        );
-        id = _extractDocumentId(response) ?? '';
-      } else {
-        await _apiClient.put(
-          '$_doctypePath/${Uri.encodeComponent(_currentId!)}',
-          data: payload,
-        );
-        id = _currentId!;
-      }
-
-      if (id.isEmpty) {
-        throw const ValidationFailure(message: 'Expense entry ID is missing.');
-      }
-
-      final Map<String, dynamic> document = await _fetchExpenseEntryForDisplay(id);
+      final ExpenseEntryPersistResult result = await _formController.persistDraft(
+        isCreate: widget.isCreate,
+        currentId: _currentId,
+        fieldMap: _fieldMap!,
+        amount: _parseAmountValue() ?? 0,
+        selectedDate: _selectedDate,
+        currency: _selectedCurrency ?? '',
+        expenseType: _selectedExpenseType ?? '',
+        paymentMode: _selectedPaymentMode ?? '',
+        remark: _remarkController.text,
+      );
+      final String id = result.id;
       if (!mounted) {
         return id;
       }
 
       setState(() {
-        _applyDocument(document);
+        _applyDocument(result.document);
       });
+      await _syncLiveRefreshBinding();
+      if (!mounted) {
+        return id;
+      }
 
       if (showSuccess) {
         context.showAppSuccess('Expense entry saved as draft.');
@@ -1396,7 +1258,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       if (!mounted) {
         return null;
       }
-      final String message = _extractServerMessage(error) ??
+      final String message = _formController.extractServerMessage(error) ??
           'Failed to save expense entry.';
       setState(() {
         _errorMessage = message;
@@ -1412,299 +1274,29 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     }
   }
 
-  Future<void> _submitDraft(String id) async {
-    try {
-      await _apiClient.postRaw(
-        '$_doctypePath/${Uri.encodeComponent(id)}',
-        data: <String, dynamic>{'run_method': 'submit'},
-      );
-      final Map<String, dynamic> document = await _fetchExpenseEntryForDisplay(id);
-      if (_isSubmittedDocument(document)) {
-        return;
-      }
-    } on DioException catch (error) {
-      final int? statusCode = error.response?.statusCode;
-      final String payload = _toText(error.response?.data).toLowerCase();
-      final bool shouldFallback =
-          statusCode == 404 ||
-          statusCode == 405 ||
-          payload.contains('run_method') ||
-          payload.contains('unknown method') ||
-          payload.contains('not permitted in resource');
-      if (!shouldFallback) {
-        rethrow;
-      }
-    }
-
-    final Map<String, dynamic> doc = await _fetchExpenseEntryForDisplay(id);
-
-    try {
-      await _apiClient.postRaw(
-        '/api/method/frappe.desk.form.save.savedocs',
-        data: <String, dynamic>{
-          'doc': jsonEncode(doc),
-          'action': 'Submit',
-        },
-      );
-      final Map<String, dynamic> document = await _fetchExpenseEntryForDisplay(id);
-      if (_isSubmittedDocument(document)) {
-        return;
-      }
-    } on DioException catch (error) {
-      final int? statusCode = error.response?.statusCode;
-      final String payload = _toText(error.response?.data).toLowerCase();
-      final bool shouldFallback =
-          statusCode == 404 ||
-          statusCode == 405 ||
-          payload.contains('frappe.desk.form.save') ||
-          payload.contains('not whitelisted') ||
-          payload.contains('unknown method') ||
-          payload.contains('has no attribute') ||
-          payload.contains('not found');
-      if (!shouldFallback) {
-        rethrow;
-      }
-    }
-
-    try {
-      await _apiClient.postRaw(
-        '/api/method/frappe.client.submit',
-        data: <String, dynamic>{'doc': doc},
-      );
-    } on DioException {
-      await _apiClient.postRaw(
-        '/api/method/frappe.client.submit',
-        data: <String, dynamic>{'doc': jsonEncode(doc)},
-      );
-    }
-
-    final Map<String, dynamic> document = await _fetchExpenseEntryForDisplay(id);
-    if (_isSubmittedDocument(document)) {
-      return;
-    }
-
-    throw const ValidationFailure(
-      message:
-          'Expense entry submit did not change the document to Submitted.',
-    );
-  }
-
-  Future<Map<String, dynamic>> _fetchExpenseEntryDocumentUntilSubmitted(
-    String id,
-  ) async {
-    Map<String, dynamic> latest = await _fetchExpenseEntryForDisplay(id);
-    if (_isSubmittedDocument(latest)) {
-      return latest;
-    }
-
-    for (int attempt = 0; attempt < 5; attempt++) {
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      latest = await _fetchExpenseEntryForDisplay(id);
-      if (_isSubmittedDocument(latest)) {
-        return latest;
-      }
-    }
-
-    throw const ValidationFailure(
-      message:
-          'Expense entry submit did not change the document to Submitted.',
-    );
-  }
-
   Failure? _validateForm() {
-    final double? amount = _parseAmountValue();
-    if (amount == null || amount <= 0) {
-      return const ValidationFailure(
-        message: 'Enter an amount greater than zero.',
-      );
-    }
-    if ((_selectedCurrency ?? '').trim().isEmpty) {
-      return const ValidationFailure(message: 'Select a currency.');
-    }
-    if ((_selectedExpenseType ?? '').trim().isEmpty) {
-      return const ValidationFailure(message: 'Select an expense type.');
-    }
-    if ((_selectedPaymentMode ?? '').trim().isEmpty) {
-      return const ValidationFailure(message: 'Select a mode of payment.');
-    }
-    return null;
-  }
-
-  Map<String, dynamic> _buildPayload() {
-    final _ExpenseEntryFieldMap fieldMap = _fieldMap!;
-    final Map<String, dynamic> payload = <String, dynamic>{
-      'doctype': _doctype,
-      fieldMap.amountField: _parseAmountValue() ?? 0,
-      fieldMap.currencyField: (_selectedCurrency ?? '').trim(),
-      fieldMap.dateField: _serverDateFormat.format(_selectedDate),
-      fieldMap.expenseTypeField: (_selectedExpenseType ?? '').trim(),
-      fieldMap.paymentModeField: (_selectedPaymentMode ?? '').trim(),
-    };
-    if (fieldMap.remarkField != null) {
-      payload[fieldMap.remarkField!] = _remarkController.text.trim();
-    }
-    return payload;
-  }
-
-  String? _extractDocumentId(Map<String, dynamic> response) {
-    final Map<String, dynamic> data =
-        (response['data'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
-    final String id = (data['name'] as String? ?? '').trim();
-    if (id.isNotEmpty) {
-      return id;
-    }
-    final dynamic message = response['message'];
-    if (message is Map<String, dynamic>) {
-      final String messageId = (message['name'] as String? ?? '').trim();
-      if (messageId.isNotEmpty) {
-        return messageId;
-      }
-    }
-    return null;
-  }
-
-  String _resolveStatus(Map<String, dynamic> document) {
-    switch (_toInt(document['docstatus']) ?? 0) {
-      case 1:
-        return 'Submitted';
-      case 2:
-        return 'Cancelled';
-    }
-
-    final String status = (document['status'] as String? ?? '').trim();
-    if (status.isNotEmpty) {
-      return status;
-    }
-    return 'Draft';
-  }
-
-  bool _isSubmittedDocument(Map<String, dynamic> document) {
-    if ((_toInt(document['docstatus']) ?? 0) == 1) {
-      return true;
-    }
-    final String status = (document['status'] as String? ?? '')
-        .trim()
-        .toLowerCase();
-    return status == 'submitted' || status == 'paid';
-  }
-
-  String _pickFieldName(
-    List<_ExpenseFieldMeta> metas,
-    List<String> candidates,
-  ) {
-    final String? field = _pickOptionalFieldName(metas, candidates);
-    if (field != null) {
-      return field;
-    }
-    throw ValidationFailure(
-      message: 'Required $_doctype field is missing: ${candidates.join(', ')}.',
+    return _formController.validateForm(
+      amount: _parseAmountValue(),
+      currency: _selectedCurrency ?? '',
+      expenseType: _selectedExpenseType ?? '',
+      paymentMode: _selectedPaymentMode ?? '',
     );
   }
 
-  String? _pickOptionalFieldName(
-    List<_ExpenseFieldMeta> metas,
-    List<String> candidates,
-  ) {
-    for (final String candidate in candidates) {
-      final String normalizedCandidate = candidate.trim().toLowerCase();
-      for (final _ExpenseFieldMeta meta in metas) {
-        if (meta.fieldName.trim().toLowerCase() == normalizedCandidate) {
-          return meta.fieldName;
-        }
-      }
-    }
-    return null;
-  }
+  Future<Map<String, dynamic>> _submitDraft(String id) =>
+      _formController.submitDraft(id);
 
-  _ExpenseFieldMeta? _pickMeta(
-    List<_ExpenseFieldMeta> metas,
-    String fieldName,
-  ) {
-    for (final _ExpenseFieldMeta meta in metas) {
-      if (meta.fieldName == fieldName) {
-        return meta;
-      }
-    }
-    return null;
-  }
+  Future<Map<String, dynamic>> _fetchExpenseEntryForDisplay(String id) =>
+      _formController.fetchExpenseEntryForDisplay(id);
 
-  DateTime? _parseDate(dynamic value) {
-    if (value is DateTime) {
-      return value;
-    }
-    final String text = (value?.toString() ?? '').trim();
-    if (text.isEmpty) {
-      return null;
-    }
-    return DateTime.tryParse(text);
-  }
-
-  int? _toInt(dynamic value) {
-    if (value is int) {
-      return value;
-    }
-    if (value is num) {
-      return value.toInt();
-    }
-    return int.tryParse((value?.toString() ?? '').trim());
-  }
-
-  double? _toDouble(dynamic value) {
-    if (value is double) {
-      return value;
-    }
-    if (value is num) {
-      return value.toDouble();
-    }
-    final String text = (value?.toString() ?? '').trim().replaceAll(',', '');
-    if (text.isEmpty) {
-      return null;
-    }
-    return double.tryParse(text);
-  }
-
-  double? _parseAmountValue() => _toDouble(_amountController.text);
+  double? _parseAmountValue() => _formController.toDouble(_amountController.text);
 
   String _formatEditableAmount(double value) {
-    if (value == value.roundToDouble()) {
-      return value.toStringAsFixed(0);
-    }
-    return value.toStringAsFixed(2);
+    return _formController.formatEditableAmount(value);
   }
 
   String get _formattedAmountDisplay =>
       NumberDisplay.amount(_parseAmountValue() ?? 0);
-
-  String? _firstValueOrNull(List<_SelectableFieldOption> options) {
-    if (options.isEmpty) {
-      return null;
-    }
-    return options.first.value;
-  }
-
-  String? _extractServerMessage(Object error) {
-    if (error is Failure) {
-      final String message = error.message.trim();
-      return message.isEmpty ? null : message;
-    }
-    if (error is DioException) {
-      final dynamic data = error.response?.data;
-      final List<String?> candidates = <String?>[
-        if (data is Map<String, dynamic>) data['exception'] as String?,
-        if (data is Map<String, dynamic>) data['message'] as String?,
-        error.message,
-      ];
-      for (final String? candidate in candidates) {
-        final String message = (candidate ?? '').trim();
-        if (message.isNotEmpty &&
-            !message.toLowerCase().contains('status code of')) {
-          return message;
-        }
-      }
-    }
-    final String fallback = mapExceptionToFailure(error).message.trim();
-    return fallback.isEmpty ? null : fallback;
-  }
 
   bool _isSameDay(DateTime left, DateTime right) {
     return left.year == right.year &&
@@ -1779,77 +1371,9 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     );
   }
 
-  String _toText(dynamic value) {
-    if (value == null) {
-      return '';
-    }
-    if (value is String) {
-      return value;
-    }
-    try {
-      return jsonEncode(value);
-    } catch (_) {
-      return value.toString();
-    }
-  }
 }
 
 enum _PickerKind { currency, expenseType, paymentMode }
-
-class _ExpenseEntrySelectableOptions {
-  const _ExpenseEntrySelectableOptions({
-    required this.currency,
-    required this.expenseTypes,
-    required this.paymentModes,
-  });
-
-  final List<_SelectableFieldOption> currency;
-  final List<_SelectableFieldOption> expenseTypes;
-  final List<_SelectableFieldOption> paymentModes;
-}
-
-class _SelectableFieldOption {
-  const _SelectableFieldOption({required this.value, required this.label});
-
-  final String value;
-  final String label;
-}
-
-class _ExpenseFieldMeta {
-  const _ExpenseFieldMeta({
-    required this.fieldName,
-    required this.fieldType,
-    required this.options,
-  });
-
-  final String fieldName;
-  final String fieldType;
-  final String options;
-}
-
-class _ExpenseEntryFieldMap {
-  const _ExpenseEntryFieldMap({
-    required this.amountField,
-    required this.currencyField,
-    required this.dateField,
-    required this.expenseTypeField,
-    required this.paymentModeField,
-    required this.remarkField,
-    required this.currencyMeta,
-    required this.expenseTypeMeta,
-    required this.paymentModeMeta,
-  });
-
-  final String amountField;
-  final String currencyField;
-  final String dateField;
-  final String expenseTypeField;
-  final String paymentModeField;
-  final String? remarkField;
-  final _ExpenseFieldMeta? currencyMeta;
-  final _ExpenseFieldMeta? expenseTypeMeta;
-  final _ExpenseFieldMeta? paymentModeMeta;
-}
 
 class _StatusTone {
   const _StatusTone({required this.background, required this.foreground});

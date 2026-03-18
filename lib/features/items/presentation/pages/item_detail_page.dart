@@ -5,10 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/items_controller.dart';
 
-class ItemDetailPage extends ConsumerWidget {
+class ItemDetailPage extends ConsumerStatefulWidget {
   const ItemDetailPage({
     super.key,
     required this.itemId,
@@ -19,8 +20,65 @@ class ItemDetailPage extends ConsumerWidget {
   final bool embedded;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final itemAsync = ref.watch(itemDetailProvider(itemId));
+  ConsumerState<ItemDetailPage> createState() => _ItemDetailPageState();
+}
+
+class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _attachLiveRefreshBinding();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant ItemDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.itemId == widget.itemId) {
+      return;
+    }
+    _liveRefreshBinding?.dispose();
+    _liveRefreshBinding = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _attachLiveRefreshBinding();
+    });
+  }
+
+  @override
+  void dispose() {
+    _liveRefreshBinding?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _attachLiveRefreshBinding() async {
+    if (!mounted) {
+      return;
+    }
+    _liveRefreshBinding?.dispose();
+    _liveRefreshBinding = DoctypeLiveRefreshBinding(
+      ref: ref,
+      session: ref.read(authControllerProvider).session,
+      doctype: 'Item',
+      onRefresh: _handleLiveRefresh,
+    );
+    await _liveRefreshBinding?.attach();
+  }
+
+  Future<void> _handleLiveRefresh() async {
+    if (!mounted) {
+      return;
+    }
+    ref.invalidate(itemDetailProvider(widget.itemId));
+    ref.invalidate(itemHardDeleteVisibilityProvider(widget.itemId));
+    await ref.read(itemsControllerProvider.notifier).refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final itemAsync = ref.watch(itemDetailProvider(widget.itemId));
     final itemsState = ref.watch(itemsControllerProvider);
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
@@ -47,7 +105,8 @@ class ItemDetailPage extends ConsumerWidget {
                 Text(error.toString()),
                 const SizedBox(height: 10),
                 FilledButton(
-                  onPressed: () => ref.invalidate(itemDetailProvider(itemId)),
+                    onPressed: () =>
+                        ref.invalidate(itemDetailProvider(widget.itemId)),
                   child: const Text('Retry'),
                 ),
               ],
@@ -192,7 +251,7 @@ class ItemDetailPage extends ConsumerWidget {
           ),
         );
 
-        if (embedded) {
+        if (widget.embedded) {
           return content;
         }
 
@@ -237,12 +296,12 @@ class ItemDetailPage extends ConsumerWidget {
   }
 
   Future<void> _openEditForm(BuildContext context, WidgetRef ref) async {
-    final bool? didUpdate = await context.push<bool>('/items/$itemId/edit');
+    final bool? didUpdate = await context.push<bool>('/items/${widget.itemId}/edit');
     if (didUpdate != true || !context.mounted) {
       return;
     }
 
-    ref.invalidate(itemDetailProvider(itemId));
+    ref.invalidate(itemDetailProvider(widget.itemId));
     await ref.read(itemsControllerProvider.notifier).refresh();
   }
 
@@ -289,7 +348,7 @@ class ItemDetailPage extends ConsumerWidget {
     }
 
     ref.invalidate(itemDetailProvider(id));
-    if (!embedded) {
+    if (!widget.embedded) {
       await ref.read(itemsControllerProvider.notifier).refresh();
       if (context.mounted) {
         context.pop();
@@ -340,7 +399,7 @@ class ItemDetailPage extends ConsumerWidget {
       ref.invalidate(itemDetailProvider(id));
       ref.invalidate(itemHardDeleteVisibilityProvider(id));
       await ref.read(itemsControllerProvider.notifier).refresh();
-      if (!embedded && context.mounted) {
+      if (!widget.embedded && context.mounted) {
         context.pop();
       }
       return;

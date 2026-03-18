@@ -6,6 +6,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../domain/entities/supplier_entity.dart';
 import '../controllers/suppliers_controller.dart';
 
 class SupplierFormPage extends ConsumerStatefulWidget {
@@ -54,27 +55,43 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
       suppliersControllerProvider.notifier,
     );
 
-    List<String> supplierGroups = const <String>[];
-    String? errorMessage;
+    final List<Object?> results = await Future.wait<Object?>(<Future<Object?>>[
+      () async {
+        try {
+          return await controller.fetchSupplierGroups();
+        } catch (_) {
+          return const <String>[];
+        }
+      }(),
+      if (widget.isEdit)
+        () async {
+          try {
+            return await controller.getSupplierDetail(widget.supplierId!);
+          } catch (error) {
+            return error;
+          }
+        }()
+      else
+        Future<Object?>.value(null),
+    ]);
 
-    try {
-      supplierGroups = await controller.fetchSupplierGroups();
-    } catch (_) {
-      supplierGroups = const <String>[];
-    }
+    List<String> supplierGroups =
+        (results[0] as List<String>?) ?? const <String>[];
+    String? errorMessage;
 
     String supplierId = '';
     String supplierName = '';
     String supplierGroup = '';
 
     if (widget.isEdit) {
-      try {
-        final supplier = await controller.getSupplierDetail(widget.supplierId!);
+      final Object? detailResult = results[1];
+      if (detailResult is SupplierEntity) {
+        final SupplierEntity supplier = detailResult;
         supplierId = supplier.id;
         supplierName = supplier.supplierName;
         supplierGroup = supplier.supplierGroup.trim();
-      } catch (error) {
-        errorMessage = error.toString();
+      } else if (detailResult != null) {
+        errorMessage = detailResult.toString();
       }
     }
 

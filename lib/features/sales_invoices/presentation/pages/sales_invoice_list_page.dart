@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
@@ -23,6 +26,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
   static const int _pageSize = 10;
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
   int _visibleCount = _pageSize;
   bool _isLoadingMore = false;
 
@@ -33,12 +37,27 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     _scrollController = ScrollController()..addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(salesInvoicesControllerProvider.notifier).loadSalesInvoices();
+      _liveRefreshBinding = DoctypeLiveRefreshBinding(
+        ref: ref,
+        session: ref.read(authControllerProvider).session,
+        doctype: 'Sales Invoice',
+        onRefresh: () async {
+          if (!mounted) {
+            return;
+          }
+          await ref
+              .read(salesInvoicesControllerProvider.notifier)
+              .loadSalesInvoices();
+        },
+      );
+      unawaited(_liveRefreshBinding?.attach());
     });
   }
 
   @override
   void dispose() {
     _scrollController.removeListener(_handleScroll);
+    _liveRefreshBinding?.dispose();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();

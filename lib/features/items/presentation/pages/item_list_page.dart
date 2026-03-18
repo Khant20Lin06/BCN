@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/item_entity.dart';
 import '../../domain/value_objects/item_query.dart';
@@ -27,6 +30,7 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
   static const int _pageSize = 10;
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
   int _visibleCount = _pageSize;
   bool _isLoadingMore = false;
 
@@ -39,12 +43,25 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(itemsControllerProvider.notifier).loadInitial();
+      _liveRefreshBinding = DoctypeLiveRefreshBinding(
+        ref: ref,
+        session: ref.read(authControllerProvider).session,
+        doctype: 'Item',
+        onRefresh: () async {
+          if (!mounted) {
+            return;
+          }
+          await ref.read(itemsControllerProvider.notifier).refresh();
+        },
+      );
+      unawaited(_liveRefreshBinding?.attach());
     });
   }
 
   @override
   void dispose() {
     _scrollController.removeListener(_handleScroll);
+    _liveRefreshBinding?.dispose();
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -164,11 +181,29 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
           onViewModeChanged: (ItemListViewMode mode) {
             ref.read(itemsControllerProvider.notifier).onViewModeChanged(mode);
           },
+          onAllSelected: () {
+            setState(() {
+              _visibleCount = _pageSize;
+            });
+            ref
+                .read(itemsControllerProvider.notifier)
+                .onFilterChipChanged(showDisabled: false);
+          },
           onItemGroupChanged: (String? group) {
             setState(() {
               _visibleCount = _pageSize;
             });
-            ref.read(itemsControllerProvider.notifier).onItemGroupChanged(group);
+            ref
+                .read(itemsControllerProvider.notifier)
+                .onFilterChipChanged(itemGroup: group, showDisabled: false);
+          },
+          onDisabledSelected: () {
+            setState(() {
+              _visibleCount = _pageSize;
+            });
+            ref
+                .read(itemsControllerProvider.notifier)
+                .onFilterChipChanged(showDisabled: true);
           },
           onSortChanged: ({
             required ItemSortField field,
@@ -238,7 +273,9 @@ class _ListPane extends StatelessWidget {
     required this.onSearch,
     required this.baseUrl,
     required this.onViewModeChanged,
+    required this.onAllSelected,
     required this.onItemGroupChanged,
+    required this.onDisabledSelected,
     required this.onSortChanged,
     required this.onSelect,
   });
@@ -257,7 +294,9 @@ class _ListPane extends StatelessWidget {
   final ValueChanged<String> onSearch;
   final String baseUrl;
   final ValueChanged<ItemListViewMode> onViewModeChanged;
+  final VoidCallback onAllSelected;
   final ValueChanged<String?> onItemGroupChanged;
+  final VoidCallback onDisabledSelected;
   final void Function({required ItemSortField field, required bool ascending})
   onSortChanged;
   final ValueChanged<String> onSelect;
@@ -486,7 +525,10 @@ class _ListPane extends StatelessWidget {
           child: FilterChipBar(
             itemGroups: state.itemGroups,
             selectedItemGroup: state.query.itemGroup,
+            showDisabled: state.query.disabled == true,
+            onAllSelected: onAllSelected,
             onItemGroupChanged: onItemGroupChanged,
+            onDisabledSelected: onDisabledSelected,
           ),
         ),
         const SizedBox(height: 10),
