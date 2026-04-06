@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-class SearchField extends StatelessWidget {
+import '../../../../core/widgets/hover_clear_suffix.dart';
+
+class SearchField extends StatefulWidget {
   const SearchField({
     super.key,
     required this.controller,
@@ -13,30 +15,39 @@ class SearchField extends StatelessWidget {
   final String hintText;
 
   @override
+  State<SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<SearchField> {
+  @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final InputDecorationThemeData base = theme.inputDecorationTheme;
     return SizedBox(
       height: 44,
-      child: TextField(
-        controller: controller,
-        onChanged: onChanged,
+      child: AppHoverClearTextField(
+        controller: widget.controller,
+        onChanged: widget.onChanged,
         decoration: InputDecoration(
-          hintText: hintText,
+          hintText: widget.hintText,
           prefixIcon: const Icon(Icons.search_rounded),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          fillColor: Theme.of(
-            context,
-          ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+          fillColor: base.fillColor,
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(999),
             borderSide: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
+              color:
+                  base.enabledBorder?.borderSide.color ??
+                  theme.colorScheme.outlineVariant,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(999),
             borderSide: BorderSide(
-              color: Theme.of(context).colorScheme.primary,
+              color:
+                  base.focusedBorder?.borderSide.color ??
+                  theme.colorScheme.primary,
             ),
           ),
         ),

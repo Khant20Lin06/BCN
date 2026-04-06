@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/app_cache_reset_service.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feedback/app_feedback.dart';
-import '../../../../core/storage/secure_storage_service.dart';
 import '../controllers/auth_controller.dart';
 import '../state/auth_state.dart';
 import '../widgets/auth_screen_shell.dart';
@@ -49,13 +49,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   Future<void> _changeServerUrl() async {
-    await ref.read(secureStorageServiceProvider).clearServerConfiguration();
+    await ref.read(appCacheResetServiceProvider).clearAllForServerChange();
     ref.read(authControllerProvider.notifier).setUnauthenticated();
     if (!mounted) {
       return;
     }
-    context.showAppInfo('Server URL cleared. Enter a new URL.');
+    context.showAppInfo('Server URL and cached data cleared. Enter a new URL.');
     context.go('/setup');
+  }
+
+  void _openEmailLinkPage() {
+    final String email = _identifierController.text.trim();
+    final String query = email.isEmpty
+        ? ''
+        : '?email=${Uri.encodeQueryComponent(email)}';
+    context.push('/login-email-link$query');
   }
 
   @override
@@ -164,15 +172,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: palette.authMutedAction,
-                  borderRadius: BorderRadius.circular(999),
+              child: ElevatedButton(
+                onPressed: _openEmailLinkPage,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54),
+                  backgroundColor: palette.authMutedAction,
+                  foregroundColor: palette.authHeadingColor,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  textStyle: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 18,
+                  ),
                 ),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 14),
-                  child: _LoginWithEmailLinkLabel(),
-                ),
+                child: const _LoginWithEmailLinkLabel(),
               ),
             ),
             const SizedBox(height: 8),

@@ -8,6 +8,8 @@ class SuppliersState {
     required this.suppliers,
     required this.searchQuery,
     required this.supplierGroups,
+    required this.hasMore,
+    required this.isLoadingMore,
     this.selectedStatus,
     this.selectedSupplierGroup,
     this.errorMessage,
@@ -19,6 +21,8 @@ class SuppliersState {
         suppliers: const <SupplierEntity>[],
         searchQuery: '',
         supplierGroups: const <String>[],
+        hasMore: true,
+        isLoadingMore: false,
       );
 
   static const Object _unset = Object();
@@ -27,6 +31,8 @@ class SuppliersState {
   final List<SupplierEntity> suppliers;
   final String searchQuery;
   final List<String> supplierGroups;
+  final bool hasMore;
+  final bool isLoadingMore;
   final String? selectedStatus;
   final String? selectedSupplierGroup;
   final String? errorMessage;
@@ -42,6 +48,8 @@ class SuppliersState {
     List<SupplierEntity>? suppliers,
     String? searchQuery,
     List<String>? supplierGroups,
+    bool? hasMore,
+    bool? isLoadingMore,
     Object? selectedStatus = _unset,
     Object? selectedSupplierGroup = _unset,
     Object? errorMessage = _unset,
@@ -51,6 +59,8 @@ class SuppliersState {
       suppliers: suppliers ?? this.suppliers,
       searchQuery: searchQuery ?? this.searchQuery,
       supplierGroups: supplierGroups ?? this.supplierGroups,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       selectedStatus: selectedStatus == _unset
           ? this.selectedStatus
           : selectedStatus as String?,

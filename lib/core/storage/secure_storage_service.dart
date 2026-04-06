@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
+import '../printing/thermal_printer_config.dart';
+import '../printing/usb_printer_config.dart';
 import '../../app/theme/theme_customization.dart';
 import '../permissions/permission_flags.dart';
 import '../../features/auth/domain/entities/session_entity.dart';
@@ -17,6 +20,15 @@ class SecureStorageService {
   static const String _sessionKey = 'session_payload';
   static const String _preferredBaseUrlKey = 'preferred_base_url';
   static const String _themeCustomizationKey = 'theme_customization';
+  static const String _preferredThermalPrinterKey = 'preferred_thermal_printer';
+  static const String _preferredThermalPrintFormatKey =
+      'preferred_thermal_print_format';
+  static const String _preferredUsbPrinterKey = 'preferred_usb_printer';
+  static const String _preferredDateFormatKey = 'preferred_date_format';
+  static const String _preferredAvailableBatchDateKey =
+      'preferred_available_batch_date';
+  static const String _preferredAvailableBatchFiltersKey =
+      'preferred_available_batch_filters';
 
   final FlutterSecureStorage _storage;
 
@@ -40,12 +52,15 @@ class SecureStorageService {
   }
 
   Future<SessionEntity?> getSession() async {
-    final String? raw = await _storage.read(key: _sessionKey);
+    final String? raw = await _readSafely(_sessionKey);
     if (raw == null || raw.isEmpty) {
       return null;
     }
 
-    final Map<String, dynamic> map = jsonDecode(raw) as Map<String, dynamic>;
+    final Map<String, dynamic>? map = _decodeJsonMap(raw, _sessionKey);
+    if (map == null) {
+      return null;
+    }
     final List<dynamic> rawRoles =
         (map['roles'] as List<dynamic>?) ?? const <dynamic>[];
     final List<String> roles = rawRoles
@@ -69,7 +84,7 @@ class SecureStorageService {
     });
 
     return SessionEntity(
-      baseUrl: map['baseUrl'] as String,
+      baseUrl: _normalizeBaseUrl(map['baseUrl'] as String? ?? ''),
       username: map['username'] as String,
       cookieHeader: map['cookieHeader'] as String,
       roles: roles,
@@ -90,7 +105,7 @@ class SecureStorageService {
   }
 
   Future<String?> getPreferredBaseUrl() async {
-    final String? raw = await _storage.read(key: _preferredBaseUrlKey);
+    final String? raw = await _readSafely(_preferredBaseUrlKey);
     if (raw == null || raw.trim().isEmpty) {
       return null;
     }
@@ -104,6 +119,9 @@ class SecureStorageService {
   Future<void> clearServerConfiguration() async {
     await clearSession();
     await clearPreferredBaseUrl();
+    await clearPreferredDateFormat();
+    await clearPreferredAvailableBatchDate();
+    await clearPreferredAvailableBatchFilters();
   }
 
   Future<void> saveThemeCustomization(ThemeCustomization customization) async {
@@ -114,19 +132,199 @@ class SecureStorageService {
   }
 
   Future<ThemeCustomization?> getThemeCustomization() async {
-    final String? raw = await _storage.read(key: _themeCustomizationKey);
+    final String? raw = await _readSafely(_themeCustomizationKey);
     if (raw == null || raw.trim().isEmpty) {
       return null;
     }
-    final Map<String, dynamic> map = jsonDecode(raw) as Map<String, dynamic>;
+    final Map<String, dynamic>? map = _decodeJsonMap(raw, _themeCustomizationKey);
+    if (map == null) {
+      return null;
+    }
     return ThemeCustomization.fromJson(map);
   }
 
+  Future<void> savePreferredThermalPrinter(
+    ThermalPrinterConfig printer,
+  ) async {
+    await _storage.write(
+      key: _preferredThermalPrinterKey,
+      value: jsonEncode(printer.toJson()),
+    );
+  }
+
+  Future<ThermalPrinterConfig?> getPreferredThermalPrinter() async {
+    final String? raw = await _readSafely(_preferredThermalPrinterKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    final Map<String, dynamic>? map = _decodeJsonMap(
+      raw,
+      _preferredThermalPrinterKey,
+    );
+    if (map == null) {
+      return null;
+    }
+    return ThermalPrinterConfig.fromJson(map);
+  }
+
+  Future<void> clearPreferredThermalPrinter() async {
+    await _storage.delete(key: _preferredThermalPrinterKey);
+  }
+
+  Future<void> savePreferredThermalPrintFormat(String? printFormat) async {
+    final String normalized = (printFormat ?? '').trim();
+    await _storage.write(
+      key: _preferredThermalPrintFormatKey,
+      value: normalized,
+    );
+  }
+
+  Future<String?> getPreferredThermalPrintFormat() async {
+    final String? raw = await _readSafely(_preferredThermalPrintFormatKey);
+    if (raw == null) {
+      return null;
+    }
+    final String normalized = raw.trim();
+    return normalized.isEmpty ? null : normalized;
+  }
+
+  Future<void> clearPreferredThermalPrintFormat() async {
+    await _storage.delete(key: _preferredThermalPrintFormatKey);
+  }
+
+  Future<void> savePreferredUsbPrinter(UsbPrinterConfig printer) async {
+    await _storage.write(
+      key: _preferredUsbPrinterKey,
+      value: jsonEncode(printer.toJson()),
+    );
+  }
+
+  Future<UsbPrinterConfig?> getPreferredUsbPrinter() async {
+    final String? raw = await _readSafely(_preferredUsbPrinterKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    final Map<String, dynamic>? map = _decodeJsonMap(
+      raw,
+      _preferredUsbPrinterKey,
+    );
+    if (map == null) {
+      return null;
+    }
+    return UsbPrinterConfig.fromJson(map);
+  }
+
+  Future<void> clearPreferredUsbPrinter() async {
+    await _storage.delete(key: _preferredUsbPrinterKey);
+  }
+
+  Future<void> savePreferredDateFormat(String dateFormat) async {
+    await _storage.write(
+      key: _preferredDateFormatKey,
+      value: dateFormat.trim(),
+    );
+  }
+
+  Future<String?> getPreferredDateFormat() async {
+    final String? raw = await _readSafely(_preferredDateFormatKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    return raw.trim();
+  }
+
+  Future<void> clearPreferredDateFormat() async {
+    await _storage.delete(key: _preferredDateFormatKey);
+  }
+
+  Future<void> savePreferredAvailableBatchDate(String serverDate) async {
+    await _storage.write(
+      key: _preferredAvailableBatchDateKey,
+      value: serverDate.trim(),
+    );
+  }
+
+  Future<String?> getPreferredAvailableBatchDate() async {
+    final String? raw = await _readSafely(_preferredAvailableBatchDateKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    return raw.trim();
+  }
+
+  Future<void> clearPreferredAvailableBatchDate() async {
+    await _storage.delete(key: _preferredAvailableBatchDateKey);
+  }
+
+  Future<void> savePreferredAvailableBatchFilters(
+    Map<String, dynamic> filters,
+  ) async {
+    await _storage.write(
+      key: _preferredAvailableBatchFiltersKey,
+      value: jsonEncode(filters),
+    );
+  }
+
+  Future<Map<String, dynamic>?> getPreferredAvailableBatchFilters() async {
+    final String? raw = await _readSafely(_preferredAvailableBatchFiltersKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    return _decodeJsonMap(raw, _preferredAvailableBatchFiltersKey);
+  }
+
+  Future<String?> _readSafely(String key) async {
+    try {
+      return await _storage.read(key: key);
+    } on PlatformException {
+      await _deleteQuietly(key);
+      return null;
+    }
+  }
+
+  Map<String, dynamic>? _decodeJsonMap(String raw, String key) {
+    try {
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } on FormatException {
+      _deleteQuietly(key);
+    }
+    return null;
+  }
+
+  Future<void> _deleteQuietly(String key) async {
+    try {
+      await _storage.delete(key: key);
+    } catch (_) {
+      // Best-effort cleanup for unreadable or malformed secure storage values.
+    }
+  }
+
+  Future<void> clearPreferredAvailableBatchFilters() async {
+    await _storage.delete(key: _preferredAvailableBatchFiltersKey);
+  }
+
   String _normalizeBaseUrl(String baseUrl) {
-    final String trimmed = baseUrl.trim();
+    final String trimmed = _stripUnsafeUrlChars(baseUrl).trim();
     if (trimmed.endsWith('/')) {
       return trimmed.substring(0, trimmed.length - 1);
     }
     return trimmed;
+  }
+
+  String _stripUnsafeUrlChars(String value) {
+    final StringBuffer buffer = StringBuffer();
+    for (final int rune in value.runes) {
+      if (rune < 0x20 || rune == 0x7f) {
+        continue;
+      }
+      buffer.writeCharCode(rune);
+    }
+    return buffer.toString();
   }
 }

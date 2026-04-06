@@ -1,9 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:talker_flutter/talker_flutter.dart';
 import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/logging/app_logger.dart';
+import '../../../../core/logging/app_trace.dart';
 import '../../../../core/network/frappe_file_upload_service.dart';
+import '../../../../core/settings/stock_settings_remote_ds.dart';
 import '../../../../core/utils/either.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../domain/entities/create_item_input.dart';
+import '../../domain/entities/item_uom_row.dart';
 import '../../domain/entities/update_item_input.dart';
 import '../../domain/usecases/create_item_usecase.dart';
 import '../../domain/usecases/get_item_detail_usecase.dart';
@@ -21,12 +28,32 @@ final itemFormControllerProvider =
     StateNotifierProvider.autoDispose<ItemFormController, ItemFormState>((
       Ref ref,
     ) {
+      final String username =
+          ref.watch(authControllerProvider).session?.username.trim() ?? '';
+      final PosProfilesController posProfilesController = ref.watch(
+        posProfilesControllerProvider.notifier,
+      );
       return ItemFormController(
         getItemGroupsUseCase: ref.watch(getItemGroupsUseCaseProvider),
         getUomsUseCase: ref.watch(getUomsUseCaseProvider),
         getItemDetailUseCase: ref.watch(getItemDetailUseCaseProvider),
         createItemUseCase: ref.watch(createItemUseCaseProvider),
         updateItemUseCase: ref.watch(updateItemUseCaseProvider),
+        stockSettingsRemoteDataSource: StockSettingsRemoteDataSource(
+          ref.watch(frappeApiClientProvider),
+          logger: ref.watch(appLoggerProvider),
+        ),
+        fetchDefaultPosProfileStockUom: () async {
+          if (username.isEmpty) {
+            return null;
+          }
+          final profile = await posProfilesController.getDefaultPosProfileForUser(
+            username,
+          );
+          final String normalized = profile?.defaultStockUom.trim() ?? '';
+          return normalized.isEmpty ? null : normalized;
+        },
+        logger: ref.watch(appLoggerProvider),
         fileUploadService: FrappeFileUploadService(
           ref.watch(frappeApiClientProvider),
         ),
@@ -40,12 +67,18 @@ class ItemFormController extends StateNotifier<ItemFormState> {
     required GetItemDetailUseCase getItemDetailUseCase,
     required CreateItemUseCase createItemUseCase,
     required UpdateItemUseCase updateItemUseCase,
+    required StockSettingsRemoteDataSource stockSettingsRemoteDataSource,
+    Future<String?> Function()? fetchDefaultPosProfileStockUom,
+    Talker? logger,
     required FrappeFileUploadService fileUploadService,
   }) : _getItemGroupsUseCase = getItemGroupsUseCase,
        _getUomsUseCase = getUomsUseCase,
        _getItemDetailUseCase = getItemDetailUseCase,
        _createItemUseCase = createItemUseCase,
        _updateItemUseCase = updateItemUseCase,
+       _stockSettingsRemoteDataSource = stockSettingsRemoteDataSource,
+       _fetchDefaultPosProfileStockUom = fetchDefaultPosProfileStockUom,
+       _logger = logger,
        _fileUploadService = fileUploadService,
        super(const ItemFormState.initial());
 
@@ -54,6 +87,9 @@ class ItemFormController extends StateNotifier<ItemFormState> {
   final GetItemDetailUseCase _getItemDetailUseCase;
   final CreateItemUseCase _createItemUseCase;
   final UpdateItemUseCase _updateItemUseCase;
+  final StockSettingsRemoteDataSource _stockSettingsRemoteDataSource;
+  final Future<String?> Function()? _fetchDefaultPosProfileStockUom;
+  final Talker? _logger;
   final FrappeFileUploadService _fileUploadService;
 
   Future<Either<Failure, String>> uploadItemImage({
@@ -80,6 +116,7 @@ class ItemFormController extends StateNotifier<ItemFormState> {
 
     final groupsResult = await _getItemGroupsUseCase.execute();
     final uomsResult = await _getUomsUseCase.execute();
+    final String? defaultStockUom = await _resolveDefaultStockUom();
 
     List<String> groups = const <String>[];
     List<String> uoms = const <String>[];
@@ -91,7 +128,10 @@ class ItemFormController extends StateNotifier<ItemFormState> {
     );
     uomsResult.fold(
       (Failure failure) => error = failure.message,
-      (value) => uoms = value,
+      (value) => uoms = _mergeDefaultStockUom(
+        value,
+        defaultStockUom: defaultStockUom,
+      ),
     );
 
     if (itemId != null) {
@@ -106,6 +146,7 @@ class ItemFormController extends StateNotifier<ItemFormState> {
           item: item,
           itemGroups: groups,
           uoms: uoms,
+          defaultStockUom: defaultStockUom,
           errorMessage: error,
         ),
       );
@@ -116,8 +157,94 @@ class ItemFormController extends StateNotifier<ItemFormState> {
       status: error == null ? ItemFormStatus.ready : ItemFormStatus.error,
       itemGroups: groups,
       uoms: uoms,
+      defaultStockUom: defaultStockUom,
       errorMessage: error,
     );
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.item,
+      stage: 'item_form_initialize_ready',
+      details: <String, dynamic>{
+        'itemId': itemId ?? '',
+        'defaultStockUom': defaultStockUom ?? '',
+        'uomsCount': uoms.length,
+      },
+    );
+  }
+
+  List<String> _mergeDefaultStockUom(
+    List<String> uoms, {
+    required String? defaultStockUom,
+  }) {
+    final String normalizedDefault = (defaultStockUom ?? '').trim();
+    if (normalizedDefault.isEmpty) {
+      return uoms;
+    }
+
+    final bool alreadyPresent = uoms.any(
+      (String uom) => uom.trim().toLowerCase() == normalizedDefault.toLowerCase(),
+    );
+    if (alreadyPresent) {
+      return uoms;
+    }
+
+    return <String>[...uoms, normalizedDefault];
+  }
+
+  Future<String?> _resolveDefaultStockUom() async {
+    try {
+      final String normalizedPosProfileUom =
+          (await _fetchDefaultPosProfileStockUom?.call() ?? '').trim();
+      appTraceInfo(
+        _logger,
+        AppTraceDomain.item,
+        stage: 'item_form_default_uom_pos_profile_checked',
+        details: <String, dynamic>{
+          'value': normalizedPosProfileUom,
+          'isEmpty': normalizedPosProfileUom.isEmpty,
+        },
+      );
+      if (normalizedPosProfileUom.isNotEmpty) {
+        appTraceInfo(
+          _logger,
+          AppTraceDomain.item,
+          stage: 'item_form_default_uom_resolved',
+          details: const <String, dynamic>{'source': 'pos_profile'},
+        );
+        return normalizedPosProfileUom;
+      }
+    } catch (error) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.item,
+        stage: 'item_form_default_uom_pos_profile_failed',
+        details: <String, dynamic>{'error': error.toString()},
+      );
+      // Fall back to Stock Settings when POS profile lookup is unavailable.
+    }
+
+    final String? stockSettingsUom = await _stockSettingsRemoteDataSource
+        .fetchDefaultStockUom();
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.item,
+      stage: 'item_form_default_uom_stock_settings_checked',
+      details: <String, dynamic>{
+        'value': stockSettingsUom ?? '',
+        'isEmpty': (stockSettingsUom ?? '').trim().isEmpty,
+      },
+    );
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.item,
+      stage: 'item_form_default_uom_resolved',
+      details: <String, dynamic>{
+        'source': (stockSettingsUom ?? '').trim().isEmpty
+            ? 'none'
+            : 'stock_settings',
+      },
+    );
+    return stockSettingsUom;
   }
 
   Future<Failure?> submitCreate({
@@ -131,6 +258,12 @@ class ItemFormController extends StateNotifier<ItemFormState> {
     required bool disabled,
     required bool hasVariants,
     required bool maintainStock,
+    required bool hasBatchNo,
+    required bool createNewBatch,
+    required bool hasSerialNo,
+    required bool hasExpiryDate,
+    required int? shelfLifeInDays,
+    required List<ItemUomRow> uomRows,
     required double? openingStock,
     required double? valuationRate,
     required double? standardRate,
@@ -152,6 +285,12 @@ class ItemFormController extends StateNotifier<ItemFormState> {
         disabled: disabled,
         hasVariants: hasVariants,
         maintainStock: maintainStock,
+        hasBatchNo: hasBatchNo,
+        createNewBatch: createNewBatch,
+        hasSerialNo: hasSerialNo,
+        hasExpiryDate: hasExpiryDate,
+        shelfLifeInDays: shelfLifeInDays,
+        uomRows: uomRows,
         openingStock: openingStock,
         valuationRate: valuationRate,
         standardRate: standardRate,
@@ -187,6 +326,12 @@ class ItemFormController extends StateNotifier<ItemFormState> {
     required bool disabled,
     required bool hasVariants,
     required bool maintainStock,
+    required bool hasBatchNo,
+    required bool createNewBatch,
+    required bool hasSerialNo,
+    required bool hasExpiryDate,
+    required int? shelfLifeInDays,
+    required List<ItemUomRow> uomRows,
     required double? openingStock,
     required double? valuationRate,
     required double? standardRate,
@@ -208,6 +353,12 @@ class ItemFormController extends StateNotifier<ItemFormState> {
         disabled: disabled,
         hasVariants: hasVariants,
         maintainStock: maintainStock,
+        hasBatchNo: hasBatchNo,
+        createNewBatch: createNewBatch,
+        hasSerialNo: hasSerialNo,
+        hasExpiryDate: hasExpiryDate,
+        shelfLifeInDays: shelfLifeInDays,
+        uomRows: uomRows,
         openingStock: openingStock,
         valuationRate: valuationRate,
         standardRate: standardRate,
@@ -260,7 +411,13 @@ class ItemFormController extends StateNotifier<ItemFormState> {
         disabled: item.disabled,
         hasVariants: item.hasVariants,
         maintainStock: item.maintainStock,
-        openingStock: item.stockQty,
+        hasBatchNo: item.hasBatchNo,
+        createNewBatch: item.createNewBatch,
+        hasSerialNo: item.hasSerialNo,
+        hasExpiryDate: item.hasExpiryDate,
+        shelfLifeInDays: item.shelfLifeInDays,
+        uomRows: item.uomRows,
+        openingStock: item.openingStock,
         valuationRate: item.valuationRate,
         standardRate: item.standardRate,
       ),

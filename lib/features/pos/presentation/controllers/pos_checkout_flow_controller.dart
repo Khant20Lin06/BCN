@@ -1,0 +1,710 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:talker_flutter/talker_flutter.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../core/logging/app_logger.dart';
+import '../../../../core/logging/app_trace.dart';
+import '../../../../core/utils/number_display.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../items/domain/entities/item_batch_option.dart';
+import '../../../pos_profiles/domain/entities/pos_profile_entity.dart';
+import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
+import '../../../sales_invoices/presentation/controllers/sales_invoices_controller.dart';
+import '../../domain/entities/pos_cart_models.dart';
+import 'pos_cart_controller.dart';
+import 'pos_checkout_draft_controller.dart';
+
+final posCheckoutFlowControllerProvider = Provider<PosCheckoutFlowController>((
+  Ref ref,
+) {
+  return PosCheckoutFlowController(
+    salesInvoicesController: ref.read(salesInvoicesControllerProvider.notifier),
+    posProfilesController: ref.read(posProfilesControllerProvider.notifier),
+    posCartController: ref.read(posCartControllerProvider.notifier),
+    checkoutDraftController: ref.read(posCheckoutDraftProvider.notifier),
+    username: ref.read(authControllerProvider).session?.username.trim() ?? '',
+    logger: ref.read(appLoggerProvider),
+  );
+});
+
+enum PosCheckoutFlowResultType {
+  success,
+  validationError,
+  failure,
+  draftCreatedPendingSubmit,
+}
+
+class PosCheckoutFlowResult {
+  const PosCheckoutFlowResult._({
+    required this.type,
+    this.invoiceId = '',
+    this.message,
+    this.failure,
+  });
+
+  const PosCheckoutFlowResult.success(String invoiceId)
+    : this._(type: PosCheckoutFlowResultType.success, invoiceId: invoiceId);
+
+  const PosCheckoutFlowResult.validationError(String message)
+    : this._(
+        type: PosCheckoutFlowResultType.validationError,
+        message: message,
+      );
+
+  const PosCheckoutFlowResult.failure(Failure failure)
+    : this._(type: PosCheckoutFlowResultType.failure, failure: failure);
+
+  const PosCheckoutFlowResult.draftCreatedPendingSubmit({
+    required String invoiceId,
+    required String message,
+  }) : this._(
+         type: PosCheckoutFlowResultType.draftCreatedPendingSubmit,
+         invoiceId: invoiceId,
+         message: message,
+       );
+
+  final PosCheckoutFlowResultType type;
+  final String invoiceId;
+  final String? message;
+  final Failure? failure;
+
+  bool get isSuccess => type == PosCheckoutFlowResultType.success;
+}
+
+class PosCheckoutFlowController {
+  PosCheckoutFlowController({
+    required SalesInvoicesController salesInvoicesController,
+    required PosProfilesController posProfilesController,
+    required PosCartController posCartController,
+    required PosCheckoutDraftController checkoutDraftController,
+    required String username,
+    Talker? logger,
+  }) : _salesInvoicesController = salesInvoicesController,
+       _posProfilesController = posProfilesController,
+       _posCartController = posCartController,
+       _checkoutDraftController = checkoutDraftController,
+       _username = username.trim(),
+       _logger = logger;
+
+  final SalesInvoicesController _salesInvoicesController;
+  final PosProfilesController _posProfilesController;
+  final PosCartController _posCartController;
+  final PosCheckoutDraftController _checkoutDraftController;
+  final String _username;
+  final Talker? _logger;
+
+  Future<PosCartStockPreview> previewCartStockWarnings({
+    required List<PosCartEntry> cartEntries,
+    required PosCheckoutDraft checkoutDraft,
+  }) async {
+    if (cartEntries.isEmpty) {
+      return const PosCartStockPreview(
+        entries: <PosCartEntry>[],
+        hasIssues: false,
+      );
+    }
+
+    final PosProfileEntity? posProfile = _username.isEmpty
+        ? null
+        : await _posProfilesController.getDefaultPosProfileForUser(_username);
+    final String warehouse = checkoutDraft.warehouse.trim().isNotEmpty
+        ? checkoutDraft.warehouse.trim()
+        : posProfile?.warehouse.trim() ?? '';
+
+    if (warehouse.isEmpty) {
+      final List<PosCartEntry> cleared = cartEntries
+          .map((PosCartEntry entry) => entry.clearStockWarning())
+          .toList(growable: false);
+      return PosCartStockPreview(
+        entries: cleared,
+        hasIssues: false,
+        hasStateChanges: cleared.asMap().entries.any(
+          (MapEntry<int, PosCartEntry> pair) =>
+              pair.value.stockWarning != cartEntries[pair.key].stockWarning,
+        ),
+      );
+    }
+
+    final List<SalesInvoiceLineInput> lines = _buildInvoiceLines(
+      cartEntries,
+      warehouse: warehouse,
+    );
+    final List<SalesInvoiceStockIssue> issues =
+        await _salesInvoicesController.inspectStockAvailability(
+          warehouse: warehouse,
+          lines: lines,
+        );
+    final Map<String, SalesInvoiceStockIssue> issuesByItem =
+        <String, SalesInvoiceStockIssue>{
+          for (final SalesInvoiceStockIssue issue in issues)
+            issue.itemCode.trim().toLowerCase(): issue,
+        };
+
+    bool hasStateChanges = false;
+    final List<PosCartEntry> nextEntries = cartEntries
+        .map((PosCartEntry entry) {
+          final String itemCode = _itemCodeForEntry(entry).toLowerCase();
+          final SalesInvoiceStockIssue? issue = issuesByItem[itemCode];
+          final String? nextWarning = issue == null
+              ? null
+              : 'Low stock. Required ${NumberDisplay.decimal(issue.requiredQty)}, available ${NumberDisplay.decimal(issue.availableQty)}.';
+          final PosCartEntry updated = entry.copyWith(stockWarning: nextWarning);
+          if (updated.stockWarning != entry.stockWarning) {
+            hasStateChanges = true;
+          }
+          return updated;
+        })
+        .toList(growable: false);
+
+    final String? message = issues.isEmpty
+        ? null
+        : issues.length == 1
+        ? 'Low stock: ${issues.first.label}. Review the highlighted line before checkout.'
+        : 'Low stock: ${_summarizeStockIssueLabels(issues)}. Review the highlighted lines before checkout.';
+
+    return PosCartStockPreview(
+      entries: nextEntries,
+      hasIssues: issues.isNotEmpty,
+      hasStateChanges: hasStateChanges,
+      message: message,
+      warehouse: warehouse,
+    );
+  }
+
+  Future<PosCheckoutFlowResult> retryPendingSubmit(
+    PosCheckoutDraft checkoutDraft,
+  ) async {
+    final String invoiceId = checkoutDraft.serverInvoiceId.trim();
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.pos,
+      stage: 'retry_submit_started',
+      details: <String, dynamic>{'invoiceId': invoiceId},
+    );
+    if (invoiceId.isEmpty) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'retry_submit_missing_invoice',
+      );
+      return const PosCheckoutFlowResult.validationError(
+        'No draft invoice found to retry.',
+      );
+    }
+
+    final Failure? submitFailure = await _salesInvoicesController
+        .submitSalesInvoice(invoiceId);
+    if (submitFailure != null) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'retry_submit_failed',
+        details: <String, dynamic>{
+          'invoiceId': invoiceId,
+          'message': submitFailure.message,
+        },
+      );
+      await _checkoutDraftController.markSubmitFailed(invoiceId);
+      return PosCheckoutFlowResult.failure(submitFailure);
+    }
+
+    await _posCartController.clear();
+    await _checkoutDraftController.clear();
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.pos,
+      stage: 'retry_submit_completed',
+      details: <String, dynamic>{'invoiceId': invoiceId},
+    );
+    return PosCheckoutFlowResult.success(invoiceId);
+  }
+
+  Future<PosCheckoutFlowResult> confirmPayment({
+    required List<PosCartEntry> cartEntries,
+    required PosCheckoutDraft checkoutDraft,
+    required String paymentMode,
+  }) async {
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.pos,
+      stage: 'confirm_started',
+      details: <String, dynamic>{
+        'entryCount': cartEntries.length,
+        'hasPendingSubmit': checkoutDraft.hasPendingSubmit,
+        'isReturn': checkoutDraft.isReturnMode,
+      },
+    );
+    if (cartEntries.isEmpty) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'confirm_validation_failed',
+        details: const <String, dynamic>{'reason': 'cart_empty'},
+      );
+      return const PosCheckoutFlowResult.validationError(
+        'Cart is empty. Add items before confirming payment.',
+      );
+    }
+
+    final String normalizedPaymentMode = paymentMode.trim();
+    if (normalizedPaymentMode.isEmpty) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'confirm_validation_failed',
+        details: const <String, dynamic>{'reason': 'payment_mode_missing'},
+      );
+      return const PosCheckoutFlowResult.validationError(
+        'Select a pay method before confirming payment.',
+      );
+    }
+
+    if (checkoutDraft.hasPendingSubmit) {
+      appTraceInfo(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'confirm_redirect_retry_submit',
+      );
+      return retryPendingSubmit(checkoutDraft);
+    }
+
+    final String returnAgainstInvoiceId =
+        checkoutDraft.returnAgainstInvoiceId.trim();
+    if (checkoutDraft.isReturnMode && returnAgainstInvoiceId.isEmpty) {
+      return const PosCheckoutFlowResult.validationError(
+        'Return source invoice is missing. Start the return again from Sales Invoice.',
+      );
+    }
+
+    final PosProfileEntity? posProfile = _username.isEmpty
+        ? null
+        : await _posProfilesController.getDefaultPosProfileForUser(_username);
+
+    final String customer = checkoutDraft.customer.trim().isNotEmpty
+        ? checkoutDraft.customer.trim()
+        : posProfile?.customer.trim() ?? '';
+    final String warehouse = checkoutDraft.warehouse.trim().isNotEmpty
+        ? checkoutDraft.warehouse.trim()
+        : posProfile?.warehouse.trim() ?? '';
+    final String currency = posProfile?.currency.trim() ?? '';
+    final String priceList = checkoutDraft.priceList.trim().isNotEmpty
+        ? checkoutDraft.priceList.trim()
+        : posProfile?.priceList.trim() ?? '';
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.pos,
+      stage: 'profile_resolved',
+      details: <String, dynamic>{
+        'hasProfile': posProfile != null,
+        'hasCustomer': customer.isNotEmpty,
+        'hasWarehouse': warehouse.isNotEmpty,
+        'hasCurrency': currency.isNotEmpty,
+        'hasPriceList': priceList.isNotEmpty,
+      },
+    );
+
+    if (customer.isEmpty) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'confirm_validation_failed',
+        details: const <String, dynamic>{'reason': 'customer_missing'},
+      );
+      return const PosCheckoutFlowResult.validationError(
+        'Customer is required for POS checkout.',
+      );
+    }
+    if (warehouse.isEmpty) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'confirm_validation_failed',
+        details: const <String, dynamic>{'reason': 'warehouse_missing'},
+      );
+      return const PosCheckoutFlowResult.validationError(
+        'Warehouse is required. Choose one or configure a default POS Profile warehouse.',
+      );
+    }
+    if (currency.isEmpty || priceList.isEmpty) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'confirm_validation_failed',
+        details: <String, dynamic>{
+          'reason': 'profile_incomplete',
+          'hasCurrency': currency.isNotEmpty,
+          'hasPriceList': priceList.isNotEmpty,
+        },
+      );
+      return const PosCheckoutFlowResult.validationError(
+        'POS Profile is missing currency or selling price list. Please configure the default POS Profile for this user.',
+      );
+    }
+
+    final List<PosCartEntry> effectiveEntries;
+    if (checkoutDraft.isReturnMode) {
+      effectiveEntries = cartEntries
+          .map((PosCartEntry entry) => entry.clearRevalidationWarning())
+          .toList(growable: false);
+    } else {
+      final _PosCartRevalidationOutcome revalidation =
+          await _revalidateCartEntries(
+            cartEntries: cartEntries,
+            warehouse: warehouse,
+            postingDate: checkoutDraft.date.trim(),
+            priceList: priceList,
+          );
+      if (revalidation.hasStateChanges) {
+        await _posCartController.replaceEntries(
+          revalidation.entries,
+          markOpen: false,
+        );
+      }
+      if (revalidation.hasBlockingChanges) {
+        appTraceWarning(
+          _logger,
+          AppTraceDomain.pos,
+          stage: 'cart_revalidation_failed',
+          details: <String, dynamic>{
+            'priceChanged': revalidation.hasPriceChanges,
+            'batchInvalid': revalidation.hasBatchIssues,
+            'message': revalidation.message,
+          },
+        );
+        return PosCheckoutFlowResult.validationError(revalidation.message);
+      }
+      effectiveEntries = revalidation.entries;
+    }
+    final List<SalesInvoiceLineInput> lines = _buildInvoiceLines(
+      effectiveEntries,
+      warehouse: warehouse,
+      qtyMultiplier: checkoutDraft.isReturnMode ? -1 : 1,
+    );
+    if (!checkoutDraft.isReturnMode) {
+      final SalesInvoiceStockValidationResult stockValidation =
+          await _salesInvoicesController.validateStockAvailability(
+            warehouse: warehouse,
+            lines: lines,
+          );
+      if (!stockValidation.isValid) {
+        appTraceWarning(
+          _logger,
+          AppTraceDomain.pos,
+          stage: 'stock_validation_failed',
+          details: <String, dynamic>{
+            'message': stockValidation.message ?? 'Insufficient stock.',
+          },
+        );
+        return PosCheckoutFlowResult.validationError(
+          stockValidation.message ?? 'Insufficient stock.',
+        );
+      }
+    }
+
+    final double subtotal = effectiveEntries.fold<double>(
+      0,
+      (double sum, PosCartEntry entry) => sum + entry.total,
+    );
+    final double paymentAmount = checkoutDraft.isReturnMode ? -subtotal : subtotal;
+    final SalesInvoiceCreateResult createResult =
+        await _salesInvoicesController.createSalesInvoiceWithResult(
+          isReturn: checkoutDraft.isReturnMode,
+          returnAgainst: returnAgainstInvoiceId,
+          customer: customer,
+          postingDate: checkoutDraft.date.trim(),
+          currency: currency,
+          priceList: priceList,
+          sourceWarehouse: warehouse,
+        updateStock: true,
+        isPos: true,
+        paymentMode: normalizedPaymentMode,
+        paymentAmount: paymentAmount,
+        customerEmail: checkoutDraft.email.trim(),
+        customerPhoneNumber: checkoutDraft.phoneNumber.trim(),
+        lines: lines,
+      );
+    if (createResult.failure != null) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'create_failed',
+        details: <String, dynamic>{
+          'message': createResult.failure!.message,
+        },
+      );
+      return PosCheckoutFlowResult.failure(createResult.failure!);
+    }
+
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.pos,
+      stage: 'draft_created',
+      details: <String, dynamic>{'invoiceId': createResult.invoiceId},
+    );
+    await _checkoutDraftController.markCreatedNotSubmitted(
+      createResult.invoiceId,
+    );
+
+    final Failure? submitFailure = await _salesInvoicesController
+        .submitSalesInvoice(createResult.invoiceId);
+    if (submitFailure != null) {
+      appTraceWarning(
+        _logger,
+        AppTraceDomain.pos,
+        stage: 'submit_failed',
+        details: <String, dynamic>{
+          'invoiceId': createResult.invoiceId,
+          'message': submitFailure.message,
+        },
+      );
+      await _checkoutDraftController.markSubmitFailed(createResult.invoiceId);
+      return PosCheckoutFlowResult.draftCreatedPendingSubmit(
+        invoiceId: createResult.invoiceId,
+        message:
+            'Sales invoice ${createResult.invoiceId} was created as draft, but submit failed. ${submitFailure.message}',
+      );
+    }
+
+    await _posCartController.clear();
+    await _checkoutDraftController.clear();
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.pos,
+      stage: 'checkout_completed',
+      details: <String, dynamic>{'invoiceId': createResult.invoiceId},
+    );
+    return PosCheckoutFlowResult.success(createResult.invoiceId);
+  }
+
+  Future<_PosCartRevalidationOutcome> _revalidateCartEntries({
+    required List<PosCartEntry> cartEntries,
+    required String warehouse,
+    required String postingDate,
+    required String priceList,
+  }) async {
+    final Map<String, Map<String, double>> rateMap =
+        await _salesInvoicesController.fetchItemRateMap(
+          priceList: priceList,
+          itemCodes: cartEntries
+              .map(_itemCodeForEntry)
+              .where((String value) => value.isNotEmpty),
+        );
+    final Map<String, List<ItemBatchOption>> batchOptionsCache =
+        <String, List<ItemBatchOption>>{};
+
+    bool hasStateChanges = false;
+    bool hasBlockingChanges = false;
+    bool hasPriceChanges = false;
+    bool hasBatchIssues = false;
+    final List<PosCartEntry> nextEntries = <PosCartEntry>[];
+
+    for (final PosCartEntry entry in cartEntries) {
+      PosCartEntry nextEntry = entry.clearRevalidationWarning();
+      final List<String> warnings = <String>[];
+      final String itemCode = _itemCodeForEntry(entry);
+
+      final Map<String, double> ratesByUom =
+          rateMap[itemCode] ?? const <String, double>{};
+      final String normalizedUom = entry.uom.trim().toLowerCase();
+      final double? latestRate =
+          ratesByUom[normalizedUom] ?? ratesByUom[''];
+      if (latestRate != null && (latestRate - entry.price).abs() >= 0.0001) {
+        nextEntry = nextEntry.copyWith(price: latestRate);
+        warnings.add(
+          'Price updated to ${_formatMoney(entry.item.currency, latestRate)}.',
+        );
+        hasPriceChanges = true;
+        hasBlockingChanges = true;
+      }
+
+      if (entry.item.hasBatchNo) {
+        final String batchNo = entry.batchNo.trim();
+        if (batchNo.isEmpty) {
+          warnings.add('Batch is required before checkout.');
+          hasBatchIssues = true;
+          hasBlockingChanges = true;
+        } else {
+          final String cacheKey =
+              '$itemCode|${entry.qty}|${warehouse.trim().toLowerCase()}|${postingDate.trim()}';
+          final List<ItemBatchOption> options =
+              batchOptionsCache[cacheKey] ??
+              await _salesInvoicesController.fetchValidBatchOptions(
+                itemCode: itemCode,
+                warehouse: warehouse,
+                postingDate: postingDate,
+                qty: entry.qty,
+              );
+          batchOptionsCache[cacheKey] = options;
+          ItemBatchOption? matchedBatch;
+          for (final ItemBatchOption option in options) {
+            if (option.batchNo.trim().toLowerCase() == batchNo.toLowerCase()) {
+              matchedBatch = option;
+              break;
+            }
+          }
+          if (matchedBatch == null) {
+            warnings.add(
+              'Selected batch is no longer available. Remove and re-add this item.',
+            );
+            hasBatchIssues = true;
+            hasBlockingChanges = true;
+          } else {
+            final String latestExpiry = _normalizeExpiryDate(
+              matchedBatch.expiryDate,
+            );
+            if (latestExpiry.isNotEmpty &&
+                latestExpiry != nextEntry.expiryDate.trim()) {
+              nextEntry = nextEntry.copyWith(expiryDate: latestExpiry);
+            }
+          }
+        }
+      }
+
+      final String? warningText = warnings.isEmpty ? null : warnings.join(' ');
+      nextEntry = nextEntry.copyWith(
+        revalidationWarning: warningText,
+        stockWarning: null,
+      );
+      if (!_sameCartEntryState(entry, nextEntry)) {
+        hasStateChanges = true;
+      }
+      nextEntries.add(nextEntry);
+    }
+
+    return _PosCartRevalidationOutcome(
+      entries: List<PosCartEntry>.unmodifiable(nextEntries),
+      hasStateChanges: hasStateChanges,
+      hasBlockingChanges: hasBlockingChanges,
+      hasPriceChanges: hasPriceChanges,
+      hasBatchIssues: hasBatchIssues,
+    );
+  }
+
+  List<SalesInvoiceLineInput> _buildInvoiceLines(
+    List<PosCartEntry> cartEntries, {
+    required String warehouse,
+    double qtyMultiplier = 1,
+  }) {
+    return cartEntries.map((PosCartEntry entry) {
+      final String itemCode = (entry.item.itemCode ?? '').trim().isNotEmpty
+          ? entry.item.itemCode!.trim()
+          : entry.item.id.trim();
+      return SalesInvoiceLineInput(
+        itemCode: itemCode,
+        qty: entry.qty * qtyMultiplier,
+        uom: entry.uom.trim(),
+        conversionFactor: entry.conversionFactor <= 0
+            ? 1
+            : entry.conversionFactor,
+        rate: entry.price,
+        warehouse: warehouse,
+        batchNo: entry.batchNo.trim(),
+        serialNo: entry.serialNo.trim(),
+        expiryDate: entry.expiryDate.trim().isEmpty
+            ? null
+            : entry.expiryDate.trim(),
+      );
+    }).toList(growable: false);
+  }
+
+  String _itemCodeForEntry(PosCartEntry entry) {
+    final String explicitCode = (entry.item.itemCode ?? '').trim();
+    return explicitCode.isNotEmpty ? explicitCode : entry.item.id.trim();
+  }
+
+  String _formatMoney(String? currency, double value) {
+    final String amount = NumberDisplay.amount(value);
+    final String code = (currency ?? '').trim();
+    return code.isEmpty ? amount : '$code $amount';
+  }
+
+  String _normalizeExpiryDate(DateTime? value) {
+    if (value == null) {
+      return '';
+    }
+    final String year = value.year.toString().padLeft(4, '0');
+    final String month = value.month.toString().padLeft(2, '0');
+    final String day = value.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
+
+  String _summarizeStockIssueLabels(List<SalesInvoiceStockIssue> issues) {
+    final List<String> labels = issues
+        .map((SalesInvoiceStockIssue issue) => issue.label.trim())
+        .where((String value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (labels.isEmpty) {
+      return '${issues.length} items';
+    }
+    if (labels.length == 1) {
+      return labels.first;
+    }
+    if (labels.length == 2) {
+      return '${labels[0]} and ${labels[1]}';
+    }
+
+    const int maxVisible = 3;
+    final List<String> visible = labels.take(maxVisible).toList(growable: false);
+    final int remaining = labels.length - visible.length;
+    if (remaining <= 0) {
+      return '${visible[0]}, ${visible[1]}, and ${visible[2]}';
+    }
+    return '${visible.join(', ')}, and $remaining more';
+  }
+
+  bool _sameCartEntryState(PosCartEntry left, PosCartEntry right) {
+    return left.id == right.id &&
+        left.qty == right.qty &&
+        left.price == right.price &&
+        left.batchNo == right.batchNo &&
+        left.expiryDate == right.expiryDate &&
+        left.revalidationWarning == right.revalidationWarning &&
+        left.stockWarning == right.stockWarning;
+  }
+}
+
+class PosCartStockPreview {
+  const PosCartStockPreview({
+    required this.entries,
+    required this.hasIssues,
+    this.hasStateChanges = false,
+    this.message,
+    this.warehouse = '',
+  });
+
+  final List<PosCartEntry> entries;
+  final bool hasIssues;
+  final bool hasStateChanges;
+  final String? message;
+  final String warehouse;
+}
+
+class _PosCartRevalidationOutcome {
+  const _PosCartRevalidationOutcome({
+    required this.entries,
+    required this.hasStateChanges,
+    required this.hasBlockingChanges,
+    required this.hasPriceChanges,
+    required this.hasBatchIssues,
+  });
+
+  final List<PosCartEntry> entries;
+  final bool hasStateChanges;
+  final bool hasBlockingChanges;
+  final bool hasPriceChanges;
+  final bool hasBatchIssues;
+
+  String get message {
+    if (hasPriceChanges && hasBatchIssues) {
+      return 'Cart was updated with the latest prices and batch availability. Review highlighted lines and confirm payment again.';
+    }
+    if (hasPriceChanges) {
+      return 'Cart prices were updated. Review highlighted lines and confirm payment again.';
+    }
+    if (hasBatchIssues) {
+      return 'Some cart batches are no longer valid. Review highlighted lines before checkout.';
+    }
+    return 'Cart items need review before checkout.';
+  }
+}

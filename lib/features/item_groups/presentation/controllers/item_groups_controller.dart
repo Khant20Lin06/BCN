@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../data/datasources/item_group_remote_ds.dart';
 import '../../domain/entities/item_group_entity.dart';
 import '../state/item_groups_state.dart';
@@ -134,10 +134,7 @@ class ItemGroupsController extends StateNotifier<ItemGroupsState> {
   }
 
   Failure _toFailure(Object error) {
-    if (error is Failure) {
-      return error;
-    }
-    return mapExceptionToFailure(error);
+    return toUserVisibleFailure(error);
   }
 
   @override

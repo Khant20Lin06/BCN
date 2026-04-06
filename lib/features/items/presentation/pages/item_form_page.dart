@@ -14,9 +14,11 @@ import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../stock_balances/presentation/controllers/stock_balances_controller.dart';
 import '../../domain/entities/item_entity.dart';
+import '../../domain/entities/item_uom_row.dart';
 import '../controllers/item_form_controller.dart';
 import '../controllers/items_controller.dart';
 import '../state/item_form_state.dart';
+import '../utils/item_form_visibility.dart';
 import 'item_scan_page.dart';
 
 class ItemFormPage extends ConsumerStatefulWidget {
@@ -69,20 +71,29 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   late final TextEditingController _valuationController;
   late final TextEditingController _standardRateController;
   late final TextEditingController _descriptionController;
+  late final TextEditingController _shelfLifeDaysController;
   late final ImagePicker _imagePicker;
   DoctypeLiveRefreshBinding? _liveRefreshBinding;
+  ProviderSubscription<ItemFormState>? _itemFormSubscription;
 
   bool _hydratedFromItem = false;
   bool _uploadingImage = false;
   bool _disabled = false;
   bool _hasVariants = false;
   bool _maintainStock = true;
+  bool _hasBatchNo = false;
+  bool _createNewBatch = false;
+  bool _hasSerialNo = false;
+  bool _hasExpiryDate = false;
   String? _existingImage;
   String? _pickedImagePath;
   bool _removeImageRequested = false;
   bool _inventorySnapshotLoaded = false;
   bool _hasLocalChanges = false;
   bool _suspendDirtyTracking = false;
+  bool _seededCreateDefaults = false;
+  String _lastSyncedStockUom = '';
+  List<_ItemUomRowDraft> _uomRows = <_ItemUomRowDraft>[];
 
   @override
   void initState() {
@@ -98,8 +109,15 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _valuationController = TextEditingController();
     _standardRateController = TextEditingController();
     _descriptionController = TextEditingController();
+    _shelfLifeDaysController = TextEditingController();
     _imagePicker = ImagePicker();
     _attachDirtyListeners();
+    _itemFormSubscription = ref.listenManual<ItemFormState>(
+      itemFormControllerProvider,
+      (ItemFormState? previous, ItemFormState next) {
+        _handleCreateDefaults(next);
+      },
+    );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
@@ -111,6 +129,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
 
   @override
   void dispose() {
+    _itemFormSubscription?.close();
     _liveRefreshBinding?.dispose();
     _itemCodeController.dispose();
     _itemNameController.dispose();
@@ -123,6 +142,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _valuationController.dispose();
     _standardRateController.dispose();
     _descriptionController.dispose();
+    _shelfLifeDaysController.dispose();
+    _disposeUomRows();
     super.dispose();
   }
 
@@ -137,6 +158,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _hydratedFromItem = false;
     _inventorySnapshotLoaded = false;
     _hasLocalChanges = false;
+    _seededCreateDefaults = false;
+    _resetUomRows();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
           .read(itemFormControllerProvider.notifier)
@@ -155,9 +178,22 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       _valuationController,
       _standardRateController,
       _descriptionController,
+      _shelfLifeDaysController,
     ]) {
       controller.addListener(_markDirty);
     }
+  }
+
+  void _disposeUomRows() {
+    for (final _ItemUomRowDraft row in _uomRows) {
+      row.dispose();
+    }
+  }
+
+  void _resetUomRows() {
+    _disposeUomRows();
+    _uomRows = <_ItemUomRowDraft>[];
+    _lastSyncedStockUom = '';
   }
 
   void _markDirty() {
@@ -281,7 +317,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     final String itemGroup = _itemGroupController.text.trim();
     final String stockUom = _uomController.text.trim();
     final String? barcode = _normalizedOrNull(_barcodeController.text);
-    final double? openingStock = _maintainStock
+    final bool showOpeningStockField = shouldShowOpeningStockField(
+      maintainStock: _maintainStock,
+      hasBatchNo: _hasBatchNo,
+      hasSerialNo: _hasSerialNo,
+      hasExpiryDate: _hasExpiryDate,
+    );
+    final double? openingStock = showOpeningStockField
         ? _parseNullableNumber(_openingStockController.text)
         : null;
     final double? valuationRate = _parseNullableNumber(_valuationController.text);
@@ -289,7 +331,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       _standardRateController.text,
     );
 
-    if (_maintainStock &&
+    if (showOpeningStockField &&
         _openingStockController.text.trim().isNotEmpty &&
         openingStock == null) {
       context.showAppError('Enter a valid opening stock value.');
@@ -302,6 +344,20 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     if (_standardRateController.text.trim().isNotEmpty &&
         standardRate == null) {
       context.showAppError('Enter a valid standard selling price.');
+      return;
+    }
+
+    final int? shelfLifeInDays = _hasExpiryDate
+        ? _parsePositiveWholeNumber(_shelfLifeDaysController.text)
+        : null;
+    final bool createNewBatch = _hasBatchNo && _createNewBatch;
+    if (_hasExpiryDate && shelfLifeInDays == null) {
+      context.showAppError('Shelf life days must be a positive whole number.');
+      return;
+    }
+
+    final List<ItemUomRow>? uomRows = _collectValidatedUomRows();
+    if (uomRows == null) {
       return;
     }
 
@@ -348,6 +404,12 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
             disabled: _disabled,
             hasVariants: _hasVariants,
             maintainStock: _maintainStock,
+            hasBatchNo: _hasBatchNo,
+            createNewBatch: createNewBatch,
+            hasSerialNo: _hasSerialNo,
+            hasExpiryDate: _hasExpiryDate,
+            shelfLifeInDays: shelfLifeInDays,
+            uomRows: uomRows,
             openingStock: openingStock,
             valuationRate: valuationRate,
             standardRate: standardRate,
@@ -363,6 +425,12 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
             disabled: _disabled,
             hasVariants: _hasVariants,
             maintainStock: _maintainStock,
+            hasBatchNo: _hasBatchNo,
+            createNewBatch: createNewBatch,
+            hasSerialNo: _hasSerialNo,
+            hasExpiryDate: _hasExpiryDate,
+            shelfLifeInDays: shelfLifeInDays,
+            uomRows: uomRows,
             openingStock: openingStock,
             valuationRate: valuationRate,
             standardRate: standardRate,
@@ -401,16 +469,25 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _actualQtyController.text = _formatNumber(item.stockQty) == ''
         ? '0'
         : _formatNumber(item.stockQty);
-    _openingStockController.text = _formatNumber(item.stockQty);
+    _openingStockController.text = _formatNumber(item.openingStock);
     _valuationController.text = _formatNumber(item.valuationRate);
     _standardRateController.text = _formatNumber(item.standardRate);
     _descriptionController.text = (item.description ?? '').trim();
+    _shelfLifeDaysController.text = item.shelfLifeInDays?.toString() ?? '';
     _existingImage = item.image;
     _disabled = item.disabled;
     _hasVariants = item.hasVariants;
     _maintainStock = item.maintainStock;
+    _hasBatchNo = item.hasBatchNo;
+    _createNewBatch = item.hasBatchNo ? item.createNewBatch : false;
+    _hasSerialNo = item.hasSerialNo;
+    _hasExpiryDate = item.hasExpiryDate;
     _pickedImagePath = null;
     _removeImageRequested = false;
+    _resetUomRows();
+    _uomRows = _buildUomDraftRows(item);
+    _lastSyncedStockUom = item.stockUom.trim();
+    _syncManagedStockUomRow();
     _hydratedFromItem = true;
     _hasLocalChanges = false;
     _suspendDirtyTracking = false;
@@ -446,6 +523,219 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     } catch (_) {
       // Keep fallback values when stock snapshot is unavailable.
     }
+  }
+
+  void _syncManagedStockUomRow() {
+    final String currentStockUom = _uomController.text.trim();
+    if (currentStockUom.isEmpty) {
+      return;
+    }
+
+    _ItemUomRowDraft? managedRow;
+    for (final _ItemUomRowDraft row in _uomRows) {
+      if (row.autoManagedStockRow) {
+        managedRow = row;
+        break;
+      }
+    }
+
+    if (managedRow == null) {
+      for (final _ItemUomRowDraft row in _uomRows) {
+        if (row.uomController.text.trim().toLowerCase() ==
+            currentStockUom.toLowerCase()) {
+          managedRow = row;
+          break;
+        }
+      }
+      if (managedRow != null) {
+        managedRow.autoManagedStockRow = true;
+      } else {
+        managedRow = _createUomRowDraft(
+          uom: currentStockUom,
+          conversionFactor: 1,
+          autoManagedStockRow: true,
+        );
+        _uomRows.insert(0, managedRow);
+      }
+    }
+
+    if (_lastSyncedStockUom.isNotEmpty &&
+        _lastSyncedStockUom.toLowerCase() != currentStockUom.toLowerCase() &&
+        managedRow.uomController.text.trim().toLowerCase() ==
+            _lastSyncedStockUom.toLowerCase()) {
+      managedRow.uomController.text = currentStockUom;
+    }
+
+    managedRow.autoManagedStockRow = true;
+    managedRow.uomController.text = currentStockUom;
+    managedRow.conversionFactorController.text = '1.0';
+
+    for (final _ItemUomRowDraft row in _uomRows) {
+      if (!identical(row, managedRow)) {
+        row.autoManagedStockRow = false;
+      }
+    }
+
+    _lastSyncedStockUom = currentStockUom;
+  }
+
+  void _handleCreateDefaults(ItemFormState formState) {
+    if (widget.isEdit ||
+        _seededCreateDefaults ||
+        formState.status != ItemFormStatus.ready) {
+      return;
+    }
+
+    final String defaultStockUom = (formState.defaultStockUom ?? '').trim();
+    if (defaultStockUom.isEmpty || _uomController.text.trim().isNotEmpty) {
+      return;
+    }
+
+    _seededCreateDefaults = true;
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _suspendDirtyTracking = true;
+      _uomController.text = defaultStockUom;
+      _syncManagedStockUomRow();
+      _suspendDirtyTracking = false;
+    });
+  }
+
+  _ItemUomRowDraft _createUomRowDraft({
+    required String uom,
+    required double conversionFactor,
+    required bool autoManagedStockRow,
+  }) {
+    final _ItemUomRowDraft row = _ItemUomRowDraft(
+      uomController: TextEditingController(text: uom),
+      conversionFactorController: TextEditingController(
+        text: conversionFactor == conversionFactor.truncateToDouble()
+            ? conversionFactor.toStringAsFixed(1)
+            : conversionFactor.toString(),
+      ),
+      autoManagedStockRow: autoManagedStockRow,
+    );
+    row.uomController.addListener(_markDirty);
+    row.conversionFactorController.addListener(_markDirty);
+    return row;
+  }
+
+  List<_ItemUomRowDraft> _buildUomDraftRows(ItemEntity item) {
+    final List<_ItemUomRowDraft> rows = item.uomRows
+        .map(
+          (ItemUomRow row) => _createUomRowDraft(
+            uom: row.uom,
+            conversionFactor: row.conversionFactor,
+            autoManagedStockRow: false,
+          ),
+        )
+        .toList(growable: true);
+
+    for (final _ItemUomRowDraft row in rows) {
+      if (row.uomController.text.trim().toLowerCase() ==
+          item.stockUom.trim().toLowerCase()) {
+        row.autoManagedStockRow = true;
+        row.conversionFactorController.text = '1.0';
+        break;
+      }
+    }
+
+    if (!rows.any((_ItemUomRowDraft row) => row.autoManagedStockRow) &&
+        item.stockUom.trim().isNotEmpty) {
+      rows.insert(
+        0,
+        _createUomRowDraft(
+          uom: item.stockUom,
+          conversionFactor: 1,
+          autoManagedStockRow: true,
+        ),
+      );
+    }
+
+    return rows;
+  }
+
+  void _addUomRow() {
+    setState(() {
+      _syncManagedStockUomRow();
+      _uomRows.add(
+        _createUomRowDraft(
+          uom: '',
+          conversionFactor: 1,
+          autoManagedStockRow: false,
+        ),
+      );
+    });
+    _markDirty();
+  }
+
+  void _removeUomRow(_ItemUomRowDraft row) {
+    if (row.autoManagedStockRow) {
+      return;
+    }
+    setState(() {
+      _uomRows.remove(row);
+      row.dispose();
+      _syncManagedStockUomRow();
+    });
+    _markDirty();
+  }
+
+  int? _parsePositiveWholeNumber(String value) {
+    final String normalized = value.trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    final int? parsed = int.tryParse(normalized);
+    if (parsed == null || parsed <= 0) {
+      return null;
+    }
+    return parsed;
+  }
+
+  List<ItemUomRow>? _collectValidatedUomRows() {
+    _syncManagedStockUomRow();
+
+    final Set<String> seen = <String>{};
+    final List<ItemUomRow> rows = <ItemUomRow>[];
+    for (final _ItemUomRowDraft row in _uomRows) {
+      final String uom = row.uomController.text.trim();
+      if (uom.isEmpty) {
+        context.showAppError('Each UOM row needs a unit of measure.');
+        return null;
+      }
+
+      final String key = uom.toLowerCase();
+      if (!seen.add(key)) {
+        context.showAppError('Duplicate UOM rows are not allowed.');
+        return null;
+      }
+
+      final double? factor = row.autoManagedStockRow
+          ? 1
+          : _parseNullableNumber(row.conversionFactorController.text);
+      if (factor == null || factor <= 0) {
+        context.showAppError(
+          'Each UOM row needs a conversion factor greater than 0.',
+        );
+        return null;
+      }
+
+      rows.add(ItemUomRow(uom: uom, conversionFactor: factor));
+    }
+
+    final String stockUom = _uomController.text.trim();
+    if (stockUom.isNotEmpty &&
+        !rows.any(
+          (ItemUomRow row) =>
+              row.uom.trim().toLowerCase() == stockUom.toLowerCase(),
+        )) {
+      rows.insert(0, ItemUomRow(uom: stockUom, conversionFactor: 1));
+    }
+
+    return rows;
   }
 
   void _adjustOpeningStock(int delta) {
@@ -544,6 +834,12 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       AppModule.items,
       PermissionAction.delete,
     );
+    final bool showOpeningStockField = shouldShowOpeningStockField(
+      maintainStock: _maintainStock,
+      hasBatchNo: _hasBatchNo,
+      hasSerialNo: _hasSerialNo,
+      hasExpiryDate: _hasExpiryDate,
+    );
     final bool isBusy =
         formState.status == ItemFormStatus.loading ||
         formState.status == ItemFormStatus.submitting ||
@@ -602,11 +898,18 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
         ],
       );
     }
-
     final List<String> uomOptions = _preferredUomOptions(
       formState.uoms,
       selectedValue: _uomController.text,
     );
+    final List<AppMenuEntry> uomEntries = uomOptions
+        .map(
+          (String option) => AppMenuEntry(
+            value: option,
+            label: option,
+          ),
+        )
+        .toList(growable: false);
 
     return Column(
       children: <Widget>[
@@ -677,7 +980,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           const _SectionTitle(title: 'Basic Information'),
                           if (widget.isEdit) ...<Widget>[
                             const _FieldLabel(label: 'Item Code'),
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _itemCodeController,
                               readOnly: true,
                               decoration: const InputDecoration(),
@@ -685,7 +988,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                             const SizedBox(height: 14),
                           ],
                           const _FieldLabel(label: 'Item Name *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _itemNameController,
                             decoration: const InputDecoration(
                               hintText: 'Item name',
@@ -699,7 +1002,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           ),
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Barcode'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _barcodeController,
                             decoration: InputDecoration(
                               hintText: 'Type or scan barcode',
@@ -727,17 +1030,123 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           ),
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Default Unit of Measure *'),
-                          _SearchableMenuField(
-                            controller: _uomController,
+                          AppSearchableValueField(
+                            value: _uomController.text.trim().isEmpty
+                                ? null
+                                : _uomController.text.trim(),
+                            displayText: _uomController.text.trim(),
                             hintText: 'Select unit of measure',
-                            options: uomOptions,
-                            showTrailingIcon: false,
+                            entries: uomEntries,
+                            onSelected: (String? value) {
+                              setState(() {
+                                _uomController.text = (value ?? '').trim();
+                                _syncManagedStockUomRow();
+                              });
+                              _markDirty();
+                            },
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'UOM is required.';
                               }
                               return null;
                             },
+                          ),
+                          const SizedBox(height: 20),
+                          const _SectionTitle(title: 'Tracking'),
+                          _InlineCheckboxField(
+                            label: 'Has Batch No',
+                            value: _hasBatchNo,
+                            onChanged: (bool value) {
+                              setState(() {
+                                _hasBatchNo = value;
+                                if (value) {
+                                  _createNewBatch = true;
+                                } else {
+                                  _createNewBatch = false;
+                                }
+                              });
+                              _markDirty();
+                            },
+                          ),
+                          if (_hasBatchNo) ...<Widget>[
+                            const SizedBox(height: 8),
+                            _InlineCheckboxField(
+                              label: 'Automatically Create New Batch',
+                              value: _createNewBatch,
+                              onChanged: (bool value) {
+                                setState(() {
+                                  _createNewBatch = value;
+                                });
+                                _markDirty();
+                              },
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          _InlineCheckboxField(
+                            label: 'Has Serial No',
+                            value: _hasSerialNo,
+                            onChanged: (bool value) {
+                              setState(() {
+                                _hasSerialNo = value;
+                              });
+                              _markDirty();
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          _InlineCheckboxField(
+                            label: 'Has Expiry Date',
+                            value: _hasExpiryDate,
+                            onChanged: (bool value) {
+                              setState(() {
+                                _hasExpiryDate = value;
+                                if (!value) {
+                                  _shelfLifeDaysController.clear();
+                                }
+                              });
+                              _markDirty();
+                            },
+                          ),
+                          if (_hasExpiryDate) ...<Widget>[
+                            const SizedBox(height: 14),
+                            const _FieldLabel(label: 'Shelf Life (Days) *'),
+                            AppHoverClearTextFormField(
+                              controller: _shelfLifeDaysController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                hintText: 'e.g. 30',
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 20),
+                          const _SectionTitle(title: 'Multi-UOM'),
+                          const SizedBox(height: 12),
+                          if (_uomRows.isNotEmpty)
+                            Column(
+                              children: _uomRows
+                                  .map(
+                                    (_ItemUomRowDraft row) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 12),
+                                      child: _ItemUomRowCard(
+                                        row: row,
+                                        uomOptions: uomOptions,
+                                        onChanged: _markDirty,
+                                        onRemove: row.autoManagedStockRow
+                                            ? null
+                                            : () => _removeUomRow(row),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(growable: false),
+                            ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              onPressed: _uomController.text.trim().isEmpty
+                                  ? null
+                                  : _addUomRow,
+                              icon: const Icon(Icons.add_rounded),
+                              label: const Text('Add UOM Row'),
+                            ),
                           ),
                           if (!widget.isEdit) ...<Widget>[
                             const SizedBox(height: 20),
@@ -756,7 +1165,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               },
                             ),
                             const SizedBox(height: 12),
-                            if (_maintainStock) ...<Widget>[
+                            if (showOpeningStockField) ...<Widget>[
                               const _FieldLabel(label: 'Opening Stock'),
                               _StepperNumberField(
                                 controller: _openingStockController,
@@ -767,7 +1176,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               const SizedBox(height: 14),
                             ],
                             const _FieldLabel(label: 'Valuation Rate'),
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _valuationController,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
@@ -779,7 +1188,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                             ),
                             const SizedBox(height: 14),
                             const _FieldLabel(label: 'Standard Selling Price'),
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _standardRateController,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
@@ -873,6 +1282,7 @@ class _SearchableMenuField extends StatelessWidget {
     required this.options,
     this.showTrailingIcon = true,
     this.validator,
+    this.onSelected,
   });
 
   final TextEditingController controller;
@@ -880,6 +1290,7 @@ class _SearchableMenuField extends StatelessWidget {
   final List<String> options;
   final bool showTrailingIcon;
   final String? Function(String?)? validator;
+  final ValueChanged<String?>? onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -889,6 +1300,167 @@ class _SearchableMenuField extends StatelessWidget {
       options: options,
       showTrailingIcon: showTrailingIcon,
       validator: validator,
+      onSelected: onSelected,
+    );
+  }
+}
+
+class _ItemUomRowDraft {
+  _ItemUomRowDraft({
+    required this.uomController,
+    required this.conversionFactorController,
+    required this.autoManagedStockRow,
+  });
+
+  final TextEditingController uomController;
+  final TextEditingController conversionFactorController;
+  bool autoManagedStockRow;
+
+  void dispose() {
+    uomController.dispose();
+    conversionFactorController.dispose();
+  }
+}
+
+class _ItemUomRowCard extends StatelessWidget {
+  const _ItemUomRowCard({
+    required this.row,
+    required this.uomOptions,
+    required this.onChanged,
+    this.onRemove,
+  });
+
+  final _ItemUomRowDraft row;
+  final List<String> uomOptions;
+  final VoidCallback onChanged;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final bool isManagedStockRow = row.autoManagedStockRow;
+
+    final Widget uomField = isManagedStockRow
+        ? AppHoverClearTextFormField(
+            controller: row.uomController,
+            readOnly: true,
+            decoration: const InputDecoration(
+              hintText: 'Unit of measure',
+            ),
+          )
+        : _SearchableMenuField(
+            controller: row.uomController,
+            hintText: 'Select unit of measure',
+            options: uomOptions,
+            showTrailingIcon: false,
+            onSelected: (_) => onChanged(),
+          );
+
+    final Widget conversionField = AppHoverClearTextFormField(
+      controller: row.conversionFactorController,
+      readOnly: isManagedStockRow,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        hintText: isManagedStockRow ? '1.0' : 'e.g. 12',
+      ),
+      onChanged: (_) => onChanged(),
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Text(
+                isManagedStockRow ? 'Stock UOM' : 'Conversion Row',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (isManagedStockRow) ...<Widget>[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Fixed 1.0',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+              const Spacer(),
+              if (onRemove != null)
+                IconButton(
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  tooltip: 'Remove UOM row',
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final bool compact = constraints.maxWidth < 420;
+              if (compact) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const _FieldLabel(label: 'UOM *'),
+                    uomField,
+                    const SizedBox(height: 12),
+                    const _FieldLabel(label: 'Conversion Factor *'),
+                    conversionField,
+                  ],
+                );
+              }
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const _FieldLabel(label: 'UOM *'),
+                        uomField,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const _FieldLabel(label: 'Conversion Factor *'),
+                        conversionField,
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -957,7 +1529,7 @@ class _StepperNumberField extends StatelessWidget {
             icon: const Icon(Icons.remove_rounded),
           ),
           Expanded(
-            child: TextFormField(
+            child: AppHoverClearTextFormField(
               controller: controller,
               textAlign: TextAlign.center,
               keyboardType: const TextInputType.numberWithOptions(

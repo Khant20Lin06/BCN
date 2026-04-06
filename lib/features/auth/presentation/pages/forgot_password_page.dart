@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../core/widgets/hover_clear_suffix.dart';
 import '../controllers/auth_controller.dart';
 import '../widgets/bcn_logo_mark.dart';
 
@@ -100,7 +101,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                         key: _formKey,
                         child: Column(
                           children: <Widget>[
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
                               decoration: InputDecoration(

@@ -268,7 +268,7 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
                           ),
                           const SizedBox(height: 14),
                           _FieldLabel(label: 'Email *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             decoration: const InputDecoration(
@@ -283,7 +283,7 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
                           ),
                           const SizedBox(height: 14),
                           _FieldLabel(label: 'First Name *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _firstNameController,
                             decoration: const InputDecoration(
                               hintText: 'First name',
@@ -297,7 +297,7 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
                           ),
                           const SizedBox(height: 14),
                           _FieldLabel(label: 'Last Name'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _lastNameController,
                             decoration: const InputDecoration(
                               hintText: 'Last name',
@@ -305,7 +305,7 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
                           ),
                           const SizedBox(height: 14),
                           _FieldLabel(label: 'Username'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _usernameController,
                             decoration: const InputDecoration(
                               hintText: 'Optional username',
@@ -317,7 +317,7 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
                                 ? 'New Password (optional)'
                                 : 'Password (optional)',
                           ),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _passwordController,
                             obscureText: _obscurePassword,
                             decoration: InputDecoration(

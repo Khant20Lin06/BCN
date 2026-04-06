@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../data/datasources/brand_remote_ds.dart';
 import '../../domain/entities/brand_entity.dart';
 import '../state/brands_state.dart';
@@ -104,10 +104,7 @@ class BrandsController extends StateNotifier<BrandsState> {
   }
 
   Failure _toFailure(Object error) {
-    if (error is Failure) {
-      return error;
-    }
-    return mapExceptionToFailure(error);
+    return toUserVisibleFailure(error);
   }
 
   @override

@@ -157,6 +157,11 @@ class PosProfileDetailPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
+                      label: 'Default Stock UOM',
+                      value: posProfile.defaultStockUom,
+                    ),
+                    const SizedBox(height: 14),
+                    _ReadOnlyField(
                       label: 'Price List',
                       value: posProfile.priceList,
                     ),

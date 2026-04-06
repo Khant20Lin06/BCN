@@ -3,35 +3,47 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../items/domain/entities/item_batch_option.dart';
+import '../../../items/domain/entities/item_uom_row.dart';
+import '../../../items/domain/entities/item_transaction_meta.dart';
+import '../../../items/domain/utils/item_uom_support.dart';
 import '../../../items/presentation/pages/item_scan_page.dart';
 import '../../../pos_profiles/domain/entities/pos_profile_entity.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/sales_invoices_controller.dart';
 
+part 'sales_invoice_form_models.dart';
+part 'sales_invoice_form_line_section.dart';
+
 class SalesInvoiceFormPage extends ConsumerStatefulWidget {
   const SalesInvoiceFormPage({
     super.key,
     this.salesInvoiceId,
     this.amendedFromInvoiceId,
+    this.returnAgainstInvoiceId,
   });
 
   final String? salesInvoiceId;
   final String? amendedFromInvoiceId;
+  final String? returnAgainstInvoiceId;
 
   bool get isEdit => salesInvoiceId != null;
   bool get isAmend =>
       salesInvoiceId == null &&
       (amendedFromInvoiceId?.trim().isNotEmpty ?? false);
+  bool get isReturn =>
+      salesInvoiceId == null &&
+      (returnAgainstInvoiceId?.trim().isNotEmpty ?? false);
 
   @override
   ConsumerState<SalesInvoiceFormPage> createState() =>
@@ -58,8 +70,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   List<String> _modeOfPaymentOptions = const <String>[];
   Map<String, String> _priceListCurrencyMap = const <String, String>{};
   List<SalesInvoiceItemOption> _itemOptions = const <SalesInvoiceItemOption>[];
-  bool _itemOptionsLoading = false;
-  bool _itemOptionsLoadedOnce = false;
   final List<_SalesInvoiceLineDraft> _lines = <_SalesInvoiceLineDraft>[];
   DoctypeLiveRefreshBinding? _liveRefreshBinding;
 
@@ -76,6 +86,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   bool _suspendDirtyTracking = false;
   String? _errorMessage;
   int? _loadedDocstatus;
+  String? _returnAgainstValue;
+  bool _returnSourceEligible = true;
 
   @override
   void initState() {
@@ -89,9 +101,9 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     _modeOfPaymentController = TextEditingController();
     _grandTotalController = TextEditingController();
 
-    _postingDateController.text = DateFormat(
-      'yyyy-MM-dd',
-    ).format(DateTime.now());
+    _postingDateController.text = AppDateFormat.formatDisplayDate(
+      DateTime.now(),
+    );
     final _SalesInvoiceLineDraft initialLine = _SalesInvoiceLineDraft();
     _lines.add(initialLine);
     _attachDirtyListeners();
@@ -122,7 +134,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     super.didUpdateWidget(oldWidget);
     final bool routeChanged =
         oldWidget.salesInvoiceId != widget.salesInvoiceId ||
-        oldWidget.amendedFromInvoiceId != widget.amendedFromInvoiceId;
+        oldWidget.amendedFromInvoiceId != widget.amendedFromInvoiceId ||
+        oldWidget.returnAgainstInvoiceId != widget.returnAgainstInvoiceId;
     if (!routeChanged) {
       return;
     }
@@ -150,6 +163,9 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       line.itemCodeController,
       line.qtyController,
       line.rateController,
+      line.batchNoController,
+      line.serialNoController,
+      line.expiryDateController,
     ]) {
       controller.addListener(_markDirty);
     }
@@ -160,6 +176,13 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       return;
     }
     _hasLocalChanges = true;
+  }
+
+  void _applyState(VoidCallback updates) {
+    if (!mounted) {
+      return;
+    }
+    setState(updates);
   }
 
   Future<void> _attachLiveRefreshBinding() async {
@@ -190,7 +213,11 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
 
   Future<void> _initialize() async {
     _suspendDirtyTracking = true;
-    _itemOptionsLoadedOnce = false;
+    if (mounted) {
+      setState(() {
+        _loading = true;
+      });
+    }
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
     );
@@ -205,6 +232,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     List<String> warehouseOptions = const <String>[];
     List<String> modeOfPaymentOptions = const <String>[];
     Map<String, String> priceListCurrencyMap = const <String, String>{};
+    List<SalesInvoiceItemOption> initialItemOptions =
+        const <SalesInvoiceItemOption>[];
 
     String id = '';
     String customer = '';
@@ -216,16 +245,18 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     bool isPos = false;
     String paymentMode = '';
     String grandTotal = '';
+    String returnAgainst = widget.returnAgainstInvoiceId?.trim() ?? '';
+    bool returnSourceEligible = true;
     int? loadedDocstatus;
     List<_SalesInvoiceLineDraft> loadedLines = <_SalesInvoiceLineDraft>[
-      _SalesInvoiceLineDraft(),
+      _SalesInvoiceLineDraft(qty: widget.isReturn ? '-1' : '1'),
     ];
 
     final List<Object?> bootstrapResults = await Future.wait<Object?>(
       <Future<Object?>>[
         () async {
           try {
-            return await controller.fetchCustomerOptions();
+            return await controller.fetchInitialCustomerOptions();
           } catch (_) {
             return null;
           }
@@ -267,10 +298,22 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         }(),
         () async {
           try {
-            if (widget.isEdit || widget.isAmend) {
+            return await _loadInitialItemOptions(controller);
+          } catch (error) {
+            return _SalesInvoiceItemOptionsLoadResult(
+              const <SalesInvoiceItemOption>[],
+              _describeItemOptionsError(error),
+            );
+          }
+        }(),
+        () async {
+          try {
+            if (widget.isEdit || widget.isAmend || widget.isReturn) {
               final String sourceInvoiceId = widget.isEdit
                   ? widget.salesInvoiceId!
-                  : widget.amendedFromInvoiceId!;
+                  : widget.isAmend
+                  ? widget.amendedFromInvoiceId!
+                  : widget.returnAgainstInvoiceId!;
               return await controller.getSalesInvoiceDetail(sourceInvoiceId);
             }
             if (username.isNotEmpty) {
@@ -299,8 +342,14 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         bootstrapResults[4] as List<String>? ?? const <String>[];
     modeOfPaymentOptions =
         bootstrapResults[5] as List<String>? ?? const <String>[];
+    final Object? itemOptionsBootstrap = bootstrapResults[6];
+    if (itemOptionsBootstrap is _SalesInvoiceItemOptionsLoadResult) {
+      initialItemOptions = itemOptionsBootstrap.options;
+    } else {
+      initialItemOptions = const <SalesInvoiceItemOption>[];
+    }
 
-    final Object? documentBootstrap = bootstrapResults[6];
+    final Object? documentBootstrap = bootstrapResults[7];
     if (documentBootstrap is SalesInvoiceEntity) {
       try {
         final SalesInvoiceEntity invoice = documentBootstrap;
@@ -311,7 +360,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         customer = invoice.customer.trim();
         postingDate = invoice.postingDate == null
             ? ''
-            : DateFormat('yyyy-MM-dd').format(invoice.postingDate!);
+            : AppDateFormat.formatDisplayDate(invoice.postingDate!);
         currency = invoice.currency.trim();
         priceList = invoice.priceList.trim();
         sourceWarehouse = invoice.sourceWarehouse.trim();
@@ -319,16 +368,35 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         isPos = invoice.isPos;
         paymentMode = invoice.paymentMode.trim();
         grandTotal = invoice.grandTotal.toStringAsFixed(2);
+        returnAgainst = widget.isReturn
+            ? invoice.id
+            : invoice.returnAgainst.trim();
+        if (widget.isReturn && !invoice.canCreateReturn) {
+          returnSourceEligible = false;
+          errorMessage =
+              'Return is not allowed for this Sales Invoice because a credit note has already been issued.';
+        }
 
         if (invoice.items.isNotEmpty) {
           loadedLines = invoice.items
               .map(
                 (line) => _SalesInvoiceLineDraft(
                   itemCode: line.itemCode,
-                  qty: NumberDisplay.decimal(line.qty),
+                  itemLabel: line.itemCode,
+                  qty: NumberDisplay.decimal(
+                    widget.isReturn ? -line.qty.abs() : line.qty,
+                  ),
                   rate: line.rate == null
                       ? ''
                       : NumberDisplay.decimal(line.rate),
+                  warehouse: line.warehouse,
+                  uom: line.uom,
+                  conversionFactor: line.conversionFactor,
+                  batchNo: line.batchNo,
+                  serialNo: line.serialNo,
+                  expiryDate: line.expiryDate == null
+                      ? ''
+                      : AppDateFormat.formatDisplayDate(line.expiryDate!),
                 ),
               )
               .toList(growable: false);
@@ -343,7 +411,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       sourceWarehouse = documentBootstrap.warehouse.trim();
       paymentMode = documentBootstrap.modeOfPayment.trim();
       isPos = paymentMode.isNotEmpty;
-    } else if ((widget.isEdit || widget.isAmend) && documentBootstrap != null) {
+    } else if ((widget.isEdit || widget.isAmend || widget.isReturn) &&
+        documentBootstrap != null) {
       errorMessage = documentBootstrap.toString();
     }
 
@@ -398,7 +467,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       _warehouseOptions = mergedWarehouseOptions;
       _modeOfPaymentOptions = mergedModeOfPaymentOptions;
       _priceListCurrencyMap = priceListCurrencyMap;
-      _itemOptions = _mergeItemOptionsWithLines(_itemOptions, loadedLines);
+      _itemOptions = _mergeItemOptionsWithLines(initialItemOptions, loadedLines);
 
       if (widget.isEdit && errorMessage == null) {
         _nameController.text = id;
@@ -417,6 +486,14 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         _sourceWarehouseController.text = sourceWarehouse;
         _modeOfPaymentController.text = paymentMode;
         _grandTotalController.text = grandTotal;
+      } else if (widget.isReturn && errorMessage == null) {
+        _customerController.text = customer;
+        _postingDateController.text = postingDate;
+        _currencyController.text = currency;
+        _priceListController.text = priceList;
+        _sourceWarehouseController.text = sourceWarehouse;
+        _modeOfPaymentController.text = paymentMode;
+        _grandTotalController.text = grandTotal;
       } else if (!widget.isEdit) {
         _customerController.text = customer;
         _currencyController.text = currency;
@@ -424,7 +501,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         _sourceWarehouseController.text = sourceWarehouse;
         _modeOfPaymentController.text = paymentMode;
       }
-      if ((widget.isEdit || widget.isAmend) &&
+      if ((widget.isEdit || widget.isAmend || widget.isReturn) &&
           _customerController.text.trim().isEmpty &&
           _customerOptions.isNotEmpty) {
         _customerController.text = _customerOptions.first.value;
@@ -440,12 +517,12 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       _syncCurrencyWithSelectedPriceList(
         force: _currencyController.text.trim().isEmpty,
       );
-      if ((widget.isEdit || widget.isAmend) &&
+      if ((widget.isEdit || widget.isAmend || widget.isReturn) &&
           _sourceWarehouseController.text.trim().isEmpty &&
           _warehouseOptions.isNotEmpty) {
         _sourceWarehouseController.text = _warehouseOptions.first;
       }
-      if ((widget.isEdit || widget.isAmend) &&
+      if ((widget.isEdit || widget.isAmend || widget.isReturn) &&
           isPos &&
           _modeOfPaymentController.text.trim().isEmpty &&
           _modeOfPaymentOptions.isNotEmpty) {
@@ -473,12 +550,15 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       _isPos = isPos;
       _errorMessage = errorMessage;
       _loadedDocstatus = loadedDocstatus;
+      _returnAgainstValue = returnAgainst.trim().isEmpty ? null : returnAgainst;
+      _returnSourceEligible = returnSourceEligible;
       _loading = false;
       _hasLocalChanges = false;
     });
 
-    unawaited(_ensureItemOptionsLoaded());
     try {
+      await _hydrateAllLineUoms();
+      await _refreshAllLineBatchOptions();
       await _hydrateAllLineRates(force: !widget.isEdit && !widget.isAmend);
     } finally {
       _hasLocalChanges = false;
@@ -487,54 +567,240 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     await _attachLiveRefreshBinding();
   }
 
-  Future<void> _ensureItemOptionsLoaded({bool force = false}) async {
-    if (!mounted) {
+  Future<_SalesInvoiceItemOptionsLoadResult> _loadInitialItemOptions(
+    SalesInvoicesController controller,
+  ) async {
+    try {
+      final List<SalesInvoiceItemOption> initial =
+          await controller.fetchInitialItemOptions();
+      if (initial.isNotEmpty) {
+        return _SalesInvoiceItemOptionsLoadResult(initial, null);
+      }
+    } catch (error) {
+      return _SalesInvoiceItemOptionsLoadResult(
+        const <SalesInvoiceItemOption>[],
+        _describeItemOptionsError(error),
+      );
+    }
+
+    try {
+      final List<SalesInvoiceItemOption> fallback = await controller
+          .fetchItemOptions(query: '');
+      if (fallback.isNotEmpty) {
+        return _SalesInvoiceItemOptionsLoadResult(fallback, null);
+      }
+    } catch (error) {
+      return _SalesInvoiceItemOptionsLoadResult(
+        const <SalesInvoiceItemOption>[],
+        _describeItemOptionsError(error),
+      );
+    }
+
+    return const _SalesInvoiceItemOptionsLoadResult(
+      <SalesInvoiceItemOption>[],
+      null,
+    );
+  }
+
+  String _describeItemOptionsError(Object error) {
+    if (error is Failure) {
+      return error.message;
+    }
+    final String raw = error.toString().trim();
+    if (raw.isEmpty) {
+      return 'Failed to load items. Check your connection and try again.';
+    }
+    return raw.startsWith('Exception: ')
+        ? raw.substring('Exception: '.length).trim()
+        : raw;
+  }
+
+  Future<List<AppMenuEntry>> _searchSalesItemEntries(String query) async {
+    final SalesInvoicesController controller = ref.read(
+      salesInvoicesControllerProvider.notifier,
+    );
+    try {
+      final List<SalesInvoiceItemOption> options = query.trim().isEmpty
+          ? await controller.fetchInitialItemOptions()
+          : await controller.fetchItemOptions(query: query);
+      if (!mounted) {
+        return const <AppMenuEntry>[];
+      }
+      setState(() {
+        _itemOptions = _mergeItemOptionsWithLines(options, _lines);
+      });
+      return options
+          .map(
+            (SalesInvoiceItemOption option) =>
+                AppMenuEntry(value: option.value, label: option.label),
+          )
+          .toList(growable: false);
+    } catch (_) {
+      return const <AppMenuEntry>[];
+    }
+  }
+
+  Future<List<AppMenuEntry>> _searchSalesCustomerEntries(String query) async {
+    final SalesInvoicesController controller = ref.read(
+      salesInvoicesControllerProvider.notifier,
+    );
+    try {
+      final List<SalesInvoiceCustomerOption> options = query.trim().isEmpty
+          ? await controller.fetchInitialCustomerOptions()
+          : await controller.searchCustomerOptions(query: query);
+      if (!mounted) {
+        return const <AppMenuEntry>[];
+      }
+      final String currentCustomer =
+          (_selectedCustomer ?? _customerController.text).trim();
+      setState(() {
+        _customerOptions = _mergeCustomerOptionsWithCurrent(
+          options,
+          currentCustomer,
+        );
+      });
+      return options
+          .map(
+            (SalesInvoiceCustomerOption option) =>
+                AppMenuEntry(value: option.value, label: option.label),
+          )
+          .toList(growable: false);
+    } catch (_) {
+      return const <AppMenuEntry>[];
+    }
+  }
+
+  String _normalizedSourceWarehouse() {
+    return _sourceWarehouseController.text.trim();
+  }
+
+  String _normalizedPostingDate() {
+    return AppDateFormat.toServerDateString(
+      _postingDateController.text.trim(),
+    );
+  }
+
+  double _resolvedLineQtyForBatchLookup(_SalesInvoiceLineDraft line) {
+    return (_parseNullableAmount(line.qtyController.text) ?? 0).abs();
+  }
+
+  void _applyBatchSelection(
+    _SalesInvoiceLineDraft line,
+    ItemBatchOption option, {
+    bool overwriteBatch = true,
+    bool overwriteExpiry = true,
+  }) {
+    if (overwriteBatch) {
+      line.batchNoController.text = option.batchNo;
+    }
+    if (line.hasExpiryDate && overwriteExpiry) {
+      final DateTime? expiryDate = option.expiryDate;
+      line.expiryDateController.text = expiryDate == null
+          ? ''
+          : AppDateFormat.formatDisplayDate(expiryDate);
+    }
+  }
+
+  Future<void> _refreshAllLineBatchOptions() async {
+    final List<Future<void>> refreshes = _lines
+        .map(_refreshLineBatchOptions)
+        .toList(growable: false);
+    await Future.wait<void>(refreshes);
+  }
+
+  Future<void> _refreshLineBatchOptions(_SalesInvoiceLineDraft line) async {
+    if (!mounted || !_lines.contains(line)) {
       return;
     }
-    if (_itemOptionsLoading) {
-      return;
-    }
-    if (!force && (_itemOptionsLoadedOnce || _itemOptions.isNotEmpty)) {
+    if (widget.isReturn || !line.hasBatchNo) {
+      setState(() {
+        line.batchOptionsLoading = false;
+        line.batchOptions = const <ItemBatchOption>[];
+      });
       return;
     }
 
+    final String itemCode = _lineItemCode(line);
+    final String warehouse = _normalizedSourceWarehouse();
+    final String postingDate = _normalizedPostingDate();
+    final double qty = _resolvedLineQtyForBatchLookup(line);
+
+    if (itemCode.isEmpty || warehouse.isEmpty || postingDate.isEmpty || qty <= 0) {
+      setState(() {
+        line.batchOptionsLoading = false;
+        line.batchOptions = const <ItemBatchOption>[];
+      });
+      return;
+    }
+
+    final int requestId = ++line.batchOptionsRequestId;
     setState(() {
-      _itemOptionsLoading = true;
+      line.batchOptionsLoading = true;
     });
 
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
     );
-
     try {
-      final List<SalesInvoiceItemOption> itemOptions =
-          await controller.fetchItemOptions();
-      if (!mounted) {
+      final List<ItemBatchOption> options = await controller.fetchValidBatchOptions(
+        itemCode: itemCode,
+        warehouse: warehouse,
+        postingDate: postingDate,
+        qty: qty,
+      );
+      if (!mounted ||
+          !_lines.contains(line) ||
+          line.batchOptionsRequestId != requestId) {
         return;
       }
+
       setState(() {
-        _itemOptions = _mergeItemOptionsWithLines(itemOptions, _lines);
-        _itemOptionsLoadedOnce = true;
+        line.batchOptionsLoading = false;
+        line.batchOptions = List<ItemBatchOption>.unmodifiable(options);
+        final String currentBatch = line.batchNoController.text.trim();
+        if (options.length == 1) {
+          _applyBatchSelection(line, options.first);
+          return;
+        }
+        if (currentBatch.isNotEmpty) {
+          final ItemBatchOption? matched = options
+              .cast<ItemBatchOption?>()
+              .firstWhere(
+                (ItemBatchOption? option) => option?.batchNo == currentBatch,
+                orElse: () => null,
+              );
+          if (matched != null) {
+            _applyBatchSelection(
+              line,
+              matched,
+              overwriteBatch: false,
+              overwriteExpiry: true,
+            );
+            return;
+          }
+          line.batchNoController.clear();
+          if (line.hasExpiryDate) {
+            line.expiryDateController.clear();
+          }
+        }
       });
     } catch (_) {
-      if (!mounted) {
+      if (!mounted ||
+          !_lines.contains(line) ||
+          line.batchOptionsRequestId != requestId) {
         return;
       }
       setState(() {
-        _itemOptionsLoadedOnce = true;
+        line.batchOptionsLoading = false;
+        line.batchOptions = const <ItemBatchOption>[];
       });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _itemOptionsLoading = false;
-        });
-      }
     }
   }
 
   Future<void> _pickPostingDate() async {
     final DateTime initialDate =
-        DateTime.tryParse(_postingDateController.text.trim()) ?? DateTime.now();
+        AppDateFormat.parseFlexibleDate(_postingDateController.text.trim()) ??
+        DateTime.now();
 
     final DateTime? selectedDate = await showDatePicker(
       context: context,
@@ -548,9 +814,34 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     }
 
     setState(() {
-      _postingDateController.text = DateFormat(
-        'yyyy-MM-dd',
-      ).format(selectedDate);
+      _postingDateController.text = AppDateFormat.formatDisplayDate(
+        selectedDate,
+      );
+    });
+    _markDirty();
+    unawaited(_refreshAllLineBatchOptions());
+  }
+
+  Future<void> _pickLineExpiryDate(_SalesInvoiceLineDraft line) async {
+    final DateTime initialDate =
+        AppDateFormat.parseFlexibleDate(line.expiryDateController.text.trim()) ??
+        DateTime.now();
+
+    final DateTime? selectedDate = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+
+    if (!mounted || selectedDate == null) {
+      return;
+    }
+
+    setState(() {
+      line.expiryDateController.text = AppDateFormat.formatDisplayDate(
+        selectedDate,
+      );
     });
     _markDirty();
   }
@@ -558,13 +849,11 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   void _addItemLine() {
     late final _SalesInvoiceLineDraft draft;
     setState(() {
-      draft = _SalesInvoiceLineDraft();
+      draft = _SalesInvoiceLineDraft(qty: widget.isReturn ? '-1' : '1');
       _attachLineDirtyListeners(draft);
       _lines.add(draft);
     });
     _markDirty();
-    unawaited(_ensureItemOptionsLoaded());
-    unawaited(_hydrateLineRate(draft, force: true));
   }
 
   void _removeItemLine(int index) {
@@ -577,6 +866,318 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       removed.dispose();
     });
     _markDirty();
+  }
+
+  Future<void> _hydrateAllLineUoms() async {
+    final List<String> itemCodes = _lines
+        .map(_lineItemCode)
+        .where((String value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (itemCodes.isEmpty) {
+      return;
+    }
+
+    final SalesInvoicesController controller = ref.read(
+      salesInvoicesControllerProvider.notifier,
+    );
+    final List<MapEntry<String, ItemTransactionMeta>> resolved =
+        await Future.wait<MapEntry<String, ItemTransactionMeta>>(
+          itemCodes.map((String itemCode) async {
+            try {
+              final ItemTransactionMeta meta =
+                  await controller.fetchItemTransactionMeta(itemCode);
+              return MapEntry<String, ItemTransactionMeta>(itemCode, meta);
+            } catch (_) {
+              return MapEntry<String, ItemTransactionMeta>(
+                itemCode,
+                _fallbackTransactionMetaForItem(itemCode),
+              );
+            }
+          }),
+        );
+    if (!mounted) {
+      return;
+    }
+
+    final Map<String, ItemTransactionMeta> metaByItem =
+        <String, ItemTransactionMeta>{
+          for (final MapEntry<String, ItemTransactionMeta> entry in resolved)
+            entry.key: entry.value,
+        };
+
+    setState(() {
+      for (final _SalesInvoiceLineDraft line in _lines) {
+        final String itemCode = _lineItemCode(line);
+        if (itemCode.isEmpty) {
+          continue;
+        }
+        _applyFetchedItemMeta(
+          line,
+          metaByItem[itemCode] ??
+              _fallbackTransactionMetaForItem(itemCode, line: line),
+        );
+      }
+    });
+  }
+
+  Future<void> _applyItemSelection(
+    _SalesInvoiceLineDraft line,
+    String itemCode, {
+    String? preferredLabel,
+    String? preferredUom,
+    double? preferredConversionFactor,
+    bool forceRateHydrate = false,
+  }) async {
+    final String normalizedItemCode = itemCode.trim();
+    if (normalizedItemCode.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        line.selectedItemCode = null;
+        line.selectedItemLabel = null;
+        line.itemCodeController.clear();
+        line.uomRows = const <ItemUomRow>[];
+        line.selectedUom = null;
+        line.conversionFactor = 1;
+        line.hasBatchNo = false;
+        line.hasSerialNo = false;
+        line.hasExpiryDate = false;
+        _clearLineTracking(line);
+        if (forceRateHydrate) {
+          line.rateController.clear();
+        }
+      });
+      return;
+    }
+
+    final bool itemChanged = _lineItemCode(line) != normalizedItemCode;
+
+    if (mounted) {
+      setState(() {
+        line.selectedItemCode = normalizedItemCode;
+        line.selectedItemLabel =
+            (preferredLabel ?? normalizedItemCode).trim().isEmpty
+            ? normalizedItemCode
+            : (preferredLabel ?? normalizedItemCode).trim();
+        line.itemCodeController.text = normalizedItemCode;
+        if (itemChanged) {
+          _clearLineTracking(line);
+        }
+        _applyFetchedItemMeta(
+          line,
+          _fallbackTransactionMetaForItem(normalizedItemCode, line: line),
+          preferredUom: preferredUom,
+          preferredConversionFactor: preferredConversionFactor,
+        );
+      });
+    }
+
+    final SalesInvoicesController controller = ref.read(
+      salesInvoicesControllerProvider.notifier,
+    );
+    try {
+      final ItemTransactionMeta meta = await controller.fetchItemTransactionMeta(
+        normalizedItemCode,
+      );
+      if (!mounted || !_lines.contains(line)) {
+        return;
+      }
+      setState(() {
+        _applyFetchedItemMeta(
+          line,
+          meta,
+          preferredUom: preferredUom,
+          preferredConversionFactor: preferredConversionFactor,
+        );
+      });
+    } catch (_) {
+      // Keep the seeded stock UOM fallback when the remote fetch fails.
+    }
+
+    await _refreshLineBatchOptions(line);
+    await _hydrateLineRate(line, force: forceRateHydrate);
+  }
+
+  void _applyFetchedItemMeta(
+    _SalesInvoiceLineDraft line,
+    ItemTransactionMeta meta, {
+    String? preferredUom,
+    double? preferredConversionFactor,
+  }) {
+    _applyFetchedUomRows(
+      line,
+      meta.uomRows,
+      preferredUom: preferredUom,
+      preferredConversionFactor: preferredConversionFactor,
+    );
+    line.hasBatchNo =
+        meta.hasBatchNo || line.batchNoController.text.trim().isNotEmpty;
+    line.hasSerialNo =
+        meta.hasSerialNo || line.serialNoController.text.trim().isNotEmpty;
+    line.hasExpiryDate =
+        meta.hasExpiryDate || line.expiryDateController.text.trim().isNotEmpty;
+    if (!line.hasBatchNo) {
+      line.batchNoController.clear();
+      line.batchOptions = const <ItemBatchOption>[];
+      line.batchOptionsLoading = false;
+    }
+    if (!line.hasSerialNo) {
+      line.serialNoController.clear();
+    }
+    if (!line.hasExpiryDate) {
+      line.expiryDateController.clear();
+    }
+  }
+
+  void _applyFetchedUomRows(
+    _SalesInvoiceLineDraft line,
+    List<ItemUomRow> rows, {
+    String? preferredUom,
+    double? preferredConversionFactor,
+  }) {
+    final List<ItemUomRow> mergedRows = mergeItemUomRows(
+      rows,
+      currentUom: preferredUom ?? line.selectedUom,
+      currentConversionFactor:
+          preferredConversionFactor ?? line.conversionFactor,
+    );
+    final String resolvedUom = resolveSelectedItemUom(
+      mergedRows,
+      preferredUom: preferredUom ?? line.selectedUom,
+    );
+
+    line.uomRows = mergedRows;
+    line.selectedUom = resolvedUom.isEmpty ? null : resolvedUom;
+    line.conversionFactor = resolveItemConversionFactor(
+      mergedRows,
+      line.selectedUom,
+      fallback:
+          (preferredConversionFactor != null && preferredConversionFactor > 0)
+          ? preferredConversionFactor
+          : 1,
+    );
+  }
+
+  List<ItemUomRow> _fallbackUomRowsForItem(String itemCode) {
+    final String normalizedItemCode = itemCode.trim();
+    if (normalizedItemCode.isEmpty) {
+      return const <ItemUomRow>[];
+    }
+    final SalesInvoiceItemOption? option = _itemOptions
+        .cast<SalesInvoiceItemOption?>()
+        .firstWhere(
+          (SalesInvoiceItemOption? value) =>
+              value?.itemCode.trim() == normalizedItemCode ||
+              value?.value.trim() == normalizedItemCode,
+          orElse: () => null,
+        );
+    final String stockUom = (option?.stockUom ?? '').trim();
+    if (stockUom.isEmpty) {
+      return const <ItemUomRow>[];
+    }
+    return <ItemUomRow>[ItemUomRow(uom: stockUom, conversionFactor: 1)];
+  }
+
+  ItemTransactionMeta _fallbackTransactionMetaForItem(
+    String itemCode, {
+    _SalesInvoiceLineDraft? line,
+  }) {
+    return ItemTransactionMeta(
+      itemCode: itemCode.trim(),
+      uomRows: _fallbackUomRowsForItem(itemCode),
+      hasBatchNo:
+          line?.hasBatchNo == true ||
+          (line?.batchNoController.text.trim().isNotEmpty ?? false),
+      hasSerialNo:
+          line?.hasSerialNo == true ||
+          (line?.serialNoController.text.trim().isNotEmpty ?? false),
+      hasExpiryDate:
+          line?.hasExpiryDate == true ||
+          (line?.expiryDateController.text.trim().isNotEmpty ?? false),
+    );
+  }
+
+  void _clearLineTracking(_SalesInvoiceLineDraft line) {
+    line.batchOptionsRequestId++;
+    line.batchOptions = const <ItemBatchOption>[];
+    line.batchOptionsLoading = false;
+    line.batchNoController.clear();
+    line.serialNoController.clear();
+    line.expiryDateController.clear();
+  }
+
+  String _lineItemCode(_SalesInvoiceLineDraft line) {
+    return (line.selectedItemCode ?? line.itemCodeController.text).trim();
+  }
+
+  double? _resolveRateForUom(
+    Map<String, double>? ratesByUom,
+    String? uom, {
+    Iterable<ItemUomRow> uomRows = const <ItemUomRow>[],
+  }) {
+    if (ratesByUom == null || ratesByUom.isEmpty) {
+      return null;
+    }
+    final String normalizedUom = (uom ?? '').trim().toLowerCase();
+    final Map<String, double> normalizedRates = <String, double>{};
+    for (final MapEntry<String, double> entry in ratesByUom.entries) {
+      final String key = entry.key.trim().toLowerCase();
+      normalizedRates.putIfAbsent(key, () => entry.value);
+    }
+
+    final double? explicitRate = normalizedRates[normalizedUom];
+    if (normalizedUom.isNotEmpty && explicitRate != null) {
+      return explicitRate;
+    }
+    final double? selectedConversionFactor = _conversionFactorForUom(
+      uomRows,
+      normalizedUom,
+    );
+    if (selectedConversionFactor != null && selectedConversionFactor > 0) {
+      final double? defaultRate = normalizedRates[''];
+      if (defaultRate != null) {
+        return defaultRate * selectedConversionFactor;
+      }
+
+      for (final MapEntry<String, double> entry in normalizedRates.entries) {
+        final String sourceUom = entry.key.trim();
+        if (sourceUom.isEmpty) {
+          continue;
+        }
+        final double? sourceConversionFactor = _conversionFactorForUom(
+          uomRows,
+          sourceUom,
+        );
+        if (sourceConversionFactor == null || sourceConversionFactor <= 0) {
+          continue;
+        }
+        final double ratePerStockUom = entry.value / sourceConversionFactor;
+        return ratePerStockUom * selectedConversionFactor;
+      }
+    }
+
+    final double? defaultRate = normalizedRates[''];
+    if (defaultRate != null) {
+      return defaultRate;
+    }
+    return normalizedRates.values.first;
+  }
+
+  double? _conversionFactorForUom(
+    Iterable<ItemUomRow> uomRows,
+    String normalizedUom,
+  ) {
+    if (normalizedUom.isEmpty) {
+      return 1;
+    }
+    for (final ItemUomRow row in uomRows) {
+      if (row.uom.trim().toLowerCase() == normalizedUom) {
+        return row.conversionFactor > 0 ? row.conversionFactor : 1;
+      }
+    }
+    return null;
   }
 
   Future<void> _hydrateAllLineRates({bool force = false}) async {
@@ -598,7 +1199,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
     );
-    final Map<String, double> rates = await controller.fetchItemRateMap(
+    final Map<String, Map<String, double>> rates =
+        await controller.fetchItemRateMap(
       priceList: priceList,
       itemCodes: itemCodes,
     );
@@ -606,17 +1208,31 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       return;
     }
 
+    bool changed = false;
     for (final _SalesInvoiceLineDraft line in _lines) {
-      final String itemCode =
-          (line.selectedItemCode ?? line.itemCodeController.text).trim();
-      final double? rate = rates[itemCode];
+      final String itemCode = _lineItemCode(line);
+      final Map<String, double>? ratesByUom = rates[itemCode];
+      final double? rate = _resolveRateForUom(
+        ratesByUom,
+        line.selectedUom,
+        uomRows: line.uomRows,
+      );
       if (rate == null) {
+        if (force && ratesByUom != null && ratesByUom.isNotEmpty) {
+          line.rateController.clear();
+          changed = true;
+        }
         continue;
       }
       if (!force && line.rateController.text.trim().isNotEmpty) {
         continue;
       }
       line.rateController.text = NumberDisplay.decimal(rate);
+      changed = true;
+    }
+
+    if (mounted && changed) {
+      setState(() {});
     }
   }
 
@@ -624,8 +1240,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     _SalesInvoiceLineDraft line, {
     bool force = false,
   }) async {
-    final String itemCode =
-        (line.selectedItemCode ?? line.itemCodeController.text).trim();
+    final String itemCode = _lineItemCode(line);
     final String priceList = (_selectedPriceList ?? _priceListController.text)
         .trim();
     if (itemCode.isEmpty || priceList.isEmpty) {
@@ -635,7 +1250,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
     );
-    final Map<String, double> rates = await controller.fetchItemRateMap(
+    final Map<String, Map<String, double>> rates =
+        await controller.fetchItemRateMap(
       priceList: priceList,
       itemCodes: <String>[itemCode],
     );
@@ -643,8 +1259,18 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       return;
     }
 
-    final double? rate = rates[itemCode];
+    final Map<String, double>? ratesByUom = rates[itemCode];
+    final double? rate = _resolveRateForUom(
+      ratesByUom,
+      line.selectedUom,
+      uomRows: line.uomRows,
+    );
     if (rate == null) {
+      if (force && ratesByUom != null && ratesByUom.isNotEmpty) {
+        setState(() {
+          line.rateController.clear();
+        });
+      }
       return;
     }
     if (!force && line.rateController.text.trim().isNotEmpty) {
@@ -659,10 +1285,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     int index,
     _SalesInvoiceLineDraft line,
   ) async {
-    await _ensureItemOptionsLoaded();
-    if (!mounted) {
-      return;
-    }
     final String? scannedValue = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(builder: (_) => const ItemScanPage()),
     );
@@ -671,7 +1293,14 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     }
 
     final String normalized = scannedValue.trim();
-    final SalesInvoiceItemOption? matched = _findItemOptionByBarcode(normalized);
+    final SalesInvoicesController controller = ref.read(
+      salesInvoicesControllerProvider.notifier,
+    );
+    final SalesInvoiceItemOption? matched = await controller
+        .findItemOptionByBarcode(normalized);
+    if (!mounted) {
+      return;
+    }
     if (matched == null) {
       context.showAppError('No item found for barcode $normalized.');
       return;
@@ -679,21 +1308,30 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
 
     final bool appendBlankLine = index == _lines.length - 1;
     setState(() {
-      line.selectedItemCode = matched.itemCode;
-      line.itemCodeController.text = matched.itemCode;
+      _itemOptions = _mergeItemOptionsWithLines(
+        <SalesInvoiceItemOption>[matched, ..._itemOptions],
+        _lines,
+      );
       if ((line.qtyController.text.trim()).isEmpty ||
-          (_parseNullableAmount(line.qtyController.text) ?? 0) <= 0) {
-        line.qtyController.text = '1';
+          (_parseNullableAmount(line.qtyController.text) ?? 0) == 0) {
+        line.qtyController.text = widget.isReturn ? '-1' : '1';
       }
       if (appendBlankLine) {
-        final _SalesInvoiceLineDraft draft = _SalesInvoiceLineDraft();
+        final _SalesInvoiceLineDraft draft = _SalesInvoiceLineDraft(
+          qty: widget.isReturn ? '-1' : '1',
+        );
         _attachLineDirtyListeners(draft);
         _lines.add(draft);
       }
     });
     _markDirty();
 
-    await _hydrateLineRate(line, force: true);
+    await _applyItemSelection(
+      line,
+      matched.itemCode,
+      preferredLabel: matched.label,
+      forceRateHydrate: true,
+    );
   }
 
   Future<void> _save() async {
@@ -703,11 +1341,18 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       );
       return;
     }
+    if (widget.isReturn && !_returnSourceEligible) {
+      context.showAppError(
+        'Return is not allowed for this Sales Invoice because a credit note has already been issued.',
+      );
+      return;
+    }
 
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
+    final String normalizedWarehouse = _sourceWarehouseController.text.trim();
     final List<SalesInvoiceLineInput> lines = <SalesInvoiceLineInput>[];
     for (int i = 0; i < _lines.length; i++) {
       final _SalesInvoiceLineDraft line = _lines[i];
@@ -722,8 +1367,22 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         return;
       }
 
-      if (qty == null || qty <= 0) {
-        context.showAppError('Qty must be greater than 0 in line ${i + 1}.');
+      if (qty == null || qty == 0) {
+        context.showAppError('Qty must not be 0 in line ${i + 1}.');
+        return;
+      }
+
+      if (!widget.isReturn && qty < 0) {
+        context.showAppError(
+          'Qty must be greater than 0 in line ${i + 1}.',
+        );
+        return;
+      }
+
+      if (widget.isReturn && qty > 0) {
+        context.showAppError(
+          'Return qty must be negative in line ${i + 1}.',
+        );
         return;
       }
 
@@ -732,8 +1391,49 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         return;
       }
 
+      final String selectedUom = (line.selectedUom ?? '').trim();
+      if (selectedUom.isEmpty) {
+        context.showAppError('UOM is required in line ${i + 1}.');
+        return;
+      }
+
+      final String batchNo = line.batchNoController.text.trim();
+      if (line.hasBatchNo && batchNo.isEmpty) {
+        context.showAppError('Batch No is required in line ${i + 1}.');
+        return;
+      }
+
+      final String expiryDate = line.expiryDateController.text.trim();
+      if (expiryDate.isNotEmpty &&
+          AppDateFormat.parseFlexibleDate(expiryDate) == null) {
+        context.showAppError(
+          'Expiry Date must be valid in line ${i + 1}.',
+        );
+        return;
+      }
+
+      final double conversionFactor = resolveItemConversionFactor(
+        line.uomRows,
+        selectedUom,
+        fallback: line.conversionFactor,
+      );
+
       lines.add(
-        SalesInvoiceLineInput(itemCode: itemCode, qty: qty, rate: rate),
+        SalesInvoiceLineInput(
+          itemCode: itemCode,
+          qty: qty,
+          uom: selectedUom,
+          conversionFactor: conversionFactor,
+          rate: rate,
+          warehouse: widget.isReturn && line.warehouse.trim().isNotEmpty
+              ? line.warehouse.trim()
+              : normalizedWarehouse,
+          batchNo: batchNo,
+          serialNo: line.serialNoController.text.trim(),
+          expiryDate: expiryDate.isEmpty
+              ? null
+              : AppDateFormat.toServerDateString(expiryDate),
+        ),
       );
     }
 
@@ -742,9 +1442,17 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       return;
     }
 
-    final String normalizedWarehouse = _sourceWarehouseController.text.trim();
     if (normalizedWarehouse.isEmpty) {
-      context.showAppError('Source Warehouse is required.');
+      context.showAppError(
+        widget.isReturn
+            ? 'Target Warehouse is required.'
+            : 'Source Warehouse is required.',
+      );
+      return;
+    }
+
+    if (widget.isReturn && (_returnAgainstValue ?? '').trim().isEmpty) {
+      context.showAppError('Return Against invoice is required.');
       return;
     }
 
@@ -758,9 +1466,12 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         context.showAppError('Mode of Payment is required for POS invoices.');
         return;
       }
-      if (paymentAmount <= 0) {
+      if ((!widget.isReturn && paymentAmount <= 0) ||
+          (widget.isReturn && paymentAmount == 0)) {
         context.showAppError(
-          'Payment Amount must be greater than 0 for POS invoices.',
+          widget.isReturn
+              ? 'Payment Amount must not be 0 for POS return invoices.'
+              : 'Payment Amount must be greater than 0 for POS invoices.',
         );
         return;
       }
@@ -775,27 +1486,31 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       salesInvoicesControllerProvider.notifier,
     );
 
-    final SalesInvoiceStockValidationResult stockValidation =
-        await controller.validateStockAvailability(
-          warehouse: normalizedWarehouse,
-          lines: lines,
-        );
-    if (!mounted) {
-      return;
-    }
-    if (!stockValidation.isValid) {
-      setState(() {
-        _submitting = false;
-      });
-      context.showAppError(stockValidation.message ?? 'Insufficient stock.');
-      return;
+    if (!widget.isReturn) {
+      final SalesInvoiceStockValidationResult stockValidation =
+          await controller.validateStockAvailability(
+            warehouse: normalizedWarehouse,
+            lines: lines,
+          );
+      if (!mounted) {
+        return;
+      }
+      if (!stockValidation.isValid) {
+        setState(() {
+          _submitting = false;
+        });
+        context.showAppError(stockValidation.message ?? 'Insufficient stock.');
+        return;
+      }
     }
 
     final Failure? failure = widget.isEdit
         ? await controller.updateSalesInvoice(
             id: widget.salesInvoiceId!,
+            isReturn: widget.isReturn || (_returnAgainstValue ?? '').isNotEmpty,
+            returnAgainst: _returnAgainstValue,
             customer: _customerController.text,
-            postingDate: _postingDateController.text,
+            postingDate: _normalizedPostingDate(),
             currency: _currencyController.text,
             priceList: _priceListController.text,
             sourceWarehouse: normalizedWarehouse,
@@ -808,8 +1523,10 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         : await controller.createSalesInvoice(
             salesInvoiceId: _nameController.text,
             amendedFrom: widget.amendedFromInvoiceId,
+            isReturn: widget.isReturn,
+            returnAgainst: _returnAgainstValue,
             customer: _customerController.text,
-            postingDate: _postingDateController.text,
+            postingDate: _normalizedPostingDate(),
             currency: _currencyController.text,
             priceList: _priceListController.text,
             sourceWarehouse: normalizedWarehouse,
@@ -839,6 +1556,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
           ? 'Sales invoice saved as draft.'
           : widget.isAmend
           ? 'Amended sales invoice created and saved as draft.'
+          : widget.isReturn
+          ? 'Return sales invoice created and saved as draft.'
           : 'Sales invoice created and saved as draft.',
     );
     context.pop(true);
@@ -856,7 +1575,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     );
     final bool canSubmit = widget.isEdit
         ? baseCanSubmit && (_loadedDocstatus ?? 0) == 0
-        : baseCanSubmit;
+        : baseCanSubmit && (!widget.isReturn || _returnSourceEligible);
     final double previewGrandTotal = _invoicePreviewTotal();
     final String displayGrandTotal = _resolvedGrandTotalText(previewGrandTotal);
     final List<String> availableCurrencyOptions =
@@ -871,6 +1590,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
               ? 'Edit Sales Invoice'
               : widget.isAmend
               ? 'Amend Sales Invoice'
+              : widget.isReturn
+              ? 'Return Sales Invoice'
               : 'Create Sales Invoice',
           busy: isBusy,
           canSubmit: canSubmit,
@@ -925,61 +1646,67 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                         ? 'You have read-only permission for Sales Invoice.'
                                         : widget.isAmend
                                         ? 'You do not have permission to amend sales invoices.'
+                                        : widget.isReturn &&
+                                              !_returnSourceEligible
+                                        ? 'Return is not allowed for this Sales Invoice because a credit note has already been issued.'
+                                        : widget.isReturn
+                                        ? 'You do not have permission to create return sales invoices.'
                                         : 'You do not have permission to create sales invoices.',
                                   ),
                                 ),
+                              if (widget.isReturn &&
+                                  (_returnAgainstValue ?? '').trim().isNotEmpty)
+                                ...<Widget>[
+                                  const AppSectionTitle(
+                                    title: 'Return Details',
+                                  ),
+                                  const _FieldLabel(label: 'Series'),
+                                  AppHoverClearTextFormField(
+                                    initialValue: _returnAgainstValue,
+                                    readOnly: true,
+                                    decoration: const InputDecoration(),
+                                  ),
+                                  const SizedBox(height: 14),
+                                ],
                               const AppSectionTitle(title: 'Invoice Information'),
                               const _FieldLabel(label: 'Customer *'),
-                              if (_customerOptions.isNotEmpty)
-                                AppSearchableValueField(
-                                  value: _selectedCustomer,
-                                  hintText: 'Search customer name',
-                                  entries: _customerOptions
-                                      .map(
-                                        (SalesInvoiceCustomerOption option) =>
-                                            AppMenuEntry(
-                                              value: option.value,
-                                              label: option.label,
-                                            ),
-                                      )
-                                      .toList(growable: false),
-                                  validator: (String? value) {
-                                    if (value == null || value.trim().isEmpty) {
-                                      return 'Customer is required';
-                                    }
-                                    return null;
-                                  },
-                                  onSelected: (String? value) {
-                                    setState(() {
-                                      final String normalized =
-                                          (value ?? '').trim();
-                                      _selectedCustomer = normalized.isEmpty
-                                          ? null
-                                          : normalized;
-                                      _customerController.text = normalized;
-                                    });
-                                  },
-                                )
-                              else
-                                TextFormField(
-                                  controller: _customerController,
-                                  decoration: const InputDecoration(
-                                    hintText: 'Customer',
-                                  ),
-                                  validator: (String? value) {
-                                    if (value == null || value.trim().isEmpty) {
-                                      return 'Customer is required';
-                                    }
-                                    return null;
-                                  },
-                                ),
+                              AppSearchableValueField(
+                                value: _selectedCustomer,
+                                hintText: 'Search customer name',
+                                entries: _customerOptions
+                                    .map(
+                                      (SalesInvoiceCustomerOption option) =>
+                                          AppMenuEntry(
+                                            value: option.value,
+                                            label: option.label,
+                                          ),
+                                    )
+                                    .toList(growable: false),
+                                validator: (String? value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Customer is required';
+                                  }
+                                  return null;
+                                },
+                                onSelected: (String? value) {
+                                  setState(() {
+                                    final String normalized =
+                                        (value ?? '').trim();
+                                    _selectedCustomer = normalized.isEmpty
+                                        ? null
+                                        : normalized;
+                                    _customerController.text = normalized;
+                                  });
+                                },
+                                search: _searchSalesCustomerEntries,
+                              ),
                               const SizedBox(height: 14),
                               const _FieldLabel(label: 'Posting Date *'),
-                              TextFormField(
+                              AppHoverClearTextFormField(
                                 controller: _postingDateController,
                                 readOnly: true,
                                 decoration: InputDecoration(
-                                  hintText: 'YYYY-MM-DD',
+                                  hintText: AppDateFormat.currentFrappeDateFormat,
                                   suffixIcon: IconButton(
                                     onPressed: _pickPostingDate,
                                     icon: const Icon(
@@ -1020,7 +1747,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                   },
                                 )
                               else
-                                TextFormField(
+                                AppHoverClearTextFormField(
                                   controller: _currencyController,
                                   decoration: const InputDecoration(
                                     hintText: 'Currency',
@@ -1061,7 +1788,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                   },
                                 )
                               else
-                                TextFormField(
+                                AppHoverClearTextFormField(
                                   controller: _priceListController,
                                   decoration: const InputDecoration(
                                     hintText: 'Price List',
@@ -1088,11 +1815,17 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                   },
                                 ),
                               const SizedBox(height: 14),
-                              const _FieldLabel(label: 'Source Warehouse'),
+                              _FieldLabel(
+                                label: widget.isReturn
+                                    ? 'Target Warehouse'
+                                    : 'Source Warehouse',
+                              ),
                               if (_warehouseOptions.isNotEmpty)
                                 AppSearchableMenuField(
                                   controller: _sourceWarehouseController,
-                                  hintText: 'Search source warehouse',
+                                  hintText: widget.isReturn
+                                      ? 'Search target warehouse'
+                                      : 'Search source warehouse',
                                   options: _warehouseOptions,
                                   onSelected: (String? value) {
                                     setState(() {
@@ -1101,14 +1834,20 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                       _sourceWarehouseController.text =
                                           normalized;
                                     });
+                                    unawaited(_refreshAllLineBatchOptions());
                                   },
                                 )
                               else
-                                TextFormField(
+                                AppHoverClearTextFormField(
                                   controller: _sourceWarehouseController,
-                                  decoration: const InputDecoration(
-                                    hintText: 'Source Warehouse',
+                                  decoration: InputDecoration(
+                                    hintText: widget.isReturn
+                                        ? 'Target Warehouse'
+                                        : 'Source Warehouse',
                                   ),
+                                  onChanged: (_) {
+                                    unawaited(_refreshAllLineBatchOptions());
+                                  },
                                 ),
                               const SizedBox(height: 14),
                               const SizedBox(height: 20),
@@ -1150,11 +1889,11 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                 },
                               ),
                               const SizedBox(height: 12),
-                              ..._buildItemLines(isBusy),
+                              ..._buildSalesInvoiceItemLines(this, isBusy),
                               const SizedBox(height: 20),
                               const AppSectionTitle(title: 'Payment & Summary'),
                               const _FieldLabel(label: 'Grand Total'),
-                              TextFormField(
+                              AppHoverClearTextFormField(
                                 key: ValueKey<String>(
                                   'grand-total-$displayGrandTotal',
                                 ),
@@ -1163,10 +1902,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                 decoration: const InputDecoration(),
                               ),
                               const SizedBox(height: 14),
-                              AppFormSwitchTile(
-                                title: 'Collect Payment Now',
-                                subtitle:
-                                    'Turn this on only when the customer pays now.',
+                              _InlineCheckboxField(
+                                label: 'Collect Payment Now',
                                 value: _isPos,
                                 onChanged: isBusy
                                     ? null
@@ -1225,7 +1962,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                                 ),
                                                 child: _ModeOfPaymentChip(
                                                   label: option,
-                                                  icon: _iconForPaymentMode(
+                                                  icon:
+                                                      _iconForSalesInvoicePaymentMode(
                                                     option,
                                                   ),
                                                   selected:
@@ -1263,7 +2001,21 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   }
 
   void _adjustLineQty(_SalesInvoiceLineDraft line, double delta) {
-    final double current = _parseAmount(line.qtyController.text);
+    final double current =
+        _parseNullableAmount(line.qtyController.text) ??
+        (widget.isReturn ? -1 : 1);
+    if (widget.isReturn) {
+      final double next = current + delta;
+      if (next >= 0) {
+        return;
+      }
+      setState(() {
+        line.qtyController.text = _formatEditableNumber(next);
+      });
+      unawaited(_refreshLineBatchOptions(line));
+      return;
+    }
+
     final double next = (current + delta).clamp(0, 999999);
     if (next <= 0) {
       return;
@@ -1272,6 +2024,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     setState(() {
       line.qtyController.text = _formatEditableNumber(next);
     });
+    unawaited(_refreshLineBatchOptions(line));
   }
 
   double _parseAmount(String text) {
@@ -1293,7 +2046,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   double _lineSubtotal(_SalesInvoiceLineDraft line) {
     final double qty = _parseAmount(line.qtyController.text);
     final double rate = _parseAmount(line.rateController.text);
-    if (qty <= 0 || rate <= 0) {
+    if (qty == 0 || rate <= 0) {
       return 0;
     }
     return qty * rate;
@@ -1308,7 +2061,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   }
 
   double _resolvedGrandTotalAmount(double previewTotal) {
-    if (previewTotal > 0) {
+    if (previewTotal != 0) {
       return previewTotal;
     }
     final double savedTotal = _parseAmount(_grandTotalController.text);
@@ -1387,242 +2140,6 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     _lastAutoSyncedCurrency = suggestedCurrency;
   }
 
-  List<Widget> _buildItemLines(bool isBusy) {
-    final List<Widget> widgets = <Widget>[];
-    final ThemeData theme = Theme.of(context);
-    final List<AppMenuEntry> itemEntries = _itemOptions
-        .map(
-          (SalesInvoiceItemOption option) =>
-              AppMenuEntry(value: option.value, label: option.label),
-        )
-        .toList(growable: false);
-
-    for (int index = 0; index < _lines.length; index++) {
-      final _SalesInvoiceLineDraft line = _lines[index];
-      final double subtotal = _lineSubtotal(line);
-
-      widgets.add(
-        Container(
-          margin: EdgeInsets.only(bottom: index == _lines.length - 1 ? 0 : 10),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.3,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      'Line ${index + 1}',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: isBusy
-                        ? null
-                        : () => _scanBarcodeForLine(index, line),
-                    icon: const Icon(Icons.qr_code_scanner_rounded),
-                    tooltip: 'Scan barcode',
-                  ),
-                  if (_lines.length > 1)
-                    IconButton(
-                      onPressed: isBusy ? null : () => _removeItemLine(index),
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      tooltip: 'Remove line',
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const _FieldLabel(label: 'Item *'),
-              if (_itemOptions.isNotEmpty)
-                AppSearchableValueField(
-                  key: ValueKey<String>(
-                    'sales-invoice-item-$index-${line.selectedItemCode ?? ''}',
-                  ),
-                  value: line.selectedItemCode,
-                  hintText: 'Search item',
-                  entries: itemEntries,
-                  showTrailingIcon: false,
-                  enabled: !isBusy,
-                  onSelected: (String? value) {
-                    setState(() {
-                      final String normalized = (value ?? '').trim();
-                      line.selectedItemCode = normalized.isEmpty
-                          ? null
-                          : normalized;
-                      line.itemCodeController.text = normalized;
-                    });
-                    unawaited(_hydrateLineRate(line, force: true));
-                  },
-                )
-              else if (_itemOptionsLoading)
-                TextFormField(
-                  controller: line.itemCodeController,
-                  readOnly: true,
-                  decoration: const InputDecoration(
-                    hintText: 'Loading items...',
-                    suffixIcon: Padding(
-                      padding: EdgeInsets.all(12),
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                TextFormField(
-                  controller: line.itemCodeController,
-                  decoration: const InputDecoration(hintText: 'Item code'),
-                  onChanged: (_) {
-                    setState(() {});
-                    unawaited(_hydrateLineRate(line, force: true));
-                  },
-                ),
-              const SizedBox(height: 10),
-              LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints constraints) {
-                  final bool compact = constraints.maxWidth < 560;
-                  final Widget qtyField = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const _FieldLabel(label: 'Qty *'),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            IconButton(
-                              onPressed: isBusy
-                                  ? null
-                                  : () => _adjustLineQty(line, -1),
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.remove_rounded),
-                            ),
-                            Expanded(
-                              child: TextFormField(
-                                controller: line.qtyController,
-                                textAlign: TextAlign.center,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  hintText: '1',
-                                  filled: false,
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  contentPadding: EdgeInsets.symmetric(
-                                    vertical: 14,
-                                  ),
-                                  isDense: true,
-                                ),
-                                onChanged: (_) {
-                                  setState(() {});
-                                },
-                                onEditingComplete: () {
-                                  final double? value = _parseNullableAmount(
-                                    line.qtyController.text,
-                                  );
-                                  setState(() {
-                                    line.qtyController.text = value == null
-                                        ? '1'
-                                        : NumberDisplay.decimal(value);
-                                  });
-                                },
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: isBusy
-                                  ? null
-                                  : () => _adjustLineQty(line, 1),
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.add_rounded),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                  final Widget rateField = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const _FieldLabel(label: 'Item Price'),
-                      TextFormField(
-                        controller: line.rateController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          hintText: 'Auto filled from Item Price',
-                        ),
-                        onChanged: (_) {
-                          setState(() {});
-                        },
-                        onEditingComplete: () {
-                          final double? value = _parseNullableAmount(
-                            line.rateController.text,
-                          );
-                          setState(() {
-                            line.rateController.text = value == null
-                                ? ''
-                                : NumberDisplay.decimal(value);
-                          });
-                        },
-                      ),
-                    ],
-                  );
-                  if (compact) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        qtyField,
-                        const SizedBox(height: 12),
-                        rateField,
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(child: qtyField),
-                      const SizedBox(width: 10),
-                      Expanded(child: rateField),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Line Total ${NumberDisplay.amount(subtotal)}',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return widgets;
-  }
-
   List<String> _mergeWithCurrent(List<String> source, String currentValue) {
     final String normalizedCurrent = currentValue.trim();
     if (normalizedCurrent.isEmpty || source.contains(normalizedCurrent)) {
@@ -1672,7 +2189,9 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       if (value.isNotEmpty && !byValue.containsKey(value)) {
         byValue[value] = SalesInvoiceItemOption(
           value: value,
-          label: value,
+          label: (line.selectedItemLabel ?? value).trim().isEmpty
+              ? value
+              : (line.selectedItemLabel ?? value).trim(),
           itemCode: value,
         );
       }
@@ -1688,125 +2207,4 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     return merged;
   }
 
-  SalesInvoiceItemOption? _findItemOptionByBarcode(String rawBarcode) {
-    final String normalized = rawBarcode.trim().toLowerCase();
-    if (normalized.isEmpty) {
-      return null;
-    }
-
-    for (final SalesInvoiceItemOption option in _itemOptions) {
-      final String barcode = (option.barcode ?? '').trim().toLowerCase();
-      final String itemCode = option.itemCode.trim().toLowerCase();
-      final String value = option.value.trim().toLowerCase();
-      if (barcode == normalized || itemCode == normalized || value == normalized) {
-        return option;
-      }
-    }
-    return null;
-  }
-
-  IconData _iconForPaymentMode(String label) {
-    final String normalized = label.toLowerCase();
-    if (normalized.contains('card')) {
-      return Icons.credit_card_rounded;
-    }
-    if (normalized.contains('cash')) {
-      return Icons.payments_outlined;
-    }
-    if (normalized.contains('digital') ||
-        normalized.contains('wallet') ||
-        normalized.contains('mobile')) {
-      return Icons.smartphone_outlined;
-    }
-    if (normalized.contains('bank')) {
-      return Icons.account_balance_outlined;
-    }
-    return Icons.wallet_outlined;
-  }
-}
-
-class _SalesInvoiceLineDraft {
-  _SalesInvoiceLineDraft({String? itemCode, String qty = '1', String rate = ''})
-    : itemCodeController = TextEditingController(text: itemCode ?? ''),
-      qtyController = TextEditingController(text: qty),
-      rateController = TextEditingController(text: rate),
-      selectedItemCode = (itemCode ?? '').trim().isEmpty
-          ? null
-          : (itemCode ?? '').trim();
-
-  final TextEditingController itemCodeController;
-  final TextEditingController qtyController;
-  final TextEditingController rateController;
-  String? selectedItemCode;
-
-  void dispose() {
-    itemCodeController.dispose();
-    qtyController.dispose();
-    rateController.dispose();
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppFieldLabel(label: label);
-  }
-}
-
-class _ModeOfPaymentChip extends StatelessWidget {
-  const _ModeOfPaymentChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.readOnly,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final bool readOnly;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
-    return InkWell(
-      onTap: readOnly ? null : onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? scheme.secondaryContainer : scheme.surface,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              icon,
-              size: 20,
-              color: selected ? scheme.primary : scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 10),
-            Text(
-              label,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: selected ? scheme.primary : scheme.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

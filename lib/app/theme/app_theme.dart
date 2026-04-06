@@ -8,6 +8,24 @@ class BcnThemePalette extends ThemeExtension<BcnThemePalette> {
   const BcnThemePalette({
     required this.primary,
     required this.background,
+    required this.surface,
+    required this.onSurface,
+    required this.border,
+    required this.mutedText,
+    required this.active,
+    required this.onActive,
+    required this.inputFill,
+    required this.success,
+    required this.onSuccess,
+    required this.warning,
+    required this.onWarning,
+    required this.errorTone,
+    required this.onErrorTone,
+    required this.tableHeader,
+    required this.onTableHeader,
+    required this.inactive,
+    required this.iconAccent,
+    required this.overlay,
     required this.navigation,
     required this.onNavigation,
     required this.button,
@@ -28,27 +46,81 @@ class BcnThemePalette extends ThemeExtension<BcnThemePalette> {
     final Color background = colorFromHex(
       customization?.backgroundHex ?? AppTheme.defaultBackgroundHex,
     );
+    final Color surface = colorFromHex(
+      customization?.surfaceHex ?? AppTheme.defaultSurfaceHex,
+    );
+    final Color border = colorFromHex(
+      customization?.borderHex ?? AppTheme.defaultBorderHex,
+    );
+    final Color mutedText = colorFromHex(
+      customization?.mutedTextHex ?? AppTheme.defaultMutedTextHex,
+    );
+    final Color active = colorFromHex(
+      customization?.activeHex ?? AppTheme.defaultActiveHex,
+    );
+    final Color inputFill = colorFromHex(
+      customization?.inputFillHex ?? AppTheme.defaultInputFillHex,
+    );
+    final Color success = colorFromHex(
+      customization?.successHex ?? AppTheme.defaultSuccessHex,
+    );
+    final Color warning = colorFromHex(
+      customization?.warningHex ?? AppTheme.defaultWarningHex,
+    );
+    final Color errorTone = colorFromHex(
+      customization?.errorHex ?? AppTheme.defaultErrorHex,
+    );
+    final Color tableHeader = colorFromHex(
+      customization?.tableHeaderHex ?? AppTheme.defaultTableHeaderHex,
+    );
+    final Color inactive = colorFromHex(
+      customization?.inactiveHex ?? AppTheme.defaultInactiveHex,
+    );
+    final Color iconAccent = colorFromHex(
+      customization?.iconAccentHex ?? AppTheme.defaultIconAccentHex,
+    );
+    final Color overlay = colorFromHex(
+      customization?.overlayHex ?? AppTheme.defaultOverlayHex,
+    );
     final Color navigation = colorFromHex(
       customization?.navigationHex ?? AppTheme.defaultNavigationHex,
     );
     final Color button = colorFromHex(
       customization?.buttonHex ?? AppTheme.defaultButtonHex,
     );
-    final Color authCardBackground = _mix(background, Colors.white, 0.72);
+    final Color authCardBackground = _mix(surface, background, 0.12);
     final Color authHeadingColor = _mix(primary, Colors.black, 0.18);
-    final Color authTextMuted = _mix(authHeadingColor, background, 0.45);
+    final Color authTextMuted = mutedText;
 
     return BcnThemePalette(
       primary: primary,
       background: background,
+      surface: surface,
+      onSurface: _foregroundFor(surface),
+      border: border,
+      mutedText: mutedText,
+      active: active,
+      onActive: _foregroundFor(active),
+      inputFill: inputFill,
+      success: success,
+      onSuccess: _foregroundFor(success),
+      warning: warning,
+      onWarning: _foregroundFor(warning),
+      errorTone: errorTone,
+      onErrorTone: _foregroundFor(errorTone),
+      tableHeader: tableHeader,
+      onTableHeader: _foregroundFor(tableHeader),
+      inactive: inactive,
+      iconAccent: iconAccent,
+      overlay: overlay,
       navigation: navigation,
       onNavigation: _foregroundFor(navigation),
       button: button,
       onButton: _foregroundFor(button),
       authPageBackground: background,
       authCardBackground: authCardBackground,
-      authCardBorder: _mix(primary, authCardBackground, 0.82),
-      authInputBorder: _mix(primary, authCardBackground, 0.67),
+      authCardBorder: border,
+      authInputBorder: border,
       authMutedAction: _mix(button, authCardBackground, 0.88),
       authHeadingColor: authHeadingColor,
       authTextMuted: authTextMuted,
@@ -68,6 +140,74 @@ class BcnThemePalette extends ThemeExtension<BcnThemePalette> {
       Colors.black,
       0.78,
     );
+    final Color surface = _mix(
+      colorFromHex(customization?.surfaceHex ?? AppTheme.defaultSurfaceHex),
+      Colors.black,
+      0.72,
+    );
+    final Color border = _mix(
+      colorFromHex(customization?.borderHex ?? AppTheme.defaultBorderHex),
+      background,
+      0.42,
+    );
+    final Color mutedText = _mix(
+      colorFromHex(
+        customization?.mutedTextHex ?? AppTheme.defaultMutedTextHex,
+      ),
+      Colors.white,
+      0.18,
+    );
+    final Color active = _mix(
+      colorFromHex(customization?.activeHex ?? AppTheme.defaultActiveHex),
+      Colors.white,
+      0.14,
+    );
+    final Color inputFill = _mix(
+      colorFromHex(
+        customization?.inputFillHex ?? AppTheme.defaultInputFillHex,
+      ),
+      Colors.black,
+      0.38,
+    );
+    final Color success = _mix(
+      colorFromHex(customization?.successHex ?? AppTheme.defaultSuccessHex),
+      Colors.white,
+      0.12,
+    );
+    final Color warning = _mix(
+      colorFromHex(customization?.warningHex ?? AppTheme.defaultWarningHex),
+      Colors.white,
+      0.08,
+    );
+    final Color errorTone = _mix(
+      colorFromHex(customization?.errorHex ?? AppTheme.defaultErrorHex),
+      Colors.white,
+      0.08,
+    );
+    final Color tableHeader = _mix(
+      colorFromHex(
+        customization?.tableHeaderHex ?? AppTheme.defaultTableHeaderHex,
+      ),
+      background,
+      0.26,
+    );
+    final Color inactive = _mix(
+      colorFromHex(customization?.inactiveHex ?? AppTheme.defaultInactiveHex),
+      Colors.white,
+      0.1,
+    );
+    final Color iconAccent = _mix(
+      colorFromHex(
+        customization?.iconAccentHex ?? AppTheme.defaultIconAccentHex,
+      ),
+      Colors.white,
+      0.12,
+    );
+    final Color overlay = _mix(
+      colorFromHex(customization?.overlayHex ?? AppTheme.defaultOverlayHex),
+      Colors.black,
+      0.16,
+    );
     final Color navigation = _mix(
       colorFromHex(
         customization?.navigationHex ?? AppTheme.defaultNavigationHex,
@@ -80,21 +220,39 @@ class BcnThemePalette extends ThemeExtension<BcnThemePalette> {
       Colors.black,
       0.1,
     );
-    final Color authCardBackground = _mix(background, Colors.white, 0.08);
+    final Color authCardBackground = _mix(surface, background, 0.18);
     final Color authHeadingColor = _mix(primary, Colors.white, 0.15);
-    final Color authTextMuted = _mix(authHeadingColor, background, 0.42);
+    final Color authTextMuted = mutedText;
 
     return BcnThemePalette(
       primary: primary,
       background: background,
+      surface: surface,
+      onSurface: _foregroundFor(surface),
+      border: border,
+      mutedText: mutedText,
+      active: active,
+      onActive: _foregroundFor(active),
+      inputFill: inputFill,
+      success: success,
+      onSuccess: _foregroundFor(success),
+      warning: warning,
+      onWarning: _foregroundFor(warning),
+      errorTone: errorTone,
+      onErrorTone: _foregroundFor(errorTone),
+      tableHeader: tableHeader,
+      onTableHeader: _foregroundFor(tableHeader),
+      inactive: inactive,
+      iconAccent: iconAccent,
+      overlay: overlay,
       navigation: navigation,
       onNavigation: _foregroundFor(navigation),
       button: button,
       onButton: _foregroundFor(button),
       authPageBackground: background,
       authCardBackground: authCardBackground,
-      authCardBorder: _mix(primary, authCardBackground, 0.74),
-      authInputBorder: _mix(primary, authCardBackground, 0.58),
+      authCardBorder: border,
+      authInputBorder: border,
       authMutedAction: _mix(button, authCardBackground, 0.72),
       authHeadingColor: authHeadingColor,
       authTextMuted: authTextMuted,
@@ -103,6 +261,24 @@ class BcnThemePalette extends ThemeExtension<BcnThemePalette> {
 
   final Color primary;
   final Color background;
+  final Color surface;
+  final Color onSurface;
+  final Color border;
+  final Color mutedText;
+  final Color active;
+  final Color onActive;
+  final Color inputFill;
+  final Color success;
+  final Color onSuccess;
+  final Color warning;
+  final Color onWarning;
+  final Color errorTone;
+  final Color onErrorTone;
+  final Color tableHeader;
+  final Color onTableHeader;
+  final Color inactive;
+  final Color iconAccent;
+  final Color overlay;
   final Color navigation;
   final Color onNavigation;
   final Color button;
@@ -119,6 +295,24 @@ class BcnThemePalette extends ThemeExtension<BcnThemePalette> {
   ThemeExtension<BcnThemePalette> copyWith({
     Color? primary,
     Color? background,
+    Color? surface,
+    Color? onSurface,
+    Color? border,
+    Color? mutedText,
+    Color? active,
+    Color? onActive,
+    Color? inputFill,
+    Color? success,
+    Color? onSuccess,
+    Color? warning,
+    Color? onWarning,
+    Color? errorTone,
+    Color? onErrorTone,
+    Color? tableHeader,
+    Color? onTableHeader,
+    Color? inactive,
+    Color? iconAccent,
+    Color? overlay,
     Color? navigation,
     Color? onNavigation,
     Color? button,
@@ -134,6 +328,24 @@ class BcnThemePalette extends ThemeExtension<BcnThemePalette> {
     return BcnThemePalette(
       primary: primary ?? this.primary,
       background: background ?? this.background,
+      surface: surface ?? this.surface,
+      onSurface: onSurface ?? this.onSurface,
+      border: border ?? this.border,
+      mutedText: mutedText ?? this.mutedText,
+      active: active ?? this.active,
+      onActive: onActive ?? this.onActive,
+      inputFill: inputFill ?? this.inputFill,
+      success: success ?? this.success,
+      onSuccess: onSuccess ?? this.onSuccess,
+      warning: warning ?? this.warning,
+      onWarning: onWarning ?? this.onWarning,
+      errorTone: errorTone ?? this.errorTone,
+      onErrorTone: onErrorTone ?? this.onErrorTone,
+      tableHeader: tableHeader ?? this.tableHeader,
+      onTableHeader: onTableHeader ?? this.onTableHeader,
+      inactive: inactive ?? this.inactive,
+      iconAccent: iconAccent ?? this.iconAccent,
+      overlay: overlay ?? this.overlay,
       navigation: navigation ?? this.navigation,
       onNavigation: onNavigation ?? this.onNavigation,
       button: button ?? this.button,
@@ -159,6 +371,24 @@ class BcnThemePalette extends ThemeExtension<BcnThemePalette> {
     return BcnThemePalette(
       primary: Color.lerp(primary, other.primary, t)!,
       background: Color.lerp(background, other.background, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      onSurface: Color.lerp(onSurface, other.onSurface, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      mutedText: Color.lerp(mutedText, other.mutedText, t)!,
+      active: Color.lerp(active, other.active, t)!,
+      onActive: Color.lerp(onActive, other.onActive, t)!,
+      inputFill: Color.lerp(inputFill, other.inputFill, t)!,
+      success: Color.lerp(success, other.success, t)!,
+      onSuccess: Color.lerp(onSuccess, other.onSuccess, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      onWarning: Color.lerp(onWarning, other.onWarning, t)!,
+      errorTone: Color.lerp(errorTone, other.errorTone, t)!,
+      onErrorTone: Color.lerp(onErrorTone, other.onErrorTone, t)!,
+      tableHeader: Color.lerp(tableHeader, other.tableHeader, t)!,
+      onTableHeader: Color.lerp(onTableHeader, other.onTableHeader, t)!,
+      inactive: Color.lerp(inactive, other.inactive, t)!,
+      iconAccent: Color.lerp(iconAccent, other.iconAccent, t)!,
+      overlay: Color.lerp(overlay, other.overlay, t)!,
       navigation: Color.lerp(navigation, other.navigation, t)!,
       onNavigation: Color.lerp(onNavigation, other.onNavigation, t)!,
       button: Color.lerp(button, other.button, t)!,
@@ -206,6 +436,18 @@ class AppTheme {
 
   static const String defaultPrimaryHex = '#173A63';
   static const String defaultBackgroundHex = '#F3F6FB';
+  static const String defaultSurfaceHex = '#FFFFFF';
+  static const String defaultBorderHex = '#C9D4E3';
+  static const String defaultMutedTextHex = '#6C7C90';
+  static const String defaultActiveHex = '#173A63';
+  static const String defaultInputFillHex = '#EDF3FA';
+  static const String defaultSuccessHex = '#2EAD61';
+  static const String defaultWarningHex = '#E39A22';
+  static const String defaultErrorHex = '#D84B4B';
+  static const String defaultTableHeaderHex = '#DDE8F5';
+  static const String defaultInactiveHex = '#8FA0B5';
+  static const String defaultIconAccentHex = '#58779A';
+  static const String defaultOverlayHex = '#8010233B';
   static const String defaultNavigationHex = '#173A63';
   static const String defaultButtonHex = '#173A63';
 
@@ -226,26 +468,27 @@ class AppTheme {
         : BcnThemePalette.light(customization);
     final Color primary = palette.primary;
     final Color background = palette.background;
-    final Color surface = brightness == Brightness.dark
-        ? _mix(background, Colors.white, 0.06)
-        : _mix(background, Colors.white, 0.82);
+    final Color surface = palette.surface;
     final Color surfaceHigh = brightness == Brightness.dark
-        ? _mix(background, Colors.white, 0.12)
-        : _mix(background, Colors.white, 0.6);
+        ? _mix(surface, Colors.white, 0.08)
+        : _mix(surface, background, 0.32);
     final Color surfaceHighest = brightness == Brightness.dark
-        ? _mix(primary, background, 0.78)
-        : _mix(primary, background, 0.12);
-    final Color onSurface = _foregroundFor(surface);
-    final Color onSurfaceVariant = _mix(onSurface, surface, 0.45);
-    final Color secondary = _mix(primary, palette.navigation, 0.45);
-    final Color outline = _mix(primary, background, brightness == Brightness.dark ? 0.58 : 0.72);
+        ? _mix(palette.active, surface, 0.72)
+        : _mix(palette.active, surface, 0.18);
+    final Color onSurface = palette.onSurface;
+    final Color onSurfaceVariant = palette.mutedText;
+    final Color secondary = _mix(primary, palette.active, 0.35);
+    final Color outline = palette.border;
     final Color outlineVariant = _mix(outline, surface, 0.38);
     final Color primaryContainer = brightness == Brightness.dark
-        ? _mix(primary, Colors.black, 0.2)
-        : _mix(primary, Colors.white, 0.76);
+        ? _mix(palette.active, Colors.black, 0.18)
+        : _mix(palette.active, Colors.white, 0.76);
     final Color secondaryContainer = brightness == Brightness.dark
         ? _mix(secondary, Colors.black, 0.28)
         : _mix(secondary, background, 0.82);
+    final Color errorContainer = brightness == Brightness.dark
+        ? _mix(palette.errorTone, surface, 0.72)
+        : _mix(palette.errorTone, Colors.white, 0.84);
 
     final ColorScheme scheme = ColorScheme.fromSeed(
       seedColor: primary,
@@ -259,6 +502,10 @@ class AppTheme {
       onSecondary: _foregroundFor(secondary),
       secondaryContainer: secondaryContainer,
       onSecondaryContainer: _foregroundFor(secondaryContainer),
+      error: palette.errorTone,
+      onError: palette.onErrorTone,
+      errorContainer: errorContainer,
+      onErrorContainer: _foregroundFor(errorContainer),
       surface: surface,
       onSurface: onSurface,
       surfaceContainer: background,
@@ -283,7 +530,24 @@ class AppTheme {
       scaffoldBackgroundColor: background,
       canvasColor: surface,
       textTheme: textTheme,
-      iconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+      iconTheme: IconThemeData(color: palette.iconAccent),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        modalBarrierColor: palette.overlay,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: surface,
+        scrimColor: palette.overlay,
+      ),
+      disabledColor: palette.inactive,
       appBarTheme: AppBarTheme(
         backgroundColor: palette.navigation,
         foregroundColor: palette.onNavigation,
@@ -296,7 +560,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface,
+        fillColor: palette.inputFill,
         hintStyle: TextStyle(
           color: scheme.onSurfaceVariant,
           fontWeight: FontWeight.w500,
@@ -318,13 +582,13 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         backgroundColor: surface,
         side: BorderSide(color: outlineVariant),
-        selectedColor: primary,
+        selectedColor: palette.active,
         labelStyle: TextStyle(
           color: scheme.onSurface,
           fontWeight: FontWeight.w600,
         ),
         secondaryLabelStyle: TextStyle(
-          color: scheme.onPrimary,
+          color: palette.onActive,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -332,6 +596,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: palette.button,
           foregroundColor: palette.onButton,
+          disabledBackgroundColor: palette.inactive.withValues(alpha: 0.22),
+          disabledForegroundColor: palette.inactive,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -343,6 +609,8 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: palette.button,
           foregroundColor: palette.onButton,
+          disabledBackgroundColor: palette.inactive.withValues(alpha: 0.22),
+          disabledForegroundColor: palette.inactive,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -354,6 +622,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: primary,
+          disabledForegroundColor: palette.inactive,
           side: BorderSide(color: outline),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -371,7 +640,7 @@ class AppTheme {
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: palette.navigation,
         selectedItemColor: palette.onNavigation,
-        unselectedItemColor: palette.onNavigation.withValues(alpha: 0.62),
+        unselectedItemColor: palette.inactive,
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
         unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
         elevation: 0,
@@ -380,13 +649,13 @@ class AppTheme {
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((Set<WidgetState> states) {
           if (states.contains(WidgetState.selected)) {
-            return palette.onButton;
+            return palette.onActive;
           }
           return surface;
         }),
         trackColor: WidgetStateProperty.resolveWith((Set<WidgetState> states) {
           if (states.contains(WidgetState.selected)) {
-            return palette.button;
+            return palette.active;
           }
           return surfaceHighest;
         }),
@@ -395,17 +664,17 @@ class AppTheme {
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((Set<WidgetState> states) {
           if (states.contains(WidgetState.selected)) {
-            return palette.button;
+            return palette.active;
           }
           return surface;
         }),
         side: BorderSide(color: outline),
       ),
       radioTheme: RadioThemeData(
-        fillColor: WidgetStatePropertyAll<Color>(palette.button),
+        fillColor: WidgetStatePropertyAll<Color>(palette.active),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: palette.button,
+        color: palette.active,
       ),
       cardTheme: CardThemeData(
         color: surface,

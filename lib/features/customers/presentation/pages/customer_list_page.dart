@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/customer_entity.dart';
@@ -18,11 +21,9 @@ class CustomerListPage extends ConsumerStatefulWidget {
 }
 
 class _CustomerListPageState extends ConsumerState<CustomerListPage> {
-  static const int _pageSize = 10;
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
-  int _visibleCount = _pageSize;
-  bool _isLoadingMore = false;
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
 
   @override
   void initState() {
@@ -31,12 +32,25 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
     _scrollController = ScrollController()..addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(customersControllerProvider.notifier).loadCustomers();
+      _liveRefreshBinding = DoctypeLiveRefreshBinding(
+        ref: ref,
+        session: ref.read(authControllerProvider).session,
+        doctype: 'Customer',
+        onRefresh: () async {
+          if (!mounted) {
+            return;
+          }
+          await ref.read(customersControllerProvider.notifier).loadCustomers();
+        },
+      );
+      unawaited(_liveRefreshBinding?.attach());
     });
   }
 
   @override
   void dispose() {
     _scrollController.removeListener(_handleScroll);
+    _liveRefreshBinding?.dispose();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -53,21 +67,7 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
   }
 
   Future<void> _loadMore() async {
-    if (_isLoadingMore) {
-      return;
-    }
-    final int totalCount = ref.read(customersControllerProvider).customers.length;
-    if (_visibleCount >= totalCount) {
-      return;
-    }
-    _isLoadingMore = true;
-    try {
-      setState(() {
-        _visibleCount += _pageSize;
-      });
-    } finally {
-      _isLoadingMore = false;
-    }
+    await ref.read(customersControllerProvider.notifier).loadMoreCustomers();
   }
 
   @override
@@ -129,9 +129,6 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: (String value) {
-              setState(() {
-                _visibleCount = _pageSize;
-              });
               controller.onSearchChanged(value);
             },
             hintText: 'Enter customer name, code, group...',
@@ -199,15 +196,10 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
       );
     }
 
-    final List<CustomerEntity> pageItems = state.customers
-        .take(_visibleCount)
-        .toList(growable: false);
+    final List<CustomerEntity> pageItems = state.customers;
 
     return RefreshIndicator(
       onRefresh: () async {
-        setState(() {
-          _visibleCount = _pageSize;
-        });
         await controller.loadCustomers();
       },
       child: ListView(
@@ -261,6 +253,11 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
               ],
             ),
           ),
+          if (state.isLoadingMore)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
         ],
       ),
     );
@@ -446,10 +443,8 @@ class _CustomerListRow extends StatelessWidget {
               flex: 3,
               child: _InfoCell(
                 icon: Icons.location_on_outlined,
-                primary: customer.territory.trim().isEmpty
-                    ? '-'
-                    : customer.territory.trim(),
-                secondary: null,
+                primary: _locationPrimary(customer),
+                secondary: _locationSecondary(customer),
                 valueStyle: valueStyle,
                 secondaryStyle: secondaryStyle,
               ),
@@ -479,6 +474,18 @@ class _CustomerListRow extends StatelessWidget {
       return type;
     }
     return '-';
+  }
+
+  String _locationPrimary(CustomerEntity customer) {
+    final String territory = customer.territory.trim();
+    if (territory.isNotEmpty) {
+      return territory;
+    }
+    return '-';
+  }
+
+  String? _locationSecondary(CustomerEntity customer) {
+    return null;
   }
 }
 

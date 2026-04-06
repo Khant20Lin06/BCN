@@ -7,10 +7,16 @@ class AppLoadErrorReporter extends StatefulWidget {
     super.key,
     required this.message,
     required this.child,
+    this.sticky = true,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String message;
   final Widget child;
+  final bool sticky;
+  final String? actionLabel;
+  final Future<void> Function()? onAction;
 
   @override
   State<AppLoadErrorReporter> createState() => _AppLoadErrorReporterState();
@@ -44,7 +50,16 @@ class _AppLoadErrorReporterState extends State<AppLoadErrorReporter> {
       if (!mounted) {
         return;
       }
-      context.showAppError(normalized);
+      if (widget.actionLabel != null && widget.onAction != null) {
+        context.showAppErrorAction(
+          normalized,
+          actionLabel: widget.actionLabel!,
+          onAction: widget.onAction!,
+          sticky: widget.sticky,
+        );
+        return;
+      }
+      context.showAppError(normalized, sticky: widget.sticky);
     });
   }
 

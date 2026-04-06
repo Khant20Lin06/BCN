@@ -3,16 +3,26 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:talker_flutter/talker_flutter.dart';
 
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/network/frappe_document_action_service.dart';
+import '../../../../core/settings/system_settings_remote_ds.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/utils/paginated.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../items/data/datasources/item_batch_remote_ds.dart';
+import '../../../items/data/datasources/item_uom_remote_ds.dart';
+import '../../../items/data/datasources/item_lookup_remote_ds.dart';
+import '../../../items/domain/entities/item_batch_option.dart';
+import '../../../items/domain/entities/item_transaction_meta.dart';
+import '../../../items/domain/entities/item_uom_row.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../state/sales_invoices_state.dart';
 
@@ -27,7 +37,10 @@ final salesInvoicesControllerProvider =
     StateNotifierProvider<SalesInvoicesController, SalesInvoicesState>((
       Ref ref,
     ) {
-      return SalesInvoicesController(ref.watch(salesInvoicesApiClientProvider));
+      return SalesInvoicesController(
+        ref.watch(salesInvoicesApiClientProvider),
+        logger: ref.watch(appLoggerProvider),
+      );
     });
 
 final salesInvoiceDetailProvider =
@@ -38,14 +51,27 @@ final salesInvoiceDetailProvider =
     });
 
 class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
-  SalesInvoicesController(this._apiClient)
+  SalesInvoicesController(this._apiClient, {required Talker logger})
     : _documentActionService = FrappeDocumentActionService(_apiClient),
+      _logger = logger,
+      _systemSettingsRemoteDataSource = SystemSettingsRemoteDataSource(_apiClient),
+      _itemLookupRemoteDataSource = ItemLookupRemoteDataSource(_apiClient),
+      _itemBatchRemoteDataSource = ItemBatchRemoteDataSource(_apiClient),
+      _itemUomRemoteDataSource = ItemUomRemoteDataSource(_apiClient),
       super(const SalesInvoicesState.initial());
 
   final FrappeApiClient _apiClient;
   final FrappeDocumentActionService _documentActionService;
+  final Talker _logger;
+  final SystemSettingsRemoteDataSource _systemSettingsRemoteDataSource;
+  final ItemLookupRemoteDataSource _itemLookupRemoteDataSource;
+  final ItemBatchRemoteDataSource _itemBatchRemoteDataSource;
+  final ItemUomRemoteDataSource _itemUomRemoteDataSource;
   Timer? _searchDebounce;
+  static const int _pageSize = 20;
+  static const int _searchScanBatchSize = 100;
   static const Duration _optionsCacheTtl = Duration(minutes: 5);
+  int _nextOffset = 0;
   static _TimedCacheEntry<List<SalesInvoiceCustomerOption>>?
   _customerOptionsCache;
   static _TimedCacheEntry<List<String>>? _currencyOptionsCache;
@@ -53,53 +79,162 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   static _TimedCacheEntry<Map<String, String>>? _priceListCurrencyMapCache;
   static _TimedCacheEntry<List<String>>? _warehouseOptionsCache;
   static _TimedCacheEntry<List<String>>? _modeOfPaymentOptionsCache;
-  static _TimedCacheEntry<List<SalesInvoiceItemOption>>? _itemOptionsCache;
+
+  static void clearRuntimeCache() {
+    _customerOptionsCache = null;
+    _currencyOptionsCache = null;
+    _priceListOptionsCache = null;
+    _priceListCurrencyMapCache = null;
+    _warehouseOptionsCache = null;
+    _modeOfPaymentOptionsCache = null;
+    ItemBatchRemoteDataSource.clearRuntimeCache();
+  }
 
   Future<void> loadSalesInvoices() async {
+    _nextOffset = 0;
     state = state.copyWith(
       status: SalesInvoicesStatus.loading,
+      hasMore: true,
+      isLoadingMore: false,
       errorMessage: null,
     );
 
     try {
-      final Map<String, dynamic> params = <String, dynamic>{
-        'fields': jsonEncode(ApiConstants.salesInvoiceFields),
-        'order_by': 'modified desc',
-        'limit_page_length': 100,
-      };
-
-      final String search = state.searchQuery.trim();
-      if (search.isNotEmpty) {
-        params['or_filters'] = jsonEncode(<List<dynamic>>[
-          <dynamic>['name', 'like', '%$search%'],
-          <dynamic>['customer', 'like', '%$search%'],
-          <dynamic>['status', 'like', '%$search%'],
-        ]);
-      }
-
-      final Map<String, dynamic> json = await _apiClient.get(
-        ApiConstants.salesInvoicePath,
-        queryParameters: params,
-      );
-
-      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-      final List<SalesInvoiceEntity> salesInvoices = raw
-          .whereType<Map<String, dynamic>>()
-          .map(_mapSalesInvoice)
-          .toList(growable: false);
+      final Paginated<SalesInvoiceEntity> page =
+          await _fetchVisibleSalesInvoicePage(
+            search: state.searchQuery.trim(),
+            startOffset: 0,
+          );
+      _nextOffset = page.nextOffset;
 
       state = state.copyWith(
-        status: salesInvoices.isEmpty
+        status: page.items.isEmpty
             ? SalesInvoicesStatus.empty
             : SalesInvoicesStatus.success,
-        salesInvoices: salesInvoices,
+        salesInvoices: page.items,
+        hasMore: page.hasMore,
+        isLoadingMore: false,
+        errorMessage: null,
       );
     } catch (error) {
       state = state.copyWith(
         status: SalesInvoicesStatus.error,
+        hasMore: false,
+        isLoadingMore: false,
         errorMessage: _toFailure(error).message,
       );
     }
+  }
+
+  Future<void> loadMoreSalesInvoices() async {
+    if (state.status == SalesInvoicesStatus.loading ||
+        state.isLoadingMore ||
+        !state.hasMore) {
+      return;
+    }
+
+    state = state.copyWith(isLoadingMore: true, errorMessage: null);
+
+    try {
+      final Paginated<SalesInvoiceEntity> page =
+          await _fetchVisibleSalesInvoicePage(
+            search: state.searchQuery.trim(),
+            startOffset: _nextOffset,
+          );
+      _nextOffset = page.nextOffset;
+
+      final List<SalesInvoiceEntity> merged = <SalesInvoiceEntity>[
+        ...state.salesInvoices,
+        ...page.items,
+      ];
+
+      state = state.copyWith(
+        status: merged.isEmpty
+            ? SalesInvoicesStatus.empty
+            : SalesInvoicesStatus.success,
+        salesInvoices: merged,
+        hasMore: page.hasMore,
+        isLoadingMore: false,
+        errorMessage: null,
+      );
+    } catch (error) {
+      state = state.copyWith(
+        status: state.salesInvoices.isEmpty
+            ? SalesInvoicesStatus.error
+            : SalesInvoicesStatus.success,
+        isLoadingMore: false,
+        errorMessage: _toFailure(error).message,
+      );
+    }
+  }
+
+  Future<Paginated<SalesInvoiceEntity>> _fetchVisibleSalesInvoicePage({
+    required String search,
+    required int startOffset,
+  }) async {
+    final String normalizedSearch = search.trim();
+    if (normalizedSearch.isEmpty) {
+      return _fetchSalesInvoicesPage(
+        offset: startOffset,
+        limit: _pageSize,
+        search: null,
+        includeServerSearch: false,
+      );
+    }
+
+    final Paginated<SalesInvoiceEntity> safeServerPage =
+        await _fetchSalesInvoicesPage(
+          offset: startOffset,
+          limit: _pageSize,
+          search: normalizedSearch,
+          includeServerSearch: true,
+        );
+    final List<SalesInvoiceEntity> safeMatches = _applyInvoiceSearch(
+      safeServerPage.items,
+      normalizedSearch,
+    );
+    if (safeMatches.isNotEmpty) {
+      return Paginated<SalesInvoiceEntity>(
+        items: safeMatches,
+        hasMore: safeServerPage.hasMore,
+        nextOffset: safeServerPage.nextOffset,
+      );
+    }
+
+    return _fetchLocallyFilteredSalesInvoicePage(
+      search: normalizedSearch,
+      startOffset: startOffset,
+    );
+  }
+
+  Future<Paginated<SalesInvoiceEntity>> _fetchLocallyFilteredSalesInvoicePage({
+    required String search,
+    required int startOffset,
+  }) async {
+    int offset = startOffset;
+    bool hasMore = true;
+    final List<SalesInvoiceEntity> matches = <SalesInvoiceEntity>[];
+
+    while (hasMore && matches.length < _pageSize) {
+      final Paginated<SalesInvoiceEntity> page = await _fetchSalesInvoicesPage(
+        offset: offset,
+        limit: _searchScanBatchSize,
+        search: null,
+        includeServerSearch: false,
+      );
+      matches.addAll(_applyInvoiceSearch(page.items, search));
+      offset = page.nextOffset;
+      hasMore = page.hasMore;
+      if (page.items.isEmpty) {
+        break;
+      }
+    }
+
+    return Paginated<SalesInvoiceEntity>(
+      items: matches,
+      hasMore: hasMore,
+      nextOffset: offset,
+    );
   }
 
   void onSearchChanged(String value) {
@@ -111,36 +246,108 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     });
   }
 
+  Future<Paginated<SalesInvoiceEntity>> _fetchSalesInvoicesPage({
+    required int offset,
+    required int limit,
+    String? search,
+    required bool includeServerSearch,
+  }) async {
+    final Map<String, dynamic> params = <String, dynamic>{
+      'fields': jsonEncode(ApiConstants.salesInvoiceFields),
+      'order_by': 'modified desc',
+      'limit_start': offset,
+      'limit_page_length': limit,
+    };
+
+    final String normalizedSearch = (search ?? '').trim();
+    if (includeServerSearch && normalizedSearch.isNotEmpty) {
+      params['or_filters'] = jsonEncode(<List<dynamic>>[
+        <dynamic>['name', 'like', '%$normalizedSearch%'],
+        <dynamic>['customer', 'like', '%$normalizedSearch%'],
+      ]);
+    }
+
+    final Map<String, dynamic> json = await _apiClient.get(
+      ApiConstants.salesInvoicePath,
+      queryParameters: params,
+    );
+
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    final List<SalesInvoiceEntity> items = raw
+        .whereType<Map<String, dynamic>>()
+        .map(_mapSalesInvoice)
+        .toList(growable: false);
+    return Paginated<SalesInvoiceEntity>(
+      items: items,
+      hasMore: items.length == limit,
+      nextOffset: offset + items.length,
+    );
+  }
+
+  List<SalesInvoiceEntity> _applyInvoiceSearch(
+    List<SalesInvoiceEntity> invoices,
+    String search,
+  ) {
+    final String normalizedSearch = search.trim().toLowerCase();
+    if (normalizedSearch.isEmpty) {
+      return invoices;
+    }
+
+    return invoices.where((SalesInvoiceEntity invoice) {
+      return invoice.id.toLowerCase().contains(normalizedSearch) ||
+          invoice.customer.toLowerCase().contains(normalizedSearch) ||
+          invoice.status.toLowerCase().contains(normalizedSearch);
+    }).toList(growable: false);
+  }
+
   Future<SalesInvoiceEntity> getSalesInvoiceDetail(String id) async {
     final Map<String, dynamic> json = await _apiClient.get(
       '${ApiConstants.salesInvoicePath}/${Uri.encodeComponent(id)}',
-      queryParameters: <String, dynamic>{
-        'fields': jsonEncode(<String>[
-          ...ApiConstants.salesInvoiceFields,
-          'items',
-          'payments',
-        ]),
-      },
     );
     final Map<String, dynamic> data =
         (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    _logFetchedInvoiceBatches(id, data);
     return _mapSalesInvoice(data);
   }
 
   Future<List<SalesInvoiceCustomerOption>> fetchCustomerOptions() async {
+    return fetchInitialCustomerOptions();
+  }
+
+  Future<List<SalesInvoiceCustomerOption>> fetchInitialCustomerOptions({
+    int limit = 20,
+  }) async {
     final List<SalesInvoiceCustomerOption>? cached = _freshCustomerCache(
       _customerOptionsCache,
     );
-    if (cached != null) {
-      return cached;
+    if (cached != null && cached.length >= limit) {
+      return cached.take(limit).toList(growable: false);
     }
 
-    final List<SalesInvoiceCustomerOption> values =
-        await _fetchAllCustomerOptions(orderBy: 'customer_name asc, name asc');
+    final List<SalesInvoiceCustomerOption> values = await _fetchCustomerOptions(
+      orderBy: 'customer_name asc, name asc',
+      limit: limit,
+    );
     _customerOptionsCache = _TimedCacheEntry<List<SalesInvoiceCustomerOption>>(
       List<SalesInvoiceCustomerOption>.unmodifiable(values),
     );
     return values;
+  }
+
+  Future<List<SalesInvoiceCustomerOption>> searchCustomerOptions({
+    String query = '',
+    int limit = 20,
+  }) async {
+    final String normalizedQuery = query.trim();
+    if (normalizedQuery.isEmpty) {
+      return fetchInitialCustomerOptions(limit: limit);
+    }
+
+    return _fetchCustomerOptions(
+      orderBy: 'customer_name asc, name asc',
+      limit: limit,
+      query: normalizedQuery,
+    );
   }
 
   Future<List<String>> fetchCurrencyOptions() async {
@@ -323,103 +530,99 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     }
   }
 
-  Future<List<SalesInvoiceItemOption>> fetchItemOptions() async {
-    final List<SalesInvoiceItemOption>? cached = _freshItemCache(
-      _itemOptionsCache,
-    );
-    if (cached != null) {
-      return cached;
-    }
-
-    List<SalesInvoiceItemOption> options = const <SalesInvoiceItemOption>[];
-    const List<List<dynamic>> sellableItemFilters = <List<dynamic>>[
-      <dynamic>['Item', 'disabled', '=', 0],
-      <dynamic>['Item', 'is_sales_item', '=', 1],
-    ];
-
-    try {
-      options = await _fetchAllItemOptions(
-        fields: <String>['name', 'item_code', 'item_name'],
-        orderBy: 'item_name asc',
-        filters: sellableItemFilters,
-      );
-    } catch (_) {
-      options = const <SalesInvoiceItemOption>[];
-    }
-
-    if (options.isEmpty) {
-      try {
-        options = await _fetchAllItemOptions(
-          fields: <String>['name', 'item_code'],
-          orderBy: 'item_code asc',
-          filters: sellableItemFilters,
+  Future<List<SalesInvoiceItemOption>> fetchItemOptions({
+    String query = '',
+    int? limit,
+  }) async {
+    final int resolvedLimit = await _resolveItemLookupLimit(limit);
+    final List<ItemLookupOption> options = await _itemLookupRemoteDataSource
+        .searchItems(
+          scope: ItemLookupScope.sales,
+          query: query,
+          limit: resolvedLimit,
         );
-      } catch (_) {
-        options = const <SalesInvoiceItemOption>[];
-      }
-    }
-
-    if (options.isEmpty) {
-      try {
-        final List<String> names = await _fetchAllFieldOptions(
-          endpoint: ApiConstants.itemPath,
-          fieldName: 'name',
-          orderBy: 'name asc',
-          filters: sellableItemFilters,
-        );
-        options = names
-            .map(
-              (String name) => SalesInvoiceItemOption(
-                value: name,
-                label: name,
-                itemCode: name,
-              ),
-            )
-            .toList(growable: false);
-      } catch (_) {
-        options = const <SalesInvoiceItemOption>[];
-      }
-    }
-
-    if (options.isEmpty) {
-      return const <SalesInvoiceItemOption>[];
-    }
-
-    Map<String, String> barcodeByItem = const <String, String>{};
-    try {
-      barcodeByItem = await _fetchAllItemBarcodes(filters: sellableItemFilters);
-    } catch (_) {
-      barcodeByItem = const <String, String>{};
-    }
-
-    if (barcodeByItem.isEmpty) {
-      _itemOptionsCache = _TimedCacheEntry<List<SalesInvoiceItemOption>>(
-        List<SalesInvoiceItemOption>.unmodifiable(options),
-      );
-      return options;
-    }
-
-    final List<SalesInvoiceItemOption> values = options
-        .map((SalesInvoiceItemOption option) {
-          final String barcode =
-              barcodeByItem[option.itemCode] ??
-              barcodeByItem[option.value] ??
-              (option.barcode ?? '');
-          return SalesInvoiceItemOption(
-            value: option.value,
-            label: option.label,
-            itemCode: option.itemCode,
-            barcode: barcode.trim().isEmpty ? null : barcode.trim(),
-          );
-        })
-        .toList(growable: false);
-    _itemOptionsCache = _TimedCacheEntry<List<SalesInvoiceItemOption>>(
-      List<SalesInvoiceItemOption>.unmodifiable(values),
-    );
-    return values;
+    return options.map(_mapLookupOption).toList(growable: false);
   }
 
-  Future<Map<String, double>> fetchItemRateMap({
+  Future<List<SalesInvoiceItemOption>> fetchInitialItemOptions({
+    int? limit,
+  }) async {
+    final int resolvedLimit = await _resolveItemLookupLimit(limit);
+    final List<ItemLookupOption> options = await _itemLookupRemoteDataSource
+        .fetchTopItems(scope: ItemLookupScope.sales, limit: resolvedLimit);
+    return options.map(_mapLookupOption).toList(growable: false);
+  }
+
+  Future<List<SalesInvoiceItemOption>> fetchCachedItemCatalog() async {
+    final List<ItemLookupOption> options = await _itemLookupRemoteDataSource
+        .fetchCatalog(scope: ItemLookupScope.sales);
+    return options.map(_mapLookupOption).toList(growable: false);
+  }
+
+  Future<void> prefetchItemOptions({int? limit}) async {
+    final int resolvedLimit = await _resolveItemLookupLimit(limit);
+    await _itemLookupRemoteDataSource.prefetchTopItems(
+      scope: ItemLookupScope.sales,
+      limit: resolvedLimit,
+    );
+    unawaited(_itemLookupRemoteDataSource.warmCatalog(scope: ItemLookupScope.sales));
+  }
+
+  Future<int> fetchLinkFieldResultsLimit() {
+    return _resolveItemLookupLimit(null);
+  }
+
+  Future<SalesInvoiceItemOption?> findItemOptionByBarcode(String barcode) async {
+    final ItemLookupOption? option = await _itemLookupRemoteDataSource
+        .findItemByBarcode(scope: ItemLookupScope.sales, barcode: barcode);
+    if (option == null) {
+      return null;
+    }
+    return _mapLookupOption(option);
+  }
+
+  Future<List<ItemUomRow>> fetchItemUomRows(String itemCode) {
+    return _itemUomRemoteDataSource.fetchItemUomRows(itemCode);
+  }
+
+  Future<int> _resolveItemLookupLimit(int? requested) async {
+    if (requested != null) {
+      return requested.clamp(1, 100);
+    }
+    return _systemSettingsRemoteDataSource.fetchLinkFieldResultsLimit();
+  }
+
+  Future<ItemTransactionMeta> fetchItemTransactionMeta(String itemCode) {
+    return _itemUomRemoteDataSource.fetchItemTransactionMeta(itemCode);
+  }
+
+  Future<List<ItemBatchOption>> fetchValidBatchOptions({
+    required String itemCode,
+    required String warehouse,
+    required String postingDate,
+    required double qty,
+  }) async {
+    final int limit = await _resolveItemLookupLimit(null);
+    return _itemBatchRemoteDataSource.fetchValidBatches(
+      itemCode: itemCode,
+      warehouse: warehouse,
+      postingDate: postingDate,
+      qty: qty,
+      limit: limit,
+    );
+  }
+
+  SalesInvoiceItemOption _mapLookupOption(ItemLookupOption option) {
+    return SalesInvoiceItemOption(
+      value: option.value,
+      label: option.label,
+      itemCode: option.itemCode,
+      stockUom: option.stockUom,
+      barcode: option.barcode,
+    );
+  }
+
+  Future<Map<String, Map<String, double>>> fetchItemRateMap({
     required String priceList,
     required Iterable<String> itemCodes,
   }) async {
@@ -431,52 +634,83 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         .toList(growable: false);
 
     if (normalizedPriceList.isEmpty || normalizedCodes.isEmpty) {
-      return const <String, double>{};
+      return const <String, Map<String, double>>{};
     }
 
     try {
-      final Map<String, dynamic> json = await _apiClient.get(
-        ApiConstants.itemPricePath,
-        queryParameters: <String, dynamic>{
-          'fields': jsonEncode(<String>[
-            'item_code',
-            'price_list_rate',
-            'modified',
-          ]),
-          'filters': jsonEncode(<List<dynamic>>[
-            <dynamic>['Item Price', 'price_list', '=', normalizedPriceList],
-            <dynamic>['Item Price', 'item_code', 'in', normalizedCodes],
-          ]),
-          'order_by': 'modified desc',
-          'limit_page_length': 500,
-        },
-      );
+      Map<String, dynamic> json;
+      try {
+        json = await _apiClient.get(
+          ApiConstants.itemPricePath,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>[
+              'item_code',
+              'uom',
+              'price_list_rate',
+              'modified',
+            ]),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['Item Price', 'price_list', '=', normalizedPriceList],
+              <dynamic>['Item Price', 'item_code', 'in', normalizedCodes],
+            ]),
+            'order_by': 'modified desc',
+            'limit_page_length': 500,
+          },
+        );
+      } catch (_) {
+        json = await _apiClient.get(
+          ApiConstants.itemPricePath,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>[
+              'item_code',
+              'price_list_rate',
+              'modified',
+            ]),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['Item Price', 'price_list', '=', normalizedPriceList],
+              <dynamic>['Item Price', 'item_code', 'in', normalizedCodes],
+            ]),
+            'order_by': 'modified desc',
+            'limit_page_length': 500,
+          },
+        );
+      }
 
       final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-      final Map<String, double> result = <String, double>{};
+      final Map<String, Map<String, double>> result =
+          <String, Map<String, double>>{};
 
       for (final Map<String, dynamic> row
           in raw.whereType<Map<String, dynamic>>()) {
         final String code = (row['item_code'] as String? ?? '').trim();
-        if (code.isEmpty || result.containsKey(code)) {
+        if (code.isEmpty) {
           continue;
         }
         final double? rate = _toDouble(row['price_list_rate']);
         if (rate == null) {
           continue;
         }
-        result[code] = rate;
+        final String uom = (row['uom'] as String? ?? '').trim();
+        final String normalizedUom = uom.toLowerCase();
+        final Map<String, double> ratesByUom =
+            result.putIfAbsent(code, () => <String, double>{});
+        if (ratesByUom.containsKey(normalizedUom)) {
+          continue;
+        }
+        ratesByUom[normalizedUom] = rate;
       }
 
       return result;
     } catch (_) {
-      return const <String, double>{};
+      return const <String, Map<String, double>>{};
     }
   }
 
   Future<Failure?> createSalesInvoice({
     String? salesInvoiceId,
     String? amendedFrom,
+    required bool isReturn,
+    String? returnAgainst,
     required String customer,
     required String postingDate,
     required String currency,
@@ -486,12 +720,57 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     required bool isPos,
     String? paymentMode,
     double? paymentAmount,
+    String? customerEmail,
+    String? customerPhoneNumber,
+    required List<SalesInvoiceLineInput> lines,
+  }) async {
+    final SalesInvoiceCreateResult result = await createSalesInvoiceWithResult(
+      salesInvoiceId: salesInvoiceId,
+      amendedFrom: amendedFrom,
+      isReturn: isReturn,
+      returnAgainst: returnAgainst,
+      customer: customer,
+      postingDate: postingDate,
+      currency: currency,
+      priceList: priceList,
+      sourceWarehouse: sourceWarehouse,
+      updateStock: updateStock,
+      isPos: isPos,
+      paymentMode: paymentMode,
+      paymentAmount: paymentAmount,
+      customerEmail: customerEmail,
+      customerPhoneNumber: customerPhoneNumber,
+      lines: lines,
+    );
+    return result.failure;
+  }
+
+  Future<SalesInvoiceCreateResult> createSalesInvoiceWithResult({
+    String? salesInvoiceId,
+    String? amendedFrom,
+    required bool isReturn,
+    String? returnAgainst,
+    required String customer,
+    required String postingDate,
+    required String currency,
+    required String priceList,
+    String? sourceWarehouse,
+    required bool updateStock,
+    required bool isPos,
+    String? paymentMode,
+    double? paymentAmount,
+    String? customerEmail,
+    String? customerPhoneNumber,
     required List<SalesInvoiceLineInput> lines,
   }) async {
     try {
       final String id = (salesInvoiceId ?? '').trim();
       final String normalizedAmendedFrom = (amendedFrom ?? '').trim();
+      final String normalizedReturnAgainst = (returnAgainst ?? '').trim();
       final String normalizedWarehouse = (sourceWarehouse ?? '').trim();
+      final String normalizedCustomerEmail = (customerEmail ?? '').trim();
+      final String normalizedCustomerPhoneNumber =
+          (customerPhoneNumber ?? '').trim();
       final List<Map<String, dynamic>> linePayload = lines
           .map(
             (SalesInvoiceLineInput line) =>
@@ -503,6 +782,9 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         if (id.isNotEmpty) 'name': id,
         if (normalizedAmendedFrom.isNotEmpty)
           'amended_from': normalizedAmendedFrom,
+        'is_return': isReturn ? 1 : 0,
+        if (normalizedReturnAgainst.isNotEmpty)
+          'return_against': normalizedReturnAgainst,
         'customer': customer.trim(),
         'posting_date': postingDate.trim(),
         'due_date': postingDate.trim(),
@@ -512,29 +794,45 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         'is_pos': isPos ? 1 : 0,
         if (normalizedWarehouse.isNotEmpty)
           'set_warehouse': normalizedWarehouse,
+        if (normalizedCustomerEmail.isNotEmpty)
+          'contact_email': normalizedCustomerEmail,
+        if (normalizedCustomerPhoneNumber.isNotEmpty)
+          'contact_mobile': normalizedCustomerPhoneNumber,
         if (isPos)
           'payments': _buildPaymentsPayload(paymentMode, paymentAmount),
         'items': linePayload,
       };
 
+      _logReturnBatchPayload(
+        action: 'create',
+        isReturn: isReturn,
+        returnAgainst: normalizedReturnAgainst,
+        updateStock: updateStock,
+        lines: linePayload,
+      );
+
       final Map<String, dynamic> created = await _apiClient.post(
         ApiConstants.salesInvoicePath,
         data: payload,
       );
-      _extractDocumentName(created, fallback: id);
+      final String createdId = _extractDocumentName(created, fallback: id);
       await loadSalesInvoices();
-      return null;
+      return SalesInvoiceCreateResult(invoiceId: createdId);
     } catch (error) {
-      return _toFailure(
-        error,
-        fallbackMessage:
-            'ERPNext rejected Sales Invoice. Please check currency, item price/rate, POS payment details, receivable account, and tax/company setup.',
+      return SalesInvoiceCreateResult(
+        failure: _toFailure(
+          error,
+          fallbackMessage:
+              'ERPNext rejected Sales Invoice. Please check currency, item price/rate, POS payment details, receivable account, and tax/company setup.',
+        ),
       );
     }
   }
 
   Future<Failure?> updateSalesInvoice({
     required String id,
+    required bool isReturn,
+    String? returnAgainst,
     required String customer,
     required String postingDate,
     required String currency,
@@ -544,10 +842,16 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     required bool isPos,
     String? paymentMode,
     double? paymentAmount,
+    String? customerEmail,
+    String? customerPhoneNumber,
     required List<SalesInvoiceLineInput> lines,
   }) async {
     try {
+      final String normalizedReturnAgainst = (returnAgainst ?? '').trim();
       final String normalizedWarehouse = (sourceWarehouse ?? '').trim();
+      final String normalizedCustomerEmail = (customerEmail ?? '').trim();
+      final String normalizedCustomerPhoneNumber =
+          (customerPhoneNumber ?? '').trim();
       final List<Map<String, dynamic>> linePayload = lines
           .map(
             (SalesInvoiceLineInput line) =>
@@ -556,6 +860,9 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
           .toList(growable: false);
 
       final Map<String, dynamic> payload = <String, dynamic>{
+        'is_return': isReturn ? 1 : 0,
+        if (normalizedReturnAgainst.isNotEmpty)
+          'return_against': normalizedReturnAgainst,
         'customer': customer.trim(),
         'posting_date': postingDate.trim(),
         'due_date': postingDate.trim(),
@@ -565,11 +872,23 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         'is_pos': isPos ? 1 : 0,
         if (normalizedWarehouse.isNotEmpty)
           'set_warehouse': normalizedWarehouse,
+        if (normalizedCustomerEmail.isNotEmpty)
+          'contact_email': normalizedCustomerEmail,
+        if (normalizedCustomerPhoneNumber.isNotEmpty)
+          'contact_mobile': normalizedCustomerPhoneNumber,
         'payments': isPos
             ? _buildPaymentsPayload(paymentMode, paymentAmount)
             : <Map<String, dynamic>>[],
         'items': linePayload,
       };
+
+      _logReturnBatchPayload(
+        action: 'update',
+        isReturn: isReturn,
+        returnAgainst: normalizedReturnAgainst,
+        updateStock: updateStock,
+        lines: linePayload,
+      );
 
       await _apiClient.put(
         '${ApiConstants.salesInvoicePath}/${Uri.encodeComponent(id)}',
@@ -648,11 +967,15 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         ? error
         : mapExceptionToFailure(error);
 
-    final String message = failure.message.trim().toLowerCase();
-    if (failure is ServerFailure &&
-        (message.isEmpty ||
-            message == 'server error' ||
-            message.contains('status code of 500'))) {
+    final String? exactMessage = extractUsefulServerMessage(error);
+    if (exactMessage != null) {
+      return copyFailureWithMessage(failure, exactMessage);
+    }
+
+    if (isGenericServerMessage(failure.message) &&
+        (failure is ServerFailure ||
+            failure is ValidationFailure ||
+            failure is UnknownFailure)) {
       return ValidationFailure(
         message:
             fallbackMessage ??
@@ -666,7 +989,63 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     final Map<String, dynamic> json = await _apiClient.get(
       '${ApiConstants.salesInvoicePath}/${Uri.encodeComponent(id)}',
     );
-    return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final Map<String, dynamic> data =
+        (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    _logFetchedInvoiceBatches(id, data);
+    return data;
+  }
+
+  void _logFetchedInvoiceBatches(String id, Map<String, dynamic> data) {
+    final List<dynamic> rawItems = (data['items'] as List<dynamic>?) ?? <dynamic>[];
+    final List<Map<String, dynamic>> itemRows = rawItems
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+    if (itemRows.isEmpty) {
+      _logger.debug('Sales Invoice detail $id has no item rows.');
+      return;
+    }
+
+    final List<Map<String, dynamic>> batchRows = itemRows.map((Map<String, dynamic> row) {
+      return <String, dynamic>{
+        'item_code': (row['item_code'] as String? ?? '').trim(),
+        'qty': row['qty'],
+        'warehouse': (row['warehouse'] as String? ?? '').trim(),
+        'batch_no': (row['batch_no'] as String? ?? '').trim(),
+        'serial_no': (row['serial_no'] as String? ?? '').trim(),
+        'expiry_date': (row['expiry_date'] as String? ?? '').trim(),
+      };
+    }).toList(growable: false);
+
+    _logger.debug(
+      'Sales Invoice detail $id item batch rows -> ${jsonEncode(batchRows)}',
+    );
+  }
+
+  void _logReturnBatchPayload({
+    required String action,
+    required bool isReturn,
+    required String returnAgainst,
+    required bool updateStock,
+    required List<Map<String, dynamic>> lines,
+  }) {
+    if (!isReturn && returnAgainst.trim().isEmpty) {
+      return;
+    }
+    final List<Map<String, dynamic>> batchRows = lines
+        .map((Map<String, dynamic> row) {
+          return <String, dynamic>{
+            'item_code': (row['item_code'] as String? ?? '').trim(),
+            'qty': row['qty'],
+            'warehouse': (row['warehouse'] as String? ?? '').trim(),
+            'batch_no': (row['batch_no'] as String? ?? '').trim(),
+            'serial_no': (row['serial_no'] as String? ?? '').trim(),
+            'expiry_date': (row['expiry_date'] as String? ?? '').trim(),
+          };
+        })
+        .toList(growable: false);
+    _logger.debug(
+      'Sales Return $action payload -> return_against: ${returnAgainst.trim()}, update_stock: $updateStock, items: ${jsonEncode(batchRows)}',
+    );
   }
 
   String _extractDocumentName(
@@ -693,9 +1072,27 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     required String warehouse,
     required List<SalesInvoiceLineInput> lines,
   }) async {
+    final List<SalesInvoiceStockIssue> issues = await inspectStockAvailability(
+      warehouse: warehouse,
+      lines: lines,
+    );
+    if (issues.isEmpty) {
+      return const SalesInvoiceStockValidationResult.valid();
+    }
+
+    final SalesInvoiceStockIssue firstIssue = issues.first;
+    return SalesInvoiceStockValidationResult.invalid(
+      'Insufficient stock for ${firstIssue.label}. Required: ${NumberDisplay.decimal(firstIssue.requiredQty)}. Available: ${NumberDisplay.decimal(firstIssue.availableQty)}.',
+    );
+  }
+
+  Future<List<SalesInvoiceStockIssue>> inspectStockAvailability({
+    required String warehouse,
+    required List<SalesInvoiceLineInput> lines,
+  }) async {
     final String normalizedWarehouse = warehouse.trim();
     if (normalizedWarehouse.isEmpty || lines.isEmpty) {
-      return const SalesInvoiceStockValidationResult.valid();
+      return const <SalesInvoiceStockIssue>[];
     }
 
     final Map<String, double> requiredByItem = <String, double>{};
@@ -708,7 +1105,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     }
 
     if (requiredByItem.isEmpty) {
-      return const SalesInvoiceStockValidationResult.valid();
+      return const <SalesInvoiceStockIssue>[];
     }
 
     final Map<String, _SalesInvoiceItemStockMeta> itemMetaByCode =
@@ -720,7 +1117,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         .toList(growable: false);
 
     if (stockItemCodes.isEmpty) {
-      return const SalesInvoiceStockValidationResult.valid();
+      return const <SalesInvoiceStockIssue>[];
     }
 
     final Map<String, double> availableByItem = await _fetchWarehouseActualQtyMap(
@@ -728,6 +1125,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       itemCodes: stockItemCodes,
     );
 
+    final List<SalesInvoiceStockIssue> issues = <SalesInvoiceStockIssue>[];
     for (final String itemCode in stockItemCodes) {
       final double requiredQty = requiredByItem[itemCode] ?? 0;
       final double availableQty = availableByItem[itemCode] ?? 0;
@@ -739,12 +1137,17 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       final String label = (meta?.label ?? '').trim().isEmpty
           ? itemCode
           : meta!.label;
-      return SalesInvoiceStockValidationResult.invalid(
-        'Insufficient stock for $label. Required: ${NumberDisplay.decimal(requiredQty)}. Available: ${NumberDisplay.decimal(availableQty)}.',
+      issues.add(
+        SalesInvoiceStockIssue(
+          itemCode: itemCode,
+          label: label,
+          requiredQty: requiredQty,
+          availableQty: availableQty,
+        ),
       );
     }
 
-    return const SalesInvoiceStockValidationResult.valid();
+    return issues;
   }
 
   Future<List<String>> _fetchAllFieldOptions({
@@ -794,122 +1197,6 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     return result;
   }
 
-  Future<List<SalesInvoiceItemOption>> _fetchAllItemOptions({
-    required List<String> fields,
-    required String orderBy,
-    List<List<dynamic>>? filters,
-  }) async {
-    const int pageSize = 200;
-    int offset = 0;
-    final Map<String, SalesInvoiceItemOption> byValue =
-        <String, SalesInvoiceItemOption>{};
-
-    while (true) {
-      final Map<String, dynamic> json = await _getWithFieldFallback(
-        path: ApiConstants.itemPath,
-        fields: fields,
-        queryParameters: <String, dynamic>{
-          'fields': jsonEncode(fields),
-          'order_by': orderBy,
-          'limit_start': offset,
-          'limit_page_length': pageSize,
-          if (filters != null && filters.isNotEmpty)
-            'filters': jsonEncode(filters),
-        },
-      );
-
-      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-      final List<Map<String, dynamic>> rows = raw
-          .whereType<Map<String, dynamic>>()
-          .toList(growable: false);
-
-      for (final Map<String, dynamic> row in rows) {
-        final String value = (row['name'] as String? ?? '').trim();
-        if (value.isEmpty) {
-          continue;
-        }
-
-        final String itemCode = (row['item_code'] as String? ?? '').trim();
-        final String itemName = (row['item_name'] as String? ?? '').trim();
-        final String barcode = _resolveBarcodeFromRow(row);
-        final String lead = itemCode.isNotEmpty ? itemCode : value;
-        final String label = itemName.isNotEmpty && itemName != lead
-            ? '$lead - $itemName'
-            : lead;
-
-        byValue[lead] = SalesInvoiceItemOption(
-          value: lead,
-          label: label,
-          itemCode: lead,
-          barcode: barcode,
-        );
-      }
-
-      if (rows.length < pageSize) {
-        break;
-      }
-      offset += pageSize;
-    }
-
-    final List<SalesInvoiceItemOption> result = byValue.values.toList(
-      growable: false,
-    );
-    result.sort(
-      (SalesInvoiceItemOption a, SalesInvoiceItemOption b) =>
-          a.label.toLowerCase().compareTo(b.label.toLowerCase()),
-    );
-    return result;
-  }
-
-  Future<Map<String, String>> _fetchAllItemBarcodes({
-    List<List<dynamic>>? filters,
-  }) async {
-    const int pageSize = 200;
-    int offset = 0;
-    final Map<String, String> byItem = <String, String>{};
-
-    while (true) {
-      final Map<String, dynamic> json = await _getWithFieldFallback(
-        path: ApiConstants.itemPath,
-        fields: <String>['name', 'item_code', 'barcode', 'barcodes'],
-        queryParameters: <String, dynamic>{
-          'order_by': 'modified desc',
-          'limit_start': offset,
-          'limit_page_length': pageSize,
-          if (filters != null && filters.isNotEmpty)
-            'filters': jsonEncode(filters),
-        },
-      );
-
-      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-      final List<Map<String, dynamic>> rows = raw
-          .whereType<Map<String, dynamic>>()
-          .toList(growable: false);
-
-      for (final Map<String, dynamic> row in rows) {
-        final String barcode = _resolveBarcodeFromRow(row);
-        if (barcode.isEmpty) {
-          continue;
-        }
-        final String name = (row['name'] as String? ?? '').trim();
-        final String itemCode = (row['item_code'] as String? ?? '').trim();
-        if (itemCode.isNotEmpty) {
-          byItem[itemCode] = barcode;
-        }
-        if (name.isNotEmpty) {
-          byItem[name] = barcode;
-        }
-      }
-
-      if (rows.length < pageSize) {
-        break;
-      }
-      offset += pageSize;
-    }
-
-    return byItem;
-  }
-
   Future<Map<String, dynamic>> _getWithFieldFallback({
     required String path,
     required List<String> fields,
@@ -946,50 +1233,47 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     }
   }
 
-  Future<List<SalesInvoiceCustomerOption>> _fetchAllCustomerOptions({
+  Future<List<SalesInvoiceCustomerOption>> _fetchCustomerOptions({
     required String orderBy,
+    required int limit,
+    String query = '',
   }) async {
-    const int pageSize = 200;
-    int offset = 0;
     final Map<String, SalesInvoiceCustomerOption> byValue =
         <String, SalesInvoiceCustomerOption>{};
+    final String normalizedQuery = query.trim();
+    final Map<String, dynamic> queryParameters = <String, dynamic>{
+      'fields': jsonEncode(<String>['name', 'customer_name']),
+      'order_by': orderBy,
+      'limit_page_length': limit.clamp(1, 100),
+    };
+    if (normalizedQuery.isNotEmpty) {
+      final String escapedQuery = normalizedQuery.replaceAll('%', r'\%');
+      queryParameters['or_filters'] = jsonEncode(<List<dynamic>>[
+        <dynamic>['Customer', 'name', 'like', '%$escapedQuery%'],
+        <dynamic>['Customer', 'customer_name', 'like', '%$escapedQuery%'],
+      ]);
+    }
 
-    while (true) {
-      final Map<String, dynamic> json = await _apiClient.get(
-        ApiConstants.customerPath,
-        queryParameters: <String, dynamic>{
-          'fields': jsonEncode(<String>['name', 'customer_name']),
-          'order_by': orderBy,
-          'limit_start': offset,
-          'limit_page_length': pageSize,
-        },
-      );
+    final Map<String, dynamic> json = await _apiClient.get(
+      ApiConstants.customerPath,
+      queryParameters: queryParameters,
+    );
 
-      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-      final List<Map<String, dynamic>> rows = raw
-          .whereType<Map<String, dynamic>>()
-          .toList(growable: false);
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    final List<Map<String, dynamic>> rows = raw
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
 
-      for (final Map<String, dynamic> row in rows) {
-        final String value = (row['name'] as String? ?? '').trim();
-        if (value.isEmpty) {
-          continue;
-        }
-        final String customerName =
-            (row['customer_name'] as String? ?? '').trim();
-        final String label = customerName.isNotEmpty && customerName != value
-            ? '$customerName - $value'
-            : value;
-        byValue[value] = SalesInvoiceCustomerOption(
-          value: value,
-          label: label,
-        );
+    for (final Map<String, dynamic> row in rows) {
+      final String value = (row['name'] as String? ?? '').trim();
+      if (value.isEmpty) {
+        continue;
       }
-
-      if (rows.length < pageSize) {
-        break;
-      }
-      offset += pageSize;
+      final String customerName = (row['customer_name'] as String? ?? '').trim();
+      final String label = customerName.isNotEmpty && customerName != value
+          ? '$customerName - $value'
+          : value;
+      byValue[value] = SalesInvoiceCustomerOption(value: value, label: label);
     }
 
     final List<SalesInvoiceCustomerOption> result = byValue.values.toList(
@@ -1000,32 +1284,6 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
           a.label.toLowerCase().compareTo(b.label.toLowerCase()),
     );
     return result;
-  }
-
-  String _resolveBarcodeFromRow(Map<String, dynamic> row) {
-    final String direct = (row['barcode'] as String? ?? '').trim();
-    if (direct.isNotEmpty) {
-      return direct;
-    }
-
-    final dynamic childRows = row['barcodes'];
-    if (childRows is List) {
-      for (final dynamic child in childRows) {
-        if (child is Map<String, dynamic>) {
-          final String value = (child['barcode'] as String? ?? '').trim();
-          if (value.isNotEmpty) {
-            return value;
-          }
-        } else if (child is Map) {
-          final String value = (child['barcode'] as String? ?? '').trim();
-          if (value.isNotEmpty) {
-            return value;
-          }
-        }
-      }
-    }
-
-    return '';
   }
 
   List<SalesInvoiceCustomerOption>? _freshCustomerCache(
@@ -1051,15 +1309,6 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       return null;
     }
     return Map<String, String>.from(cache.value);
-  }
-
-  List<SalesInvoiceItemOption>? _freshItemCache(
-    _TimedCacheEntry<List<SalesInvoiceItemOption>>? cache,
-  ) {
-    if (cache == null || cache.isExpired(_optionsCacheTtl)) {
-      return null;
-    }
-    return List<SalesInvoiceItemOption>.from(cache.value, growable: false);
   }
 
   Future<Map<String, String>> _fetchAllFieldValueMap({
@@ -1220,7 +1469,7 @@ List<Map<String, dynamic>> _buildPaymentsPayload(
   double? paymentAmount,
 ) {
   final String normalizedMode = (paymentMode ?? '').trim();
-  if (normalizedMode.isEmpty || paymentAmount == null || paymentAmount <= 0) {
+  if (normalizedMode.isEmpty || paymentAmount == null || paymentAmount == 0) {
     return const <Map<String, dynamic>>[];
   }
   return <Map<String, dynamic>>[
@@ -1236,13 +1485,27 @@ class SalesInvoiceItemOption {
     required this.value,
     required this.label,
     required this.itemCode,
+    this.stockUom = '',
     this.barcode,
   });
 
   final String value;
   final String label;
   final String itemCode;
+  final String stockUom;
   final String? barcode;
+}
+
+class SalesInvoiceCreateResult {
+  const SalesInvoiceCreateResult({
+    this.invoiceId = '',
+    this.failure,
+  });
+
+  final String invoiceId;
+  final Failure? failure;
+
+  bool get isSuccess => failure == null && invoiceId.trim().isNotEmpty;
 }
 
 class SalesInvoiceStockValidationResult {
@@ -1259,6 +1522,20 @@ class SalesInvoiceStockValidationResult {
 
   final bool isValid;
   final String? message;
+}
+
+class SalesInvoiceStockIssue {
+  const SalesInvoiceStockIssue({
+    required this.itemCode,
+    required this.label,
+    required this.requiredQty,
+    required this.availableQty,
+  });
+
+  final String itemCode;
+  final String label;
+  final double requiredQty;
+  final double availableQty;
 }
 
 class SalesInvoiceCustomerOption {
@@ -1281,14 +1558,24 @@ class SalesInvoiceLineInput {
   const SalesInvoiceLineInput({
     required this.itemCode,
     required this.qty,
+    required this.uom,
+    required this.conversionFactor,
     this.rate,
     this.warehouse,
+    this.batchNo = '',
+    this.serialNo = '',
+    this.expiryDate,
   });
 
   final String itemCode;
   final double qty;
+  final String uom;
+  final double conversionFactor;
   final double? rate;
   final String? warehouse;
+  final String batchNo;
+  final String serialNo;
+  final String? expiryDate;
 
   Map<String, dynamic> toPayload({String? defaultWarehouse}) {
     final String normalizedWarehouse = (warehouse ?? defaultWarehouse ?? '')
@@ -1296,8 +1583,14 @@ class SalesInvoiceLineInput {
     return <String, dynamic>{
       'item_code': itemCode.trim(),
       'qty': qty,
+      if (uom.trim().isNotEmpty) 'uom': uom.trim(),
+      'conversion_factor': conversionFactor,
       if (rate case final double lineRate) 'rate': lineRate,
       if (normalizedWarehouse.isNotEmpty) 'warehouse': normalizedWarehouse,
+      if (batchNo.trim().isNotEmpty) 'batch_no': batchNo.trim(),
+      if (serialNo.trim().isNotEmpty) 'serial_no': serialNo.trim(),
+      if ((expiryDate ?? '').trim().isNotEmpty)
+        'expiry_date': expiryDate!.trim(),
     };
   }
 }
@@ -1312,6 +1605,12 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
           itemCode: (row['item_code'] as String? ?? '').trim(),
           qty: _toDouble(row['qty']) ?? 1,
           rate: _toDouble(row['rate']),
+          warehouse: (row['warehouse'] as String? ?? '').trim(),
+          uom: (row['uom'] as String? ?? '').trim(),
+          conversionFactor: _toDouble(row['conversion_factor']) ?? 1,
+          batchNo: (row['batch_no'] as String? ?? '').trim(),
+          serialNo: (row['serial_no'] as String? ?? '').trim(),
+          expiryDate: _toDate(row['expiry_date']),
         ),
       )
       .where((SalesInvoiceLineEntity line) => line.itemCode.isNotEmpty)
@@ -1340,6 +1639,7 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
   final String status = _resolveSalesInvoiceStatus(
     (data['status'] as String? ?? '').trim(),
     docstatus,
+    isReturn: _toBool(data['is_return']),
   );
 
   return SalesInvoiceEntity(
@@ -1356,6 +1656,8 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
     paymentAmount: paymentAmount,
     grandTotal: _toDouble(data['grand_total']) ?? 0,
     status: status,
+    isReturn: _toBool(data['is_return']),
+    returnAgainst: (data['return_against'] as String? ?? '').trim(),
     amendedFrom: (data['amended_from'] as String? ?? '').trim(),
     items: items,
     creation: _toDate(data['creation']),
@@ -1363,12 +1665,19 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
   );
 }
 
-String _resolveSalesInvoiceStatus(String rawStatus, int docstatus) {
+String _resolveSalesInvoiceStatus(
+  String rawStatus,
+  int docstatus, {
+  bool isReturn = false,
+}) {
   final String normalized = rawStatus.trim();
   if (docstatus == 2) {
     return 'Cancelled';
   }
   if (docstatus == 1) {
+    if (isReturn && normalized.isEmpty) {
+      return 'Return';
+    }
     if (normalized.isEmpty || normalized.toLowerCase() == 'draft') {
       return 'Submitted';
     }

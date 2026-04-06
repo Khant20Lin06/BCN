@@ -4,8 +4,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
-import '../../../../core/error/exception_mapper.dart';
+import '../../../../core/error/app_exception.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
@@ -36,9 +37,26 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
   PosProfilesController(this._apiClient)
     : super(const PosProfilesState.initial());
 
+  static const String _defaultStockUomField = 'default_stock_uom';
+  static final List<String> _posProfileFieldsWithoutDefaultStockUom =
+      List<String>.unmodifiable(
+        ApiConstants.posProfileFields.where(
+          (String field) => field != _defaultStockUomField,
+        ),
+      );
+  static final List<String> _posProfileDetailFieldsWithoutDefaultStockUom =
+      List<String>.unmodifiable(
+        ApiConstants.posProfileDetailFields.where(
+          (String field) => field != _defaultStockUomField,
+        ),
+      );
+
   final FrappeApiClient _apiClient;
   Timer? _searchDebounce;
   String? _defaultUsernameFilter;
+  bool? _supportsDefaultStockUomField;
+
+  bool get supportsDefaultStockUomField => _supportsDefaultStockUomField != false;
 
   Future<void> loadPosProfiles({
     bool refreshFilters = false,
@@ -114,10 +132,7 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
         params['filters'] = jsonEncode(filters);
       }
 
-      final Map<String, dynamic> json = await _apiClient.get(
-        ApiConstants.posProfilePath,
-        queryParameters: params,
-      );
+      final Map<String, dynamic> json = await _getPosProfileCollection(params);
 
       final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
       List<PosProfileEntity> posProfiles = raw
@@ -191,10 +206,8 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
     final List<PosProfileEntity> rawProfiles = <PosProfileEntity>[];
 
     while (true) {
-      final Map<String, dynamic> json = await _apiClient.get(
-        ApiConstants.posProfilePath,
-        queryParameters: <String, dynamic>{
-          'fields': jsonEncode(ApiConstants.posProfileFields),
+      final Map<String, dynamic> json = await _getPosProfileCollection(
+        <String, dynamic>{
           'order_by': 'modified desc',
           'limit_start': offset,
           'limit_page_length': pageSize,
@@ -267,12 +280,7 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
   }
 
   Future<PosProfileEntity> getPosProfileDetail(String id) async {
-    final Map<String, dynamic> json = await _apiClient.get(
-      '${ApiConstants.posProfilePath}/${Uri.encodeComponent(id)}',
-      queryParameters: <String, dynamic>{
-        'fields': jsonEncode(ApiConstants.posProfileFields),
-      },
-    );
+    final Map<String, dynamic> json = await _getPosProfileDetailJson(id);
     final Map<String, dynamic> data =
         (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
     return _mapPosProfile(data);
@@ -284,6 +292,10 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
 
   Future<List<String>> fetchWarehouses() async {
     return _fetchAllNameOptions(ApiConstants.warehousePath);
+  }
+
+  Future<List<String>> fetchUoms() async {
+    return _fetchAllNameOptions(ApiConstants.uomPath);
   }
 
   Future<List<String>> fetchPriceLists() async {
@@ -333,6 +345,7 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
     required String id,
     required String company,
     required String warehouse,
+    required String defaultStockUom,
     required String priceList,
     required String currency,
     required String customer,
@@ -346,6 +359,8 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
         'name': id.trim(),
         'company': company.trim(),
         'warehouse': warehouse.trim(),
+        if (defaultStockUom.trim().isNotEmpty)
+          'default_stock_uom': defaultStockUom.trim(),
         'selling_price_list': priceList.trim(),
         'currency': currency.trim(),
         if (customer.trim().isNotEmpty) 'customer': customer.trim(),
@@ -355,7 +370,11 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
         'payments': _buildPaymentRows(modeOfPayment),
         'disabled': disabled ? 1 : 0,
       };
-      await _apiClient.post(ApiConstants.posProfilePath, data: payload);
+      await _createOrUpdatePosProfile(
+        data: payload,
+        isEdit: false,
+        id: id.trim(),
+      );
       await loadPosProfiles(refreshFilters: true);
       return null;
     } catch (error) {
@@ -367,6 +386,7 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
     required String id,
     required String company,
     required String warehouse,
+    required String defaultStockUom,
     required String priceList,
     required String currency,
     required String customer,
@@ -379,6 +399,7 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
       final Map<String, dynamic> payload = <String, dynamic>{
         'company': company.trim(),
         'warehouse': warehouse.trim(),
+        'default_stock_uom': defaultStockUom.trim(),
         'selling_price_list': priceList.trim(),
         'currency': currency.trim(),
         'customer': customer.trim(),
@@ -388,9 +409,10 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
         'payments': _buildPaymentRows(modeOfPayment),
         'disabled': disabled ? 1 : 0,
       };
-      await _apiClient.put(
-        '${ApiConstants.posProfilePath}/${Uri.encodeComponent(id)}',
+      await _createOrUpdatePosProfile(
         data: payload,
+        isEdit: true,
+        id: id.trim(),
       );
       await loadPosProfiles(refreshFilters: true);
       return null;
@@ -412,10 +434,7 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
   }
 
   Failure _toFailure(Object error) {
-    if (error is Failure) {
-      return error;
-    }
-    return mapExceptionToFailure(error);
+    return toUserVisibleFailure(error);
   }
 
   @override
@@ -481,6 +500,149 @@ class PosProfilesController extends StateNotifier<PosProfilesState> {
     );
     return sorted;
   }
+
+  Future<Map<String, dynamic>> _getPosProfileCollection(
+    Map<String, dynamic> queryParameters,
+  ) async {
+    final bool includeOptionalField = supportsDefaultStockUomField;
+    try {
+      final Map<String, dynamic> json = await _apiClient.get(
+        ApiConstants.posProfilePath,
+        queryParameters: <String, dynamic>{
+          ...queryParameters,
+          'fields': jsonEncode(
+            includeOptionalField
+                ? ApiConstants.posProfileFields
+                : _posProfileFieldsWithoutDefaultStockUom,
+          ),
+        },
+      );
+      if (includeOptionalField) {
+        _supportsDefaultStockUomField = true;
+      }
+      return json;
+    } catch (error) {
+      if (!includeOptionalField || !_shouldRetryWithoutDefaultStockUom(error)) {
+        rethrow;
+      }
+      _supportsDefaultStockUomField = false;
+      return _apiClient.get(
+        ApiConstants.posProfilePath,
+        queryParameters: <String, dynamic>{
+          ...queryParameters,
+          'fields': jsonEncode(_posProfileFieldsWithoutDefaultStockUom),
+        },
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> _getPosProfileDetailJson(String id) async {
+    final String path =
+        '${ApiConstants.posProfilePath}/${Uri.encodeComponent(id)}';
+    final bool includeOptionalField = supportsDefaultStockUomField;
+
+    try {
+      final Map<String, dynamic> json = await _apiClient.get(
+        path,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(
+            includeOptionalField
+                ? ApiConstants.posProfileDetailFields
+                : _posProfileDetailFieldsWithoutDefaultStockUom,
+          ),
+        },
+      );
+      if (includeOptionalField) {
+        _supportsDefaultStockUomField = true;
+      }
+      return json;
+    } catch (error) {
+      if (!includeOptionalField || !_shouldRetryWithoutDefaultStockUom(error)) {
+        rethrow;
+      }
+      _supportsDefaultStockUomField = false;
+      return _apiClient.get(
+        path,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(_posProfileDetailFieldsWithoutDefaultStockUom),
+        },
+      );
+    }
+  }
+
+  Future<void> _createOrUpdatePosProfile({
+    required Map<String, dynamic> data,
+    required bool isEdit,
+    required String id,
+  }) async {
+    final bool includeOptionalField =
+        supportsDefaultStockUomField && data.containsKey(_defaultStockUomField);
+    final Map<String, dynamic> payload = includeOptionalField
+        ? data
+        : _stripDefaultStockUom(data);
+
+    try {
+      if (isEdit) {
+        await _apiClient.put(
+          '${ApiConstants.posProfilePath}/${Uri.encodeComponent(id)}',
+          data: payload,
+        );
+      } else {
+        await _apiClient.post(ApiConstants.posProfilePath, data: payload);
+      }
+      if (includeOptionalField) {
+        _supportsDefaultStockUomField = true;
+      }
+    } catch (error) {
+      if (!includeOptionalField || !_shouldRetryWithoutDefaultStockUom(error)) {
+        rethrow;
+      }
+
+      _supportsDefaultStockUomField = false;
+      final Map<String, dynamic> fallbackPayload = _stripDefaultStockUom(data);
+      if (isEdit) {
+        await _apiClient.put(
+          '${ApiConstants.posProfilePath}/${Uri.encodeComponent(id)}',
+          data: fallbackPayload,
+        );
+      } else {
+        await _apiClient.post(
+          ApiConstants.posProfilePath,
+          data: fallbackPayload,
+        );
+      }
+    }
+  }
+
+  Map<String, dynamic> _stripDefaultStockUom(Map<String, dynamic> data) {
+    final Map<String, dynamic> payload = <String, dynamic>{...data};
+    payload.remove(_defaultStockUomField);
+    return payload;
+  }
+
+  bool _shouldRetryWithoutDefaultStockUom(Object error) {
+    final String message =
+        (extractUsefulServerMessage(error) ?? error.toString()).toLowerCase();
+    if (message.contains(_defaultStockUomField) ||
+        message.contains('default stock uom') ||
+        message.contains('unknown column') ||
+        message.contains('no such column') ||
+        message.contains('field not permitted') ||
+        message.contains('invalid field')) {
+      return true;
+    }
+
+    if (error is ValidationFailure) {
+      return true;
+    }
+    if (error is ValidationException) {
+      return true;
+    }
+    if (error is AppException && error.statusCode == 417) {
+      return true;
+    }
+    return false;
+  }
 }
 
 List<String> _extractNameList(Map<String, dynamic> json) {
@@ -503,6 +665,7 @@ PosProfileEntity _mapPosProfile(Map<String, dynamic> data) {
     id: (data['name'] as String? ?? '').trim(),
     company: (data['company'] as String? ?? '').trim(),
     warehouse: (data['warehouse'] as String? ?? '').trim(),
+    defaultStockUom: (data['default_stock_uom'] as String? ?? '').trim(),
     priceList: (data['selling_price_list'] as String? ?? '').trim(),
     currency: (data['currency'] as String? ?? '').trim(),
     customer: (data['customer'] as String? ?? '').trim(),

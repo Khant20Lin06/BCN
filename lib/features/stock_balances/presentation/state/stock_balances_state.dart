@@ -7,6 +7,9 @@ class StockBalancesState {
     required this.status,
     required this.stockBalances,
     required this.searchQuery,
+    required this.exactMatchedItemCodes,
+    required this.hasMore,
+    required this.isLoadingMore,
     this.errorMessage,
   });
 
@@ -15,11 +18,17 @@ class StockBalancesState {
         status: StockBalancesStatus.idle,
         stockBalances: const <StockBalanceEntity>[],
         searchQuery: '',
+        exactMatchedItemCodes: const <String>[],
+        hasMore: true,
+        isLoadingMore: false,
       );
 
   final StockBalancesStatus status;
   final List<StockBalanceEntity> stockBalances;
   final String searchQuery;
+  final List<String> exactMatchedItemCodes;
+  final bool hasMore;
+  final bool isLoadingMore;
   final String? errorMessage;
 
   List<StockBalanceEntity> get filteredStockBalances {
@@ -27,6 +36,16 @@ class StockBalancesState {
 
     if (normalizedSearch.isEmpty) {
       return stockBalances;
+    }
+
+    if (exactMatchedItemCodes.isNotEmpty) {
+      final Set<String> exactCodes = exactMatchedItemCodes
+          .map((String value) => value.trim().toLowerCase())
+          .where((String value) => value.isNotEmpty)
+          .toSet();
+      return stockBalances.where((StockBalanceEntity item) {
+        return exactCodes.contains(item.itemCode.trim().toLowerCase());
+      }).toList(growable: false);
     }
 
     return stockBalances.where((StockBalanceEntity item) {
@@ -40,12 +59,19 @@ class StockBalancesState {
     StockBalancesStatus? status,
     List<StockBalanceEntity>? stockBalances,
     String? searchQuery,
+    List<String>? exactMatchedItemCodes,
+    bool? hasMore,
+    bool? isLoadingMore,
     String? errorMessage,
   }) {
     return StockBalancesState(
       status: status ?? this.status,
       stockBalances: stockBalances ?? this.stockBalances,
       searchQuery: searchQuery ?? this.searchQuery,
+      exactMatchedItemCodes:
+          exactMatchedItemCodes ?? this.exactMatchedItemCodes,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       errorMessage: errorMessage,
     );
   }

@@ -5,6 +5,9 @@ class CustomerEntity {
     required this.customerType,
     required this.customerGroup,
     required this.territory,
+    required this.defaultPriceList,
+    required this.email,
+    required this.phoneNumber,
     this.creation,
     this.modified,
   });
@@ -14,6 +17,9 @@ class CustomerEntity {
   final String customerType;
   final String customerGroup;
   final String territory;
+  final String defaultPriceList;
+  final String email;
+  final String phoneNumber;
   final DateTime? creation;
   final DateTime? modified;
 

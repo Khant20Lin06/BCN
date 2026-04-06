@@ -6,8 +6,7 @@ class AppException implements Exception {
   final int? statusCode;
 
   @override
-  String toString() =>
-      'AppException(statusCode: $statusCode, code: $code, message: $message)';
+  String toString() => message.trim().isEmpty ? runtimeType.toString() : message;
 }
 
 class UnauthorizedException extends AppException {

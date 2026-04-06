@@ -90,7 +90,27 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
       _visibleCount = _pageSize;
       _searchController.text = normalized;
     });
-    ref.read(itemsControllerProvider.notifier).onSearchChanged(normalized);
+    final ItemsController controller = ref.read(itemsControllerProvider.notifier);
+    controller.onSearchChanged(normalized);
+
+    final String? matchedItemId = await controller.findExactItemIdForBarcodeOrCode(
+      normalized,
+    );
+    if (!mounted) {
+      return;
+    }
+    if (matchedItemId == null || matchedItemId.trim().isEmpty) {
+      context.showAppError('No item found for barcode $normalized.');
+      return;
+    }
+
+    final bool isTablet = MediaQuery.sizeOf(context).width >= 840;
+    if (isTablet) {
+      controller.selectItem(matchedItemId);
+      return;
+    }
+
+    context.push('/items/$matchedItemId');
   }
 
   Future<void> _loadMore() async {
@@ -538,8 +558,27 @@ class _ListPane extends StatelessWidget {
   }
 
   Widget _buildBody(BuildContext context) {
+    final String activeSearch = (state.query.search ?? '').trim();
+    final bool hasActiveSearch = activeSearch.isNotEmpty;
+
     if (state.status == ItemsStatus.loading && state.items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const CircularProgressIndicator(),
+              const SizedBox(height: 12),
+              Text(
+                hasActiveSearch
+                    ? 'Searching items for "$activeSearch"...'
+                    : 'Loading items...',
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     if (state.status == ItemsStatus.error && state.items.isEmpty) {
@@ -562,10 +601,14 @@ class _ListPane extends StatelessWidget {
     }
 
     if (state.items.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('No items found. Tap Add to create your first item.'),
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            hasActiveSearch
+                ? 'No items matched "$activeSearch".'
+                : 'No items found. Tap Add to create your first item.',
+          ),
         ),
       );
     }

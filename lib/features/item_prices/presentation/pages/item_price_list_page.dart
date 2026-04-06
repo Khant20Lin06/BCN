@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
@@ -465,12 +466,7 @@ class _ItemPriceListRow extends StatelessWidget {
   }
 
   String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    final String month = value.month.toString().padLeft(2, '0');
-    final String day = value.day.toString().padLeft(2, '0');
-    return '${value.year}-$month-$day';
+    return AppDateFormat.formatDisplayDate(value, fallback: '-');
   }
 }
 

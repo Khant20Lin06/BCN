@@ -1,15 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
-import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/utils/paginated.dart';
 import '../../domain/entities/stock_balance_entity.dart';
 import '../state/stock_balances_state.dart';
 
@@ -39,49 +41,97 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
     : super(const StockBalancesState.initial());
 
   final FrappeApiClient _apiClient;
+  Timer? _searchDebounce;
+  static const int _pageSize = 20;
+  static const int _searchScanBatchSize = 100;
+  static const String _searchLinkPath =
+      '/api/method/frappe.desk.search.search_link';
+  int _nextOffset = 0;
 
   Future<void> loadStockBalances() async {
+    _nextOffset = 0;
     state = state.copyWith(
       status: StockBalancesStatus.loading,
+      hasMore: true,
+      isLoadingMore: false,
       errorMessage: null,
     );
 
     try {
-      final Map<String, dynamic> json = await _getWithFieldFallback(
-        path: ApiConstants.stockBalancePath,
-        fields: ApiConstants.stockBalanceFields,
-        queryParameters: <String, dynamic>{
-          'order_by': 'modified desc',
-          'limit_page_length': 100,
-        },
+      final _ResolvedStockPage resolved = await _fetchVisibleStockPage(
+        search: state.searchQuery.trim(),
+        startOffset: 0,
       );
-
-      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-      final List<Map<String, dynamic>> rows = raw
-          .whereType<Map<String, dynamic>>()
-          .toList(growable: false);
-      final Map<String, String> itemNameMap = await _fetchItemNameMap(rows);
-
-      final List<StockBalanceEntity> stockBalances = rows
-          .map((Map<String, dynamic> row) => _mapStockBalance(row, itemNameMap))
-          .toList(growable: false);
+      final Paginated<StockBalanceEntity> page = resolved.page;
+      _nextOffset = page.nextOffset;
 
       state = state.copyWith(
-        status: stockBalances.isEmpty
+        status: page.items.isEmpty
             ? StockBalancesStatus.empty
             : StockBalancesStatus.success,
-        stockBalances: stockBalances,
+        stockBalances: page.items,
+        exactMatchedItemCodes: resolved.exactMatchedItemCodes,
+        hasMore: page.hasMore,
+        isLoadingMore: false,
+        errorMessage: null,
       );
     } catch (error) {
       state = state.copyWith(
         status: StockBalancesStatus.error,
+        hasMore: false,
+        isLoadingMore: false,
         errorMessage: _toFailure(error).message,
       );
     }
   }
 
   void onSearchChanged(String value) {
-    state = state.copyWith(searchQuery: value.trim());
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      state = state.copyWith(searchQuery: value.trim());
+      unawaited(loadStockBalances());
+    });
+  }
+
+  Future<void> loadMoreStockBalances() async {
+    if (state.status == StockBalancesStatus.loading ||
+        state.isLoadingMore ||
+        !state.hasMore) {
+      return;
+    }
+
+    state = state.copyWith(isLoadingMore: true, errorMessage: null);
+
+    try {
+      final _ResolvedStockPage resolved = await _fetchVisibleStockPage(
+        search: state.searchQuery.trim(),
+        startOffset: _nextOffset,
+      );
+      final Paginated<StockBalanceEntity> page = resolved.page;
+      _nextOffset = page.nextOffset;
+      final List<StockBalanceEntity> merged = <StockBalanceEntity>[
+        ...state.stockBalances,
+        ...page.items,
+      ];
+      state = state.copyWith(
+        status: merged.isEmpty
+            ? StockBalancesStatus.empty
+            : StockBalancesStatus.success,
+        stockBalances: merged,
+        exactMatchedItemCodes: resolved.exactMatchedItemCodes,
+        hasMore: page.hasMore,
+        isLoadingMore: false,
+        errorMessage: null,
+      );
+    } catch (error) {
+      state = state.copyWith(
+        status: state.stockBalances.isEmpty
+            ? StockBalancesStatus.error
+            : StockBalancesStatus.success,
+        isLoadingMore: false,
+        errorMessage: _toFailure(error).message,
+      );
+    }
   }
 
   Future<StockBalanceEntity> getStockBalanceDetail(String id) async {
@@ -110,28 +160,40 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
       return null;
     }
 
-    final Map<String, dynamic> json = await _getWithFieldFallback(
-      path: ApiConstants.stockBalancePath,
-      fields: ApiConstants.stockBalanceFields,
-      queryParameters: <String, dynamic>{
-        'filters': jsonEncode(<List<dynamic>>[
-          <dynamic>['Bin', 'item_code', 'in', candidates],
-        ]),
-        'order_by': 'modified desc',
-        'limit_page_length': 1,
-      },
+    List<Map<String, dynamic>> rows = await _fetchFirstStockRowsByItemCodes(
+      candidates,
     );
-
-    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-    final List<Map<String, dynamic>> rows = raw
-        .whereType<Map<String, dynamic>>()
-        .toList(growable: false);
+    if (rows.isEmpty) {
+      final Set<String> resolvedItemCodes = await _fetchItemCodeCandidatesForIds(
+        candidates.toSet(),
+      );
+      if (resolvedItemCodes.isNotEmpty) {
+        rows = await _fetchFirstStockRowsByItemCodes(
+          resolvedItemCodes.toList(growable: false),
+        );
+      }
+    }
     if (rows.isEmpty) {
       return null;
     }
 
     final Map<String, String> itemNameMap = await _fetchItemNameMap(rows);
     return _mapStockBalance(rows.first, itemNameMap);
+  }
+
+  Future<StockBalanceEntity?> findFirstStockBalanceForBarcodeOrItem(
+    String query,
+  ) async {
+    final String normalized = query.trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+
+    final Set<String> codes = await _findExactItemCodes(normalized);
+    if (codes.isEmpty) {
+      codes.add(normalized);
+    }
+    return findFirstStockBalanceForItem(itemCodes: codes);
   }
 
   Future<List<StockItemOption>> fetchItemOptions() async {
@@ -196,6 +258,144 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
           a.label.toLowerCase().compareTo(b.label.toLowerCase()),
     );
     return options;
+  }
+
+  Future<_ResolvedStockPage> _fetchVisibleStockPage({
+    required String search,
+    required int startOffset,
+  }) async {
+    final String normalizedSearch = search.trim();
+    if (normalizedSearch.isEmpty) {
+      return _ResolvedStockPage(
+        page: await _fetchStockBalancePage(offset: startOffset, limit: _pageSize),
+        exactMatchedItemCodes: const <String>[],
+      );
+    }
+
+    if (_shouldTryExactIdentifierSearch(normalizedSearch)) {
+      final Set<String> exactCodes = await _findExactItemCodes(normalizedSearch);
+      if (exactCodes.isNotEmpty) {
+        return _ResolvedStockPage(
+          page: await _fetchStockBalancePageForItemCodes(
+            itemCodes: exactCodes,
+            offset: startOffset,
+            limit: _pageSize,
+          ),
+          exactMatchedItemCodes: exactCodes.toList(growable: false),
+        );
+      }
+    }
+
+    int offset = startOffset;
+    bool hasMore = true;
+    final List<StockBalanceEntity> matches = <StockBalanceEntity>[];
+
+    while (hasMore && matches.length < _pageSize) {
+      final Paginated<StockBalanceEntity> page = await _fetchStockBalancePage(
+        offset: offset,
+        limit: _searchScanBatchSize,
+      );
+      matches.addAll(
+        page.items.where((StockBalanceEntity item) {
+          final String needle = normalizedSearch.toLowerCase();
+          return item.itemCode.trim().toLowerCase().contains(needle) ||
+              item.itemName.trim().toLowerCase().contains(needle) ||
+              item.warehouse.trim().toLowerCase().contains(needle);
+        }),
+      );
+      offset = page.nextOffset;
+      hasMore = page.hasMore;
+      if (page.items.isEmpty) {
+        break;
+      }
+    }
+
+    return _ResolvedStockPage(
+      page: Paginated<StockBalanceEntity>(
+        items: matches,
+        hasMore: hasMore,
+        nextOffset: offset,
+      ),
+      exactMatchedItemCodes: const <String>[],
+    );
+  }
+
+  Future<Paginated<StockBalanceEntity>> _fetchStockBalancePage({
+    required int offset,
+    required int limit,
+  }) async {
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.stockBalancePath,
+      fields: ApiConstants.stockBalanceFields,
+      queryParameters: <String, dynamic>{
+        'order_by': 'modified desc',
+        'limit_start': offset,
+        'limit_page_length': limit,
+      },
+    );
+
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    final List<Map<String, dynamic>> rows = raw
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+    final Map<String, String> itemNameMap = await _fetchItemNameMap(rows);
+
+    final List<StockBalanceEntity> items = rows
+        .map((Map<String, dynamic> row) => _mapStockBalance(row, itemNameMap))
+        .toList(growable: false);
+
+    return Paginated<StockBalanceEntity>(
+      items: items,
+      hasMore: items.length == limit,
+      nextOffset: offset + items.length,
+    );
+  }
+
+  Future<Paginated<StockBalanceEntity>> _fetchStockBalancePageForItemCodes({
+    required Set<String> itemCodes,
+    required int offset,
+    required int limit,
+  }) async {
+    final List<String> codes = itemCodes
+        .map((String value) => value.trim())
+        .where((String value) => value.isNotEmpty)
+        .toList(growable: false);
+    if (codes.isEmpty) {
+      return Paginated<StockBalanceEntity>(
+        items: const <StockBalanceEntity>[],
+        hasMore: false,
+        nextOffset: offset,
+      );
+    }
+
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.stockBalancePath,
+      fields: ApiConstants.stockBalanceFields,
+      queryParameters: <String, dynamic>{
+        'filters': jsonEncode(<List<dynamic>>[
+          <dynamic>['Bin', 'item_code', 'in', codes],
+        ]),
+        'order_by': 'modified desc',
+        'limit_start': offset,
+        'limit_page_length': limit,
+      },
+    );
+
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    final List<Map<String, dynamic>> rows = raw
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+    final Map<String, String> itemNameMap = await _fetchItemNameMap(rows);
+
+    final List<StockBalanceEntity> items = rows
+        .map((Map<String, dynamic> row) => _mapStockBalance(row, itemNameMap))
+        .toList(growable: false);
+
+    return Paginated<StockBalanceEntity>(
+      items: items,
+      hasMore: items.length == limit,
+      nextOffset: offset + items.length,
+    );
   }
 
   Future<List<String>> fetchWarehouseOptions() async {
@@ -572,6 +772,380 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
     return result;
   }
 
+  Future<Set<String>> _findExactItemCodes(String query) async {
+    final String normalized = query.trim();
+    if (normalized.isEmpty) {
+      return <String>{};
+    }
+
+    final String lowered = normalized.toLowerCase();
+    final String normalizedKey = _normalizeLooseIdentifier(normalized);
+    final Set<String> itemCodes = <String>{};
+
+    for (final StockBalanceEntity item in state.stockBalances) {
+      final String itemCode = item.itemCode.trim();
+      if (itemCode.isEmpty) {
+        continue;
+      }
+      final String itemCodeLower = itemCode.toLowerCase();
+      final String looseItemCode = _normalizeLooseIdentifier(itemCode);
+      if (itemCodeLower == lowered ||
+          (normalizedKey.isNotEmpty &&
+              looseItemCode.isNotEmpty &&
+              looseItemCode == normalizedKey)) {
+        itemCodes.add(itemCode);
+      }
+    }
+    if (itemCodes.isNotEmpty) {
+      return itemCodes;
+    }
+
+    final Set<String> searchLinkCodes = await _findExactItemCodesViaSearchLink(
+      normalized,
+      lowered,
+      normalizedKey,
+    );
+    if (searchLinkCodes.isNotEmpty) {
+      return searchLinkCodes;
+    }
+
+    return itemCodes;
+  }
+
+  Future<Set<String>> _findExactItemCodesViaSearchLink(
+    String normalized,
+    String lowered,
+    String normalizedKey,
+  ) async {
+    final String? itemId = await _findItemIdViaSearchLink(
+      normalized,
+      lowered,
+      normalizedKey,
+    );
+    if (itemId == null) {
+      return <String>{};
+    }
+    return _fetchItemCodeCandidatesForIds(<String>{itemId});
+  }
+
+  Future<String?> _findItemIdViaSearchLink(
+    String normalized,
+    String lowered,
+    String normalizedKey,
+  ) async {
+    final List<String> variants = _buildExactLookupVariants(normalized);
+    for (final _SearchLinkAttempt attempt in _buildSearchLinkAttempts()) {
+      for (final String candidate in variants) {
+        try {
+          final Map<String, dynamic> json = await _apiClient.get(
+            _searchLinkPath,
+            queryParameters: <String, dynamic>{
+              'doctype': 'Item',
+              'txt': candidate,
+              'page_length': 10,
+              'reference_doctype': attempt.referenceDoctype,
+              'ignore_user_permissions': 0,
+              if (attempt.query != null) 'query': attempt.query,
+            },
+          );
+          final _SearchLinkItemKeys keys = _parseSearchLinkItemKeys(json);
+          final String? itemId = await _resolveSearchLinkItemId(
+            keys,
+            lowered,
+            normalizedKey,
+          );
+          if (itemId != null) {
+            return itemId;
+          }
+        } catch (_) {
+          continue;
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<String?> _resolveSearchLinkItemId(
+    _SearchLinkItemKeys keys,
+    String lowered,
+    String normalizedKey,
+  ) async {
+    if (keys.names.isNotEmpty) {
+      final String? itemId = await _fetchSingleResolvedItemIdByField(
+        fieldName: 'name',
+        values: keys.names,
+        lowered: lowered,
+        normalizedKey: normalizedKey,
+      );
+      if (itemId != null) {
+        return itemId;
+      }
+    }
+    if (keys.itemCodes.isNotEmpty) {
+      final String? itemId = await _fetchSingleResolvedItemIdByField(
+        fieldName: 'item_code',
+        values: keys.itemCodes,
+        lowered: lowered,
+        normalizedKey: normalizedKey,
+      );
+      if (itemId != null) {
+        return itemId;
+      }
+    }
+    return null;
+  }
+
+  Future<String?> _fetchSingleResolvedItemIdByField({
+    required String fieldName,
+    required Set<String> values,
+    required String lowered,
+    required String normalizedKey,
+  }) async {
+    if (values.isEmpty) {
+      return null;
+    }
+
+    final List<String> valueList = values.toList(growable: false);
+    const int chunkSize = 50;
+    for (int index = 0; index < valueList.length; index += chunkSize) {
+      final List<String> chunk = valueList
+          .skip(index)
+          .take(chunkSize)
+          .toList(growable: false);
+      try {
+        final Map<String, dynamic> json = await _apiClient.get(
+          ApiConstants.itemPath,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>['name', 'item_code']),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['Item', fieldName, 'in', chunk],
+            ]),
+            'order_by': 'modified desc',
+            'limit_page_length': chunk.length,
+          },
+        );
+        final List<Map<String, dynamic>> rows =
+            ((json['data'] as List<dynamic>?) ?? const <dynamic>[])
+                .whereType<Map<String, dynamic>>()
+                .toList(growable: false);
+        if (rows.length == 1) {
+          final String id = (rows.first['name'] as String? ?? '').trim();
+          if (id.isNotEmpty) {
+            return id;
+          }
+        }
+        final String? itemId = _pickExactItemIdFromRows(
+          rows,
+          lowered,
+          normalizedKey,
+        );
+        if (itemId != null) {
+          return itemId;
+        }
+      } catch (_) {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  String? _pickExactItemIdFromRows(
+    List<Map<String, dynamic>> rows,
+    String lowered,
+    String normalizedKey,
+  ) {
+    for (final Map<String, dynamic> row in rows) {
+      final String name = (row['name'] as String? ?? '').trim();
+      final String itemCode = (row['item_code'] as String? ?? '').trim();
+      final String normalizedItemCode = _normalizeLooseIdentifier(itemCode);
+      if (name.toLowerCase() == lowered ||
+          itemCode.toLowerCase() == lowered ||
+          (normalizedKey.isNotEmpty &&
+              normalizedItemCode.isNotEmpty &&
+              normalizedItemCode == normalizedKey)) {
+        if (name.isNotEmpty) {
+          return name;
+        }
+        if (itemCode.isNotEmpty) {
+          return itemCode;
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<Set<String>> _fetchItemCodeCandidatesForIds(Set<String> itemIds) async {
+    final Set<String> itemCodes = <String>{};
+    if (itemIds.isEmpty) {
+      return itemCodes;
+    }
+
+    final List<String> idList = itemIds.toList(growable: false);
+    const int chunkSize = 50;
+    for (int index = 0; index < idList.length; index += chunkSize) {
+      final List<String> chunk = idList
+          .skip(index)
+          .take(chunkSize)
+          .toList(growable: false);
+      try {
+        final Map<String, dynamic> json = await _apiClient.get(
+          ApiConstants.itemPath,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>['name', 'item_code']),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['Item', 'name', 'in', chunk],
+            ]),
+            'order_by': 'modified desc',
+            'limit_page_length': chunk.length,
+          },
+        );
+        final List<Map<String, dynamic>> rows =
+            ((json['data'] as List<dynamic>?) ?? const <dynamic>[])
+                .whereType<Map<String, dynamic>>()
+                .toList(growable: false);
+        for (final Map<String, dynamic> row in rows) {
+          itemCodes.addAll(_itemCodeCandidatesFromRow(row));
+        }
+      } catch (_) {
+        continue;
+      }
+    }
+    return itemCodes;
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchFirstStockRowsByItemCodes(
+    List<String> candidates,
+  ) async {
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.stockBalancePath,
+      fields: ApiConstants.stockBalanceFields,
+      queryParameters: <String, dynamic>{
+        'filters': jsonEncode(<List<dynamic>>[
+          <dynamic>['Bin', 'item_code', 'in', candidates],
+        ]),
+        'order_by': 'modified desc',
+        'limit_page_length': 1,
+      },
+    );
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    return raw.whereType<Map<String, dynamic>>().toList(growable: false);
+  }
+
+  List<String> _buildExactLookupVariants(String search) {
+    final String raw = search.trim();
+    final String normalized = _normalizeLooseIdentifier(search);
+    if (raw.isEmpty) {
+      return const <String>[];
+    }
+    final List<String> variants = <String>[raw];
+    if (normalized.isNotEmpty &&
+        normalized.toLowerCase() != raw.toLowerCase()) {
+      variants.add(normalized);
+    }
+    return variants;
+  }
+
+  List<_SearchLinkAttempt> _buildSearchLinkAttempts() {
+    return const <_SearchLinkAttempt>[
+      _SearchLinkAttempt(
+        referenceDoctype: 'Item',
+        query: 'erpnext.controllers.queries.item_query',
+      ),
+      _SearchLinkAttempt(
+        referenceDoctype: 'Sales Invoice',
+        query: 'erpnext.controllers.queries.item_query',
+      ),
+      _SearchLinkAttempt(
+        referenceDoctype: 'Purchase Invoice',
+        query: 'erpnext.controllers.queries.item_query',
+      ),
+    ];
+  }
+
+  _SearchLinkItemKeys _parseSearchLinkItemKeys(Map<String, dynamic> json) {
+    final dynamic root =
+        json['message'] ?? json['results'] ?? json['data'] ?? <dynamic>[];
+    final List<dynamic> raw = root is List ? root : <dynamic>[];
+    final Set<String> names = <String>{};
+    final Set<String> itemCodes = <String>{};
+
+    for (final dynamic row in raw) {
+      if (row is Map<String, dynamic>) {
+        final String primary = _cleanSearchLinkText(
+          row['value'] as String? ?? row['name'] as String?,
+        );
+        final String itemCode = _cleanSearchLinkText(
+          row['item_code'] as String? ?? primary,
+        );
+        if (primary.isNotEmpty) {
+          names.add(primary);
+        }
+        if (itemCode.isNotEmpty) {
+          itemCodes.add(itemCode);
+        }
+        continue;
+      }
+
+      if (row is List && row.isNotEmpty) {
+        final String primary = _cleanSearchLinkText('${row.first}');
+        if (primary.isNotEmpty) {
+          names.add(primary);
+          itemCodes.add(primary);
+        }
+        for (final dynamic cell in row.skip(1)) {
+          final String candidate = _cleanSearchLinkText('$cell');
+          if (_looksLikeSearchLinkIdentifier(candidate)) {
+            itemCodes.add(candidate);
+          }
+        }
+      }
+    }
+
+    return _SearchLinkItemKeys(names: names, itemCodes: itemCodes);
+  }
+
+  String _cleanSearchLinkText(String? value) {
+    return (value ?? '')
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  bool _looksLikeSearchLinkIdentifier(String value) {
+    if (value.isEmpty || value.contains(',')) {
+      return false;
+    }
+    return RegExp(r'[0-9]').hasMatch(value) || RegExp(r'[-_/]').hasMatch(value);
+  }
+
+  bool _shouldTryExactIdentifierSearch(String search) {
+    final String normalized = search.trim();
+    if (normalized.length < 4) {
+      return false;
+    }
+    if (normalized.contains(RegExp(r'\s'))) {
+      return false;
+    }
+    return RegExp(r'[0-9]').hasMatch(normalized) ||
+        RegExp(r'[-_/]').hasMatch(normalized);
+  }
+
+  String _normalizeLooseIdentifier(String? value) {
+    final String normalized = (value ?? '').trim().toLowerCase();
+    if (normalized.isEmpty) {
+      return '';
+    }
+    return normalized.replaceAll(RegExp(r'[\s\-_\/]+'), '');
+  }
+
+  Set<String> _itemCodeCandidatesFromRow(Map<String, dynamic> row) {
+    final String name = (row['name'] as String? ?? '').trim();
+    final String itemCode = (row['item_code'] as String? ?? '').trim();
+    return <String>{name, itemCode}
+      ..removeWhere((String value) => value.trim().isEmpty);
+  }
+
   Future<bool> _isGroupWarehouse(String warehouse) async {
     final String normalized = warehouse.trim();
     if (normalized.isEmpty) {
@@ -770,10 +1344,7 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
   }
 
   Failure _toFailure(Object error) {
-    if (error is Failure) {
-      return error;
-    }
-    return mapExceptionToFailure(error);
+    return toUserVisibleFailure(error);
   }
 
   String? _extractBlockedField(DioException error) {
@@ -839,6 +1410,42 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
     return DateTime.tryParse(normalized) ??
         DateTime.tryParse(normalized.replaceFirst(' ', 'T'));
   }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+}
+
+class _ResolvedStockPage {
+  const _ResolvedStockPage({
+    required this.page,
+    required this.exactMatchedItemCodes,
+  });
+
+  final Paginated<StockBalanceEntity> page;
+  final List<String> exactMatchedItemCodes;
+}
+
+class _SearchLinkItemKeys {
+  const _SearchLinkItemKeys({
+    required this.names,
+    required this.itemCodes,
+  });
+
+  final Set<String> names;
+  final Set<String> itemCodes;
+}
+
+class _SearchLinkAttempt {
+  const _SearchLinkAttempt({
+    required this.referenceDoctype,
+    this.query,
+  });
+
+  final String referenceDoctype;
+  final String? query;
 }
 
 class StockItemOption {

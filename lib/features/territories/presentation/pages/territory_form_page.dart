@@ -1,0 +1,267 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/feedback/app_feedback.dart';
+import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/widgets/app_form_components.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../domain/entities/territory_entity.dart';
+import '../controllers/territories_controller.dart';
+
+class TerritoryFormPage extends ConsumerStatefulWidget {
+  const TerritoryFormPage({super.key, this.territoryId});
+
+  final String? territoryId;
+
+  bool get isEdit => territoryId != null;
+
+  @override
+  ConsumerState<TerritoryFormPage> createState() => _TerritoryFormPageState();
+}
+
+class _TerritoryFormPageState extends ConsumerState<TerritoryFormPage> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  late final TextEditingController _territoryNameController;
+  late final TextEditingController _parentTerritoryController;
+
+  List<String> _parentOptions = const <String>[];
+  bool _isGroup = false;
+  bool _loading = false;
+  bool _submitting = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _territoryNameController = TextEditingController();
+    _parentTerritoryController = TextEditingController();
+    _loading = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
+  }
+
+  @override
+  void dispose() {
+    _territoryNameController.dispose();
+    _parentTerritoryController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initialize() async {
+    final TerritoriesController controller = ref.read(
+      territoriesControllerProvider.notifier,
+    );
+
+    List<String> parentTerritories = const <String>[];
+    String? errorMessage;
+    TerritoryEntity? territory;
+
+    try {
+      parentTerritories = await controller.fetchParentTerritories();
+    } catch (_) {
+      parentTerritories = const <String>[];
+    }
+
+    if (widget.isEdit) {
+      try {
+        territory = await controller.getTerritoryDetail(widget.territoryId!);
+      } catch (error) {
+        errorMessage = error.toString();
+      }
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    final String currentId = territory?.id ?? '';
+    final String currentParent = territory?.parentTerritory.trim() ?? '';
+
+    setState(() {
+      _parentOptions = _mergeParentOptions(
+        parentTerritories,
+        currentParent: currentParent,
+        currentId: currentId,
+      );
+
+      if (territory != null) {
+        _territoryNameController.text = territory.territoryName;
+        _parentTerritoryController.text = territory.parentTerritory;
+        _isGroup = territory.isGroup;
+      }
+
+      _loading = false;
+      _errorMessage = errorMessage;
+    });
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _errorMessage = null;
+    });
+
+    final failure = widget.isEdit
+        ? await ref
+              .read(territoriesControllerProvider.notifier)
+              .updateTerritory(
+                id: widget.territoryId!,
+                territoryName: _territoryNameController.text,
+                parentTerritory: _parentTerritoryController.text,
+                isGroup: _isGroup,
+              )
+        : await ref
+              .read(territoriesControllerProvider.notifier)
+              .createTerritory(
+                territoryName: _territoryNameController.text,
+                parentTerritory: _parentTerritoryController.text,
+                isGroup: _isGroup,
+              );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _submitting = false;
+    });
+
+    if (failure != null) {
+      context.showAppFailure(failure);
+      return;
+    }
+
+    context.showAppSuccess(
+      widget.isEdit ? 'Territory updated.' : 'Territory created.',
+    );
+    context.pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(authControllerProvider).session;
+    final bool canSubmit = AppPermissionResolver.canSubmitForm(
+      session,
+      AppModule.territories,
+      isEdit: widget.isEdit,
+    );
+    final bool isBusy = _loading || _submitting;
+
+    return Column(
+      children: <Widget>[
+        AppFormHeader(
+          title: widget.isEdit ? 'Edit Territory' : 'Create Territory',
+          busy: isBusy,
+          canSubmit: canSubmit,
+          onBack: () => context.pop(),
+          onSave: _save,
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                  child: IgnorePointer(
+                    ignoring: !canSubmit || isBusy,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (_errorMessage != null)
+                            AppLoadErrorReporter(
+                              message: _errorMessage!,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                  _errorMessage!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          const AppFieldLabel(label: 'Territory Name *'),
+                          AppHoverClearTextFormField(
+                            controller: _territoryNameController,
+                            decoration: const InputDecoration(
+                              hintText: 'Yangon',
+                            ),
+                            validator: (String? value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Territory name is required';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          const AppFieldLabel(label: 'Parent Territory'),
+                          if (_parentOptions.isNotEmpty)
+                            AppSearchableMenuField(
+                              controller: _parentTerritoryController,
+                              hintText: 'Parent territory',
+                              options: _parentOptions,
+                              onSelected: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _parentTerritoryController.text =
+                                            (value ?? '').trim();
+                                      });
+                                    },
+                            )
+                          else
+                            AppHoverClearTextFormField(
+                              controller: _parentTerritoryController,
+                              decoration: const InputDecoration(
+                                hintText: 'Parent territory',
+                              ),
+                            ),
+                          const SizedBox(height: 14),
+                          AppFormSwitchTile(
+                            title: 'Is Group',
+                            subtitle:
+                                'Enable this if the territory should contain child territories.',
+                            value: _isGroup,
+                            onChanged: isBusy
+                                ? null
+                                : (bool value) {
+                                    setState(() {
+                                      _isGroup = value;
+                                    });
+                                  },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  List<String> _mergeParentOptions(
+    List<String> source, {
+    required String currentParent,
+    required String currentId,
+  }) {
+    final Set<String> values = source
+        .where((String value) => value.trim().isNotEmpty)
+        .toSet();
+    if (currentParent.trim().isNotEmpty) {
+      values.add(currentParent.trim());
+    }
+    values.remove(currentId.trim());
+    final List<String> sorted = values.toList(growable: false);
+    sorted.sort(
+      (String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()),
+    );
+    return sorted;
+  }
+}

@@ -195,7 +195,7 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
                               ),
                             ),
                           const AppFieldLabel(label: 'Item Group Name *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _itemGroupNameController,
                             decoration: const InputDecoration(
                               hintText: 'Finished Goods',
@@ -224,7 +224,7 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
                                     },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _parentItemGroupController,
                               decoration: const InputDecoration(
                                 hintText: 'Parent item group',

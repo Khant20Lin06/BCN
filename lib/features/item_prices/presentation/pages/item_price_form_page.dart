@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../items/domain/entities/item_uom_row.dart';
+import '../../../items/domain/utils/item_uom_support.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../domain/entities/item_price_entity.dart';
 import '../controllers/item_prices_controller.dart';
@@ -34,6 +39,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
   late final TextEditingController _rateController;
 
   List<ItemPriceItemOption> _itemOptions = const <ItemPriceItemOption>[];
+  List<String> _defaultUomOptions = const <String>[];
   List<String> _uomOptions = const <String>[];
   List<String> _priceListOptions = const <String>[];
   List<String> _currencyOptions = const <String>[];
@@ -54,7 +60,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     _uomController = TextEditingController();
     _priceListController = TextEditingController();
     _currencyController = TextEditingController();
-    _validFromController = TextEditingController();
+    _validFromController = TextEditingController(
+      text: AppDateFormat.formatDisplayDate(DateTime.now()),
+    );
     _rateController = TextEditingController();
     _loading = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
@@ -141,7 +149,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
         uom = itemPrice.uom;
         priceList = itemPrice.priceList;
         currency = itemPrice.currency;
-        validFrom = _formatDate(itemPrice.validFrom);
+        validFrom = AppDateFormat.formatDisplayDate(itemPrice.validFrom);
         rate = itemPrice.priceListRate?.toString() ?? '';
       } catch (error) {
         errorMessage = error.toString();
@@ -170,6 +178,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
 
     setState(() {
       _itemOptions = mergedItemOptions;
+      _defaultUomOptions = mergedUoms;
       _uomOptions = mergedUoms;
       _priceListOptions = mergedPriceLists;
       _currencyOptions = mergedCurrencies;
@@ -215,7 +224,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
         _currencyController.text = _currencyOptions.first;
       }
       if (_validFromController.text.trim().isEmpty) {
-        _validFromController.text = _todayIsoDate();
+      _validFromController.text = AppDateFormat.formatDisplayDate(
+        DateTime.now(),
+      );
       }
 
       _selectedItemCode = _itemCodeController.text.trim().isEmpty
@@ -233,11 +244,118 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
       _loading = false;
       _errorMessage = errorMessage;
     });
+
+    final String selectedItemCode = _itemCodeController.text.trim();
+    if (selectedItemCode.isNotEmpty) {
+      unawaited(
+        _loadItemUomOptions(
+          selectedItemCode,
+          preferredUom: _selectedUom,
+          fallbackUom: _selectedUom,
+        ),
+      );
+    }
+  }
+
+  void _seedUomStateFromRows(
+    List<ItemUomRow> rows, {
+    String? preferredUom,
+    String? fallbackUom,
+  }) {
+    final String currentValue = (preferredUom ??
+            fallbackUom ??
+            _selectedUom ??
+            _uomController.text)
+        .trim();
+    final List<ItemUomRow> mergedRows = mergeItemUomRows(
+      rows,
+      currentUom: currentValue,
+      currentConversionFactor: 1,
+    );
+
+    final List<String> itemScopedUoms = mergedRows
+        .map((ItemUomRow row) => row.uom.trim())
+        .where((String value) => value.isNotEmpty)
+        .toList(growable: false);
+    _uomOptions = itemScopedUoms.isEmpty
+        ? _mergeStrings(_defaultUomOptions, currentValue)
+        : _mergeStrings(itemScopedUoms, currentValue);
+
+    final String resolvedUom = resolveSelectedItemUom(
+      mergedRows,
+      preferredUom: currentValue,
+    );
+    final String nextUom = resolvedUom.isNotEmpty ? resolvedUom : currentValue;
+    _selectedUom = nextUom.isEmpty ? null : nextUom;
+    _uomController.text = nextUom;
+  }
+
+  Future<void> _loadItemUomOptions(
+    String itemCode, {
+    String? preferredUom,
+    String? fallbackUom,
+  }) async {
+    final String normalizedItemCode = itemCode.trim();
+    if (normalizedItemCode.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _uomOptions = _mergeStrings(
+          _defaultUomOptions,
+          (fallbackUom ?? _uomController.text).trim(),
+        );
+      });
+      return;
+    }
+
+    final ItemPriceItemOption? selected = _itemOptions
+        .cast<ItemPriceItemOption?>()
+        .firstWhere(
+          (ItemPriceItemOption? option) => option?.value == normalizedItemCode,
+          orElse: () => null,
+        );
+    final String stockUom = (selected?.stockUom ?? '').trim();
+    final List<ItemUomRow> fallbackRows = stockUom.isEmpty
+        ? const <ItemUomRow>[]
+        : <ItemUomRow>[ItemUomRow(uom: stockUom, conversionFactor: 1)];
+
+    if (mounted) {
+      setState(() {
+        _seedUomStateFromRows(
+          fallbackRows,
+          preferredUom: preferredUom,
+          fallbackUom: fallbackUom ?? stockUom,
+        );
+      });
+    }
+
+    final ItemPricesController controller = ref.read(
+      itemPricesControllerProvider.notifier,
+    );
+    try {
+      final List<ItemUomRow> rows = await controller.fetchItemUomRows(
+        normalizedItemCode,
+      );
+      if (!mounted || _selectedItemCode != normalizedItemCode) {
+        return;
+      }
+      setState(() {
+        _seedUomStateFromRows(
+          rows,
+          preferredUom: preferredUom,
+          fallbackUom: fallbackUom ?? stockUom,
+        );
+      });
+    } catch (_) {
+      // Keep the seeded fallback UOMs when the item-specific fetch fails.
+    }
   }
 
   Future<void> _pickValidFromDate() async {
     final DateTime now = DateTime.now();
-    final DateTime initial = _parseDate(_validFromController.text) ?? now;
+    final DateTime initial =
+        AppDateFormat.parseFlexibleDate(_validFromController.text) ?? now;
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -248,7 +366,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
       return;
     }
     setState(() {
-      _validFromController.text = _formatDate(picked);
+      _validFromController.text = AppDateFormat.formatDisplayDate(picked);
     });
   }
 
@@ -278,7 +396,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
             uom: _uomController.text,
             priceList: _priceListController.text,
             currency: _currencyController.text,
-            validFrom: _validFromController.text,
+            validFrom: AppDateFormat.toServerDateString(
+              _validFromController.text.trim(),
+            ),
             rate: rate,
           )
         : await controller.createItemPrice(
@@ -288,7 +408,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
             uom: _uomController.text,
             priceList: _priceListController.text,
             currency: _currencyController.text,
-            validFrom: _validFromController.text,
+            validFrom: AppDateFormat.toServerDateString(
+              _validFromController.text.trim(),
+            ),
             rate: rate,
           );
 
@@ -357,7 +479,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                             ),
                           const _FieldLabel(label: 'Item Code *'),
                           if (widget.isEdit)
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _itemCodeController,
                               readOnly: true,
                               decoration: const InputDecoration(
@@ -382,10 +504,13 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                               onSelected: isBusy
                                   ? null
                                   : (String? value) {
+                                      final String normalized = (value ?? '')
+                                          .trim();
                                       setState(() {
-                                        _selectedItemCode = value;
-                                        _itemCodeController.text = (value ?? '')
-                                            .trim();
+                                        _selectedItemCode = normalized.isEmpty
+                                            ? null
+                                            : normalized;
+                                        _itemCodeController.text = normalized;
                                         final ItemPriceItemOption? selected =
                                             _itemOptions
                                                 .cast<ItemPriceItemOption?>()
@@ -397,7 +522,11 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                                 );
                                         _nameController.text =
                                             selected?.itemName ?? '';
-                                        if ((selected?.stockUom ?? '')
+                                        if (normalized.isEmpty) {
+                                          _uomOptions = _defaultUomOptions;
+                                          _selectedUom = null;
+                                          _uomController.clear();
+                                        } else if ((selected?.stockUom ?? '')
                                             .trim()
                                             .isNotEmpty) {
                                           _uomController.text = selected!
@@ -407,6 +536,16 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                               .trim();
                                         }
                                       });
+                                      if (normalized.isNotEmpty) {
+                                        unawaited(
+                                          _loadItemUomOptions(
+                                            normalized,
+                                            preferredUom: _selectedUom,
+                                            fallbackUom:
+                                                _uomController.text.trim(),
+                                          ),
+                                        );
+                                      }
                                     },
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
@@ -416,7 +555,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _itemCodeController,
                               decoration: const InputDecoration(
                                 hintText: 'Item code',
@@ -430,7 +569,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                             ),
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Name *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _nameController,
                             readOnly: true,
                             decoration: const InputDecoration(
@@ -477,7 +616,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _uomController,
                               decoration: const InputDecoration(
                                 hintText: 'UOM',
@@ -523,7 +662,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _priceListController,
                               decoration: const InputDecoration(
                                 hintText: 'Price List',
@@ -569,7 +708,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _currencyController,
                               decoration: const InputDecoration(
                                 hintText: 'Currency',
@@ -583,11 +722,11 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                             ),
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Valid From *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _validFromController,
                             readOnly: true,
                             decoration: InputDecoration(
-                              hintText: 'YYYY-MM-DD',
+                              hintText: AppDateFormat.currentFrappeDateFormat,
                               suffixIcon: IconButton(
                                 onPressed: isBusy ? null : _pickValidFromDate,
                                 icon: const Icon(Icons.calendar_today_outlined),
@@ -598,7 +737,8 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                               if (text.isEmpty) {
                                 return 'Valid From is required';
                               }
-                              if (_parseDate(text) == null) {
+                              if (AppDateFormat.parseFlexibleDate(text) ==
+                                  null) {
                                 return 'Valid From must be a valid date';
                               }
                               return null;
@@ -606,7 +746,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                           ),
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Rate *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _rateController,
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
@@ -680,25 +820,6 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     return result;
   }
 
-  DateTime? _parseDate(String value) {
-    final String normalized = value.trim();
-    if (normalized.isEmpty) {
-      return null;
-    }
-    return DateTime.tryParse(normalized) ??
-        DateTime.tryParse(normalized.replaceFirst(' ', 'T'));
-  }
-
-  String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '';
-    }
-    final String month = value.month.toString().padLeft(2, '0');
-    final String day = value.day.toString().padLeft(2, '0');
-    return '${value.year}-$month-$day';
-  }
-
-  String _todayIsoDate() => _formatDate(DateTime.now());
 }
 
 class _FieldLabel extends StatelessWidget {

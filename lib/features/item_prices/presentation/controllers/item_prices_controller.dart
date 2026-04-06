@@ -5,12 +5,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
-import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../items/data/datasources/item_uom_remote_ds.dart';
+import '../../../items/domain/entities/item_uom_row.dart';
 import '../../domain/entities/item_price_entity.dart';
 import '../state/item_prices_state.dart';
 
@@ -37,9 +39,11 @@ final itemPriceDetailProvider = FutureProvider.family<ItemPriceEntity, String>((
 
 class ItemPricesController extends StateNotifier<ItemPricesState> {
   ItemPricesController(this._apiClient)
-    : super(const ItemPricesState.initial());
+    : _itemUomRemoteDataSource = ItemUomRemoteDataSource(_apiClient),
+      super(const ItemPricesState.initial());
 
   final FrappeApiClient _apiClient;
+  final ItemUomRemoteDataSource _itemUomRemoteDataSource;
   Timer? _searchDebounce;
 
   Future<void> loadItemPrices() async {
@@ -180,6 +184,10 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
 
   Future<List<String>> fetchUomOptions() async {
     return _fetchAllNameOptions(endpoint: ApiConstants.uomPath);
+  }
+
+  Future<List<ItemUomRow>> fetchItemUomRows(String itemCode) {
+    return _itemUomRemoteDataSource.fetchItemUomRows(itemCode);
   }
 
   Future<Failure?> createItemPrice({
@@ -377,10 +385,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
   }
 
   Failure _toFailure(Object error) {
-    if (error is Failure) {
-      return error;
-    }
-    return mapExceptionToFailure(error);
+    return toUserVisibleFailure(error);
   }
 
   String? _extractBlockedField(DioException error) {

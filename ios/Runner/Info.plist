@@ -45,5 +45,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Allow BCN to use the camera to scan item barcodes and QR codes.</string>
 </dict>
 </plist>

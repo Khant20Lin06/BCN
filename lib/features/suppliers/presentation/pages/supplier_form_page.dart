@@ -214,7 +214,7 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
                               ),
                             ),
                           const AppFieldLabel(label: 'Supplier Name *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _supplierNameController,
                             decoration: const InputDecoration(
                               hintText: 'Supplier legal name',
@@ -249,7 +249,7 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _supplierGroupController,
                               decoration: const InputDecoration(
                                 hintText: 'Supplier group',

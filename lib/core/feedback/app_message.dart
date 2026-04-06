@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-enum AppMessageType { success, error, info }
+enum AppMessageType { success, warning, error, info }
 
 @immutable
 class AppMessage {
@@ -10,6 +12,8 @@ class AppMessage {
     required this.type,
     required this.sticky,
     required this.duration,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String id;
@@ -17,4 +21,6 @@ class AppMessage {
   final AppMessageType type;
   final bool sticky;
   final Duration duration;
+  final String? actionLabel;
+  final Future<void> Function()? onAction;
 }

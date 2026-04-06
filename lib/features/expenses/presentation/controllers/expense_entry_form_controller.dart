@@ -1,11 +1,10 @@
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/network/frappe_document_action_service.dart';
 import '../state/expense_entry_form_state.dart';
@@ -34,6 +33,13 @@ class ExpenseEntryFormController {
   static const String doctypeMetaPath =
       '/api/resource/DocType/BCN Expense Entry';
   static const Duration _optionsCacheTtl = Duration(minutes: 10);
+
+  static void clearRuntimeCache() {
+    _recentlySubmittedExpenseEntries.clear();
+    _cachedExpenseEntryFieldMap = null;
+    _cachedExpenseEntrySelectableOptions = null;
+    _cachedExpenseEntryOptionsAt = null;
+  }
 
   static const List<String> _amountCandidates = <String>[
     'amount',
@@ -778,27 +784,7 @@ class ExpenseEntryFormController {
   }
 
   String? extractServerMessage(Object error) {
-    if (error is Failure) {
-      final String message = error.message.trim();
-      return message.isEmpty ? null : message;
-    }
-    if (error is DioException) {
-      final dynamic data = error.response?.data;
-      final List<String?> candidates = <String?>[
-        if (data is Map<String, dynamic>) data['exception'] as String?,
-        if (data is Map<String, dynamic>) data['message'] as String?,
-        error.message,
-      ];
-      for (final String? candidate in candidates) {
-        final String message = (candidate ?? '').trim();
-        if (message.isNotEmpty &&
-            !message.toLowerCase().contains('status code of')) {
-          return message;
-        }
-      }
-    }
-    final String fallback = mapExceptionToFailure(error).message.trim();
-    return fallback.isEmpty ? null : fallback;
+    return extractUsefulServerMessage(error);
   }
 
   String toText(dynamic value) {

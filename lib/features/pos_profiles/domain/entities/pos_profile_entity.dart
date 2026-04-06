@@ -3,6 +3,7 @@ class PosProfileEntity {
     required this.id,
     required this.company,
     required this.warehouse,
+    this.defaultStockUom = '',
     required this.priceList,
     required this.currency,
     required this.customer,
@@ -19,6 +20,7 @@ class PosProfileEntity {
   final String id;
   final String company;
   final String warehouse;
+  final String defaultStockUom;
   final String priceList;
   final String currency;
   final String customer;

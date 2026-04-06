@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../navigation/app_navigation_config.dart';
+import '../navigation/role_navigation_policy.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/pages/auth_gate_page.dart';
 import '../../features/auth/presentation/pages/forgot_password_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/login_with_email_link_page.dart';
 import '../../features/auth/presentation/pages/server_setup_page.dart';
 import '../../features/auth/presentation/state/auth_state.dart';
+import '../../features/auth/domain/entities/session_entity.dart';
 import '../../core/permissions/app_permission_resolver.dart';
 import '../../features/items/presentation/pages/item_detail_page.dart';
 import '../../features/items/presentation/pages/item_form_page.dart';
@@ -18,14 +22,23 @@ import '../../features/item_groups/presentation/pages/item_group_list_page.dart'
 import '../../features/brands/presentation/pages/brand_detail_page.dart';
 import '../../features/brands/presentation/pages/brand_form_page.dart';
 import '../../features/brands/presentation/pages/brand_list_page.dart';
+import '../../features/batches/presentation/pages/batch_detail_page.dart';
+import '../../features/batches/presentation/pages/batch_form_page.dart';
+import '../../features/batches/presentation/pages/batch_list_page.dart';
 import '../../features/warehouses/presentation/pages/warehouse_detail_page.dart';
 import '../../features/warehouses/presentation/pages/warehouse_form_page.dart';
 import '../../features/warehouses/presentation/pages/warehouse_list_page.dart';
+import '../../features/territories/presentation/pages/territory_detail_page.dart';
+import '../../features/territories/presentation/pages/territory_form_page.dart';
+import '../../features/territories/presentation/pages/territory_list_page.dart';
+import '../../features/reports/domain/entities/app_report_catalog.dart';
+import '../../features/reports/presentation/pages/available_batch_report_page.dart';
+import '../../features/reports/presentation/pages/frappe_report_page.dart';
 import '../../features/shell/presentation/pages/app_shell_page.dart';
+import '../../features/shell/presentation/pages/theme_customization_page.dart';
 import '../../features/expenses/presentation/pages/expense_entry_form_page.dart';
 import '../../features/expenses/presentation/pages/expense_types_page.dart';
 import '../../features/expenses/presentation/pages/expense_entries_page.dart';
-import '../../features/shell/presentation/pages/theme_customization_page.dart';
 import '../../features/customers/presentation/pages/customer_detail_page.dart';
 import '../../features/customers/presentation/pages/customer_form_page.dart';
 import '../../features/customers/presentation/pages/customer_list_page.dart';
@@ -38,8 +51,10 @@ import '../../features/purchase_invoices/presentation/pages/purchase_invoice_lis
 import '../../features/mode_of_payments/presentation/pages/mode_of_payment_detail_page.dart';
 import '../../features/mode_of_payments/presentation/pages/mode_of_payment_form_page.dart';
 import '../../features/mode_of_payments/presentation/pages/mode_of_payment_list_page.dart';
-import '../../features/pos_profiles/presentation/pages/pos_profile_detail_page.dart';
-import '../../features/pos_profiles/presentation/pages/pos_profile_list_page.dart';
+import '../../features/pos/presentation/pages/pos_cart_page.dart';
+import '../../features/pos/presentation/pages/pos_page.dart';
+import '../../features/pop/presentation/pages/pop_cart_page.dart';
+import '../../features/pop/presentation/pages/pop_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_detail_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_form_page.dart';
 import '../../features/sales_invoices/presentation/pages/sales_invoice_list_page.dart';
@@ -51,6 +66,117 @@ import '../../features/stock_balances/presentation/pages/stock_balance_list_page
 import '../../features/users/presentation/pages/user_detail_page.dart';
 import '../../features/users/presentation/pages/user_form_page.dart';
 import '../../core/storage/secure_storage_service.dart';
+
+Future<String?> resolveAppRedirect({
+  required AuthState authState,
+  required String location,
+  required Future<String?> Function() getPreferredBaseUrl,
+  required Future<SessionEntity?> Function() getStoredSession,
+  required String Function(SessionEntity? session) firstAllowedHome,
+  required bool Function(SessionEntity? session, String location)
+  canAccessLocation,
+  required void Function({String? message}) setUnauthenticated,
+}) async {
+  const String authGatePath = AppNavigationConfig.authGateRoute;
+  const String setupPath = '/setup';
+  const String loginPath = '/login';
+  const String loginWithEmailLinkPath = '/login-email-link';
+  const String forgotPasswordPath = '/forgot-password';
+  const String expensesPath = AppNavigationConfig.expensesRoute;
+  const String expenseEntriesPath = AppNavigationConfig.expenseEntriesRoute;
+
+  final bool hasConfiguredBaseUrl =
+      (await getPreferredBaseUrl())?.isNotEmpty ?? false;
+  final bool goingSetup = location == setupPath;
+  final bool goingLogin = location == loginPath;
+  final bool goingLoginWithEmailLink = location == loginWithEmailLinkPath;
+  final bool goingForgotPassword = location == forgotPasswordPath;
+  final bool goingAuthGate = location == authGatePath;
+
+  if (!hasConfiguredBaseUrl) {
+    return goingSetup ? null : setupPath;
+  }
+
+  if (authState.status == AuthStatus.initial ||
+      authState.status == AuthStatus.loading) {
+    return goingAuthGate ? null : authGatePath;
+  }
+
+  final bool authenticated = authState.status == AuthStatus.authenticated;
+  if (authenticated) {
+    final session = authState.session ?? await getStoredSession();
+    if (session == null) {
+      setUnauthenticated(message: 'Session expired. Please log in again.');
+      return goingLogin ? null : loginPath;
+    }
+
+    if (goingLogin ||
+        goingLoginWithEmailLink ||
+        goingSetup ||
+        goingAuthGate ||
+        goingForgotPassword) {
+      return firstAllowedHome(session);
+    }
+
+    final bool canReadExpenseEntries = AppPermissionResolver.can(
+      session,
+      AppModule.expenseEntries,
+      PermissionAction.read,
+    );
+    final bool canCreateExpenseEntries = AppPermissionResolver.can(
+      session,
+      AppModule.expenseEntries,
+      PermissionAction.create,
+    );
+    if (location == expensesPath &&
+        !canCreateExpenseEntries &&
+        canReadExpenseEntries) {
+      return expenseEntriesPath;
+    }
+    if (RegExp(r'^/expenses/[^/]+/edit$').hasMatch(location) &&
+        !AppPermissionResolver.can(
+          session,
+          AppModule.expenseEntries,
+          PermissionAction.write,
+        ) &&
+        canReadExpenseEntries) {
+      return location.replaceFirst(RegExp(r'/edit$'), '');
+    }
+
+    if (!canAccessLocation(session, location)) {
+      return firstAllowedHome(session);
+    }
+
+    return null;
+  }
+
+  if (goingSetup) {
+    return loginPath;
+  }
+
+  return (goingLogin || goingLoginWithEmailLink || goingForgotPassword)
+      ? null
+      : loginPath;
+}
+
+String? resolveSalesInvoiceCreateRedirect(
+  Object? extra, {
+  required String posPath,
+}) {
+  if (extra is String && extra.trim().isNotEmpty) {
+    return null;
+  }
+  if (extra is Map) {
+    final String amendedFromInvoiceId =
+        extra['amendedFromInvoiceId']?.toString().trim() ?? '';
+    final String returnAgainstInvoiceId =
+        extra['returnAgainstInvoiceId']?.toString().trim() ?? '';
+    if (amendedFromInvoiceId.isNotEmpty || returnAgainstInvoiceId.isNotEmpty) {
+      return null;
+    }
+  }
+  return posPath;
+}
 
 final routerRefreshNotifierProvider = Provider<RouterRefreshNotifier>((
   Ref ref,
@@ -70,26 +196,43 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
   final RouterRefreshNotifier refreshNotifier = ref.watch(
     routerRefreshNotifierProvider,
   );
-  const String authGatePath = '/auth-gate';
+  const String authGatePath = AppNavigationConfig.authGateRoute;
+  const String rootPath = '/';
   const String setupPath = '/setup';
   const String loginPath = '/login';
+  const String loginWithEmailLinkPath = '/login-email-link';
   const String forgotPasswordPath = '/forgot-password';
-  const String itemsPath = '/items';
-  const String itemGroupsPath = '/item-groups';
-  const String brandsPath = '/brands';
-  const String warehousesPath = '/warehouses';
-  const String suppliersPath = '/suppliers';
-  const String purchaseInvoicesPath = '/purchase-invoices';
-  const String modeOfPaymentsPath = '/mode-of-payments';
-  const String posProfilesPath = '/pos-profiles';
-  const String profilePath = '/profile';
-  const String customersPath = '/customers';
-  const String salesInvoicesPath = '/sales-invoices';
-  const String itemPricesPath = '/item-prices';
-  const String stockBalancesPath = '/stock-balances';
-  const String expensesPath = '/expenses';
-  const String expenseTypesPath = '/expense-types';
-  const String expenseEntriesPath = '/expense-entries';
+  const String itemsPath = AppNavigationConfig.itemsRoute;
+  const String itemGroupsPath = AppNavigationConfig.itemGroupsRoute;
+  const String brandsPath = AppNavigationConfig.brandsRoute;
+  const String batchesPath = AppNavigationConfig.batchesRoute;
+  const String warehousesPath = AppNavigationConfig.warehousesRoute;
+  const String territoriesPath = AppNavigationConfig.territoriesRoute;
+  const String suppliersPath = AppNavigationConfig.suppliersRoute;
+  const String purchaseInvoicesPath =
+      AppNavigationConfig.purchaseInvoicesRoute;
+  const String modeOfPaymentsPath = AppNavigationConfig.modeOfPaymentsRoute;
+  const String posPath = AppNavigationConfig.posRoute;
+  const String posCartPath = AppNavigationConfig.posCartRoute;
+  const String popPath = AppNavigationConfig.popRoute;
+  const String popCartPath = AppNavigationConfig.popCartRoute;
+  const String profilePath = AppNavigationConfig.profileRoute;
+  const String customersPath = AppNavigationConfig.customersRoute;
+  const String salesInvoicesPath = AppNavigationConfig.salesInvoicesRoute;
+  const String itemPricesPath = AppNavigationConfig.itemPricesRoute;
+  const String stockBalancesPath = AppNavigationConfig.stockBalancesRoute;
+  const String expensesPath = AppNavigationConfig.expensesRoute;
+  const String expenseTypesPath = AppNavigationConfig.expenseTypesRoute;
+  const String expenseEntriesPath = AppNavigationConfig.expenseEntriesRoute;
+  const String themeStudioPath = AppNavigationConfig.themeStudioRoute;
+  const String availableBatchReportPath =
+      AppNavigationConfig.availableBatchReportRoute;
+  const String bcnSalesSummaryByItemPath =
+      AppNavigationConfig.bcnSalesSummaryByItemRoute;
+  const String bcnStockBalanceWithPricesPath =
+      AppNavigationConfig.bcnStockBalanceWithPricesRoute;
+  const String bcnSalesTotalByCustomerWithInvoicePath =
+      AppNavigationConfig.bcnSalesTotalByCustomerWithInvoiceRoute;
   return GoRouter(
     initialLocation: authGatePath,
     refreshListenable: refreshNotifier,
@@ -98,80 +241,25 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
       final SecureStorageService secureStorageService = ref.read(
         secureStorageServiceProvider,
       );
-      final String location = state.matchedLocation;
-      final bool hasConfiguredBaseUrl =
-          (await secureStorageService.getPreferredBaseUrl())?.isNotEmpty ??
-          false;
-      final bool goingSetup = location == setupPath;
-      final bool goingLogin = location == loginPath;
-      final bool goingForgotPassword = location == forgotPasswordPath;
-      final bool goingAuthGate = location == authGatePath;
-
-      if (!hasConfiguredBaseUrl) {
-        return goingSetup ? null : setupPath;
-      }
-
-      if (authState.status == AuthStatus.initial ||
-          authState.status == AuthStatus.loading) {
-        return goingAuthGate ? null : authGatePath;
-      }
-
-      final bool authenticated = authState.status == AuthStatus.authenticated;
-      if (authenticated) {
-        final session =
-            authState.session ?? await secureStorageService.getSession();
-        if (session == null) {
-          ref
-              .read(authControllerProvider.notifier)
-              .setUnauthenticated(
-                message: 'Session expired. Please log in again.',
-              );
-          return goingLogin ? null : loginPath;
-        }
-
-        if (goingLogin || goingSetup || goingAuthGate || goingForgotPassword) {
-          return AppPermissionResolver.firstAllowedHome(session);
-        }
-
-        final bool canReadExpenseEntries = AppPermissionResolver.can(
-          session,
-          AppModule.expenseEntries,
-          PermissionAction.read,
-        );
-        final bool canCreateExpenseEntries = AppPermissionResolver.can(
-          session,
-          AppModule.expenseEntries,
-          PermissionAction.create,
-        );
-        if (location == expensesPath &&
-            !canCreateExpenseEntries &&
-            canReadExpenseEntries) {
-          return expenseEntriesPath;
-        }
-        if (RegExp(r'^/expenses/[^/]+/edit$').hasMatch(location) &&
-            !AppPermissionResolver.can(
-              session,
-              AppModule.expenseEntries,
-              PermissionAction.write,
-            ) &&
-            canReadExpenseEntries) {
-          return location.replaceFirst(RegExp(r'/edit$'), '');
-        }
-
-        if (!AppPermissionResolver.canAccessLocation(session, location)) {
-          return AppPermissionResolver.firstAllowedHome(session);
-        }
-
-        return null;
-      }
-
-      if (goingSetup) {
-        return loginPath;
-      }
-
-      return (goingLogin || goingForgotPassword) ? null : loginPath;
+      return resolveAppRedirect(
+        authState: authState,
+        location: state.matchedLocation,
+        getPreferredBaseUrl: secureStorageService.getPreferredBaseUrl,
+        getStoredSession: secureStorageService.getSession,
+        firstAllowedHome: RoleNavigationPolicy.firstAllowedHome,
+        canAccessLocation: AppPermissionResolver.canAccessLocation,
+        setUnauthenticated: ({
+          String? message,
+        }) => ref
+            .read(authControllerProvider.notifier)
+            .setUnauthenticated(message: message),
+      );
     },
     routes: <RouteBase>[
+      GoRoute(
+        path: rootPath,
+        redirect: (BuildContext context, GoRouterState state) => authGatePath,
+      ),
       GoRoute(
         path: authGatePath,
         builder: (BuildContext context, GoRouterState state) =>
@@ -188,6 +276,13 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             const LoginPage(),
       ),
       GoRoute(
+        path: loginWithEmailLinkPath,
+        builder: (BuildContext context, GoRouterState state) =>
+            LoginWithEmailLinkPage(
+              initialEmail: state.uri.queryParameters['email'],
+            ),
+      ),
+      GoRoute(
         path: forgotPasswordPath,
         builder: (BuildContext context, GoRouterState state) =>
             const ForgotPasswordPage(),
@@ -197,6 +292,33 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
           return AppShellPage(child: child);
         },
         routes: <RouteBase>[
+          GoRoute(
+            path: posPath,
+            builder: (BuildContext context, GoRouterState state) {
+              final Object? extra = state.extra;
+              final String? returnAgainstInvoiceId = extra is Map
+                  ? extra['returnAgainstInvoiceId']?.toString()
+                  : null;
+              return PosPage(
+                returnAgainstInvoiceId: returnAgainstInvoiceId,
+              );
+            },
+          ),
+          GoRoute(
+            path: posCartPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const PosCartPage(),
+          ),
+          GoRoute(
+            path: popPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const PopPage(),
+          ),
+          GoRoute(
+            path: popCartPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const PopCartPage(),
+          ),
           GoRoute(
             path: itemsPath,
             builder: (BuildContext context, GoRouterState state) =>
@@ -286,6 +408,34 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             ],
           ),
           GoRoute(
+            path: batchesPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const BatchListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const BatchFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return BatchDetailPage(batchId: Uri.decodeComponent(id));
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return BatchFormPage(batchId: Uri.decodeComponent(id));
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
             path: warehousesPath,
             builder: (BuildContext context, GoRouterState state) =>
                 const WarehouseListPage(),
@@ -310,6 +460,38 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                       final String id = state.pathParameters['id'] ?? '';
                       return WarehouseFormPage(
                         warehouseId: Uri.decodeComponent(id),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: territoriesPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const TerritoryListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const TerritoryFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return TerritoryDetailPage(
+                    territoryId: Uri.decodeComponent(id),
+                  );
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return TerritoryFormPage(
+                        territoryId: Uri.decodeComponent(id),
                       );
                     },
                   ),
@@ -358,11 +540,25 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                 path: 'new',
                 builder: (BuildContext context, GoRouterState state) {
                   final Object? extra = state.extra;
+                  final Map<String, String> extraMap =
+                      extra is Map<String, String>
+                      ? extra
+                      : extra is Map
+                      ? extra.map(
+                          (dynamic key, dynamic value) => MapEntry(
+                            key.toString(),
+                            value.toString(),
+                          ),
+                        )
+                      : const <String, String>{};
                   final String? amendedFromInvoiceId = extra is String
                       ? extra
-                      : null;
+                      : extraMap['amendedFromInvoiceId'];
+                  final String? returnAgainstInvoiceId =
+                      extraMap['returnAgainstInvoiceId'];
                   return PurchaseInvoiceFormPage(
                     amendedFromInvoiceId: amendedFromInvoiceId,
+                    returnAgainstInvoiceId: returnAgainstInvoiceId,
                   );
                 },
               ),
@@ -414,36 +610,6 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                       return ModeOfPaymentFormPage(
                         modeOfPaymentId: Uri.decodeComponent(id),
                       );
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-          GoRoute(
-            path: posProfilesPath,
-            builder: (BuildContext context, GoRouterState state) =>
-                const PosProfileListPage(),
-            routes: <RouteBase>[
-              GoRoute(
-                path: 'new',
-                redirect: (BuildContext context, GoRouterState state) =>
-                    posProfilesPath,
-              ),
-              GoRoute(
-                path: ':id',
-                builder: (BuildContext context, GoRouterState state) {
-                  final String id = state.pathParameters['id'] ?? '';
-                  return PosProfileDetailPage(
-                    posProfileId: Uri.decodeComponent(id),
-                  );
-                },
-                routes: <RouteBase>[
-                  GoRoute(
-                    path: 'edit',
-                    redirect: (BuildContext context, GoRouterState state) {
-                      final String id = state.pathParameters['id'] ?? '';
-                      return '$posProfilesPath/${Uri.encodeComponent(Uri.decodeComponent(id))}';
                     },
                   ),
                 ],
@@ -514,13 +680,32 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: 'new',
+                redirect: (BuildContext context, GoRouterState state) =>
+                    resolveSalesInvoiceCreateRedirect(
+                      state.extra,
+                      posPath: posPath,
+                    ),
                 builder: (BuildContext context, GoRouterState state) {
                   final Object? extra = state.extra;
+                  final Map<String, String> extraMap =
+                      extra is Map<String, String>
+                      ? extra
+                      : extra is Map
+                      ? extra.map(
+                          (dynamic key, dynamic value) => MapEntry(
+                            key.toString(),
+                            value.toString(),
+                          ),
+                        )
+                      : const <String, String>{};
                   final String? amendedFromInvoiceId = extra is String
                       ? extra
-                      : null;
+                      : extraMap['amendedFromInvoiceId'];
+                  final String? returnAgainstInvoiceId =
+                      extraMap['returnAgainstInvoiceId'];
                   return SalesInvoiceFormPage(
                     amendedFromInvoiceId: amendedFromInvoiceId,
+                    returnAgainstInvoiceId: returnAgainstInvoiceId,
                   );
                 },
               ),
@@ -666,14 +851,40 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             ],
           ),
           GoRoute(
-            path: 'reports',
-            redirect: (BuildContext context, GoRouterState state) =>
-                '/reports/theme',
-          ),
-          GoRoute(
-            path: 'reports/theme',
+            path: themeStudioPath,
             builder: (BuildContext context, GoRouterState state) =>
                 const ThemeCustomizationPage(),
+          ),
+          GoRoute(
+            path: availableBatchReportPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const AvailableBatchReportPage(),
+          ),
+          GoRoute(
+            path: bcnSalesSummaryByItemPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                FrappeReportPage(
+                  definition:
+                      AppReportCatalog.bySlug('bcn-sales-summary-by-item')!,
+                ),
+          ),
+          GoRoute(
+            path: bcnStockBalanceWithPricesPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                FrappeReportPage(
+                  definition: AppReportCatalog.bySlug(
+                    'bcn-stock-balance-with-prices',
+                  )!,
+                ),
+          ),
+          GoRoute(
+            path: bcnSalesTotalByCustomerWithInvoicePath,
+            builder: (BuildContext context, GoRouterState state) =>
+                FrappeReportPage(
+                  definition: AppReportCatalog.bySlug(
+                    'bcn-sales-total-by-customer-with-invoice',
+                  )!,
+                ),
           ),
         ],
       ),

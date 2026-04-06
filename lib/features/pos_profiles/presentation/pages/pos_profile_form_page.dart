@@ -25,6 +25,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
   late final TextEditingController _idController;
   late final TextEditingController _companyController;
   late final TextEditingController _warehouseController;
+  late final TextEditingController _defaultStockUomController;
   late final TextEditingController _priceListController;
   late final TextEditingController _currencyController;
   late final TextEditingController _customerController;
@@ -34,6 +35,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
 
   List<String> _companyOptions = const <String>[];
   List<String> _warehouseOptions = const <String>[];
+  List<String> _defaultStockUomOptions = const <String>[];
   List<String> _priceListOptions = const <String>[];
   List<String> _currencyOptions = const <String>[];
   List<String> _customerOptions = const <String>[];
@@ -43,6 +45,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
 
   String? _selectedCompany;
   String? _selectedWarehouse;
+  String? _selectedDefaultStockUom;
   String? _selectedPriceList;
   String? _selectedCurrency;
   String? _selectedCustomer;
@@ -53,6 +56,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
   bool _disabled = false;
   bool _loading = false;
   bool _submitting = false;
+  bool _supportsDefaultStockUomField = true;
   String? _errorMessage;
 
   @override
@@ -61,6 +65,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
     _idController = TextEditingController();
     _companyController = TextEditingController();
     _warehouseController = TextEditingController();
+    _defaultStockUomController = TextEditingController();
     _priceListController = TextEditingController();
     _currencyController = TextEditingController();
     _customerController = TextEditingController();
@@ -76,6 +81,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
     _idController.dispose();
     _companyController.dispose();
     _warehouseController.dispose();
+    _defaultStockUomController.dispose();
     _priceListController.dispose();
     _currencyController.dispose();
     _customerController.dispose();
@@ -89,9 +95,11 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
     final PosProfilesController controller = ref.read(
       posProfilesControllerProvider.notifier,
     );
+    bool supportsDefaultStockUomField = controller.supportsDefaultStockUomField;
 
     List<String> companies = const <String>[];
     List<String> warehouses = const <String>[];
+    List<String> uoms = const <String>[];
     List<String> priceLists = const <String>[];
     List<String> currencies = const <String>[];
     List<String> customers = const <String>[];
@@ -106,6 +114,11 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
     try {
       warehouses = await controller.fetchWarehouses();
     } catch (_) {}
+    if (supportsDefaultStockUomField) {
+      try {
+        uoms = await controller.fetchUoms();
+      } catch (_) {}
+    }
     try {
       priceLists = await controller.fetchPriceLists();
     } catch (_) {}
@@ -128,6 +141,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
     String id = '';
     String company = '';
     String warehouse = '';
+    String defaultStockUom = '';
     String priceList = '';
     String currency = '';
     String customer = '';
@@ -144,6 +158,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
         id = posProfile.id;
         company = posProfile.company;
         warehouse = posProfile.warehouse;
+        defaultStockUom = posProfile.defaultStockUom;
         priceList = posProfile.priceList;
         currency = posProfile.currency;
         customer = posProfile.customer;
@@ -151,8 +166,10 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
         writeOffAccount = posProfile.writeOffAccount;
         writeOffCostCenter = posProfile.writeOffCostCenter;
         disabled = posProfile.disabled;
+        supportsDefaultStockUomField = controller.supportsDefaultStockUomField;
       } catch (error) {
         errorMessage = error.toString();
+        supportsDefaultStockUomField = controller.supportsDefaultStockUomField;
       }
     }
 
@@ -163,6 +180,9 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
     setState(() {
       _companyOptions = _mergeWithCurrent(companies, company);
       _warehouseOptions = _mergeWithCurrent(warehouses, warehouse);
+      _defaultStockUomOptions = supportsDefaultStockUomField
+          ? _mergeWithCurrent(uoms, defaultStockUom)
+          : const <String>[];
       _priceListOptions = _mergeWithCurrent(priceLists, priceList);
       _currencyOptions = _mergeWithCurrent(currencies, currency);
       _customerOptions = _mergeWithCurrent(customers, customer);
@@ -180,6 +200,9 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
         _idController.text = id;
         _companyController.text = company;
         _warehouseController.text = warehouse;
+        _defaultStockUomController.text = supportsDefaultStockUomField
+            ? defaultStockUom
+            : '';
         _priceListController.text = priceList;
         _currencyController.text = currency;
         _customerController.text = customer;
@@ -191,6 +214,9 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
 
       _selectedCompany = _normalizeSelection(_companyController.text);
       _selectedWarehouse = _normalizeSelection(_warehouseController.text);
+      _selectedDefaultStockUom = supportsDefaultStockUomField
+          ? _normalizeSelection(_defaultStockUomController.text)
+          : null;
       _selectedPriceList = _normalizeSelection(_priceListController.text);
       _selectedCurrency = _normalizeSelection(_currencyController.text);
       _selectedCustomer = _normalizeSelection(_customerController.text);
@@ -203,6 +229,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
       _selectedWriteOffCostCenter = _normalizeSelection(
         _writeOffCostCenterController.text,
       );
+      _supportsDefaultStockUomField = supportsDefaultStockUomField;
       _loading = false;
       _errorMessage = errorMessage;
     });
@@ -225,6 +252,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
                 id: widget.posProfileId!,
                 company: _companyController.text,
                 warehouse: _warehouseController.text,
+                defaultStockUom: _defaultStockUomController.text,
                 priceList: _priceListController.text,
                 currency: _currencyController.text,
                 customer: _customerController.text,
@@ -239,6 +267,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
                 id: _idController.text,
                 company: _companyController.text,
                 warehouse: _warehouseController.text,
+                defaultStockUom: _defaultStockUomController.text,
                 priceList: _priceListController.text,
                 currency: _currencyController.text,
                 customer: _customerController.text,
@@ -313,7 +342,7 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
                             ),
                           if (!widget.isEdit) ...<Widget>[
                             const AppFieldLabel(label: 'POS Profile Name *'),
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _idController,
                               decoration: const InputDecoration(
                                 hintText: 'POS-RETAIL',
@@ -359,6 +388,25 @@ class _PosProfileFormPageState extends ConsumerState<PosProfileFormPage> {
                             },
                           ),
                           const SizedBox(height: 14),
+                          if (_supportsDefaultStockUomField) ...<Widget>[
+                            const AppFieldLabel(label: 'Default Stock UOM'),
+                            _DropdownOrTextField(
+                              keyValue: 'default-stock-uom',
+                              value: _selectedDefaultStockUom,
+                              options: _defaultStockUomOptions,
+                              controller: _defaultStockUomController,
+                              hintText: 'Default stock UOM',
+                              enabled: !isBusy,
+                              onChanged: (String? value) {
+                                setState(() {
+                                  _selectedDefaultStockUom = value;
+                                  _defaultStockUomController.text =
+                                      (value ?? '').trim();
+                                });
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                          ],
                           const AppFieldLabel(label: 'Price List *'),
                           _DropdownOrTextField(
                             keyValue: 'price-list',
@@ -550,7 +598,7 @@ class _DropdownOrTextField extends StatelessWidget {
       );
     }
 
-    return TextFormField(
+    return AppHoverClearTextFormField(
       controller: controller,
       enabled: enabled,
       decoration: InputDecoration(hintText: hintText),

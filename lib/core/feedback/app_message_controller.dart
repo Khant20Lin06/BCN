@@ -23,20 +23,50 @@ class AppMessageController extends StateNotifier<AppMessage?> {
       type: AppMessageType.success,
       sticky: false,
       duration: duration,
+      actionLabel: null,
+      onAction: null,
     );
   }
 
-  void showError(String message, {bool sticky = true}) {
+  void showError(
+    String message, {
+    bool sticky = true,
+    String? actionLabel,
+    Future<void> Function()? onAction,
+  }) {
     _show(
       message: message,
       type: AppMessageType.error,
       sticky: sticky,
       duration: _defaultAutoDismiss,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 
-  void showFailure(Failure failure, {bool sticky = true}) {
-    showError(failure.message, sticky: sticky);
+  void showWarning(String message, {Duration duration = _defaultAutoDismiss}) {
+    _show(
+      message: message,
+      type: AppMessageType.warning,
+      sticky: false,
+      duration: duration,
+      actionLabel: null,
+      onAction: null,
+    );
+  }
+
+  void showFailure(
+    Failure failure, {
+    bool sticky = true,
+    String? actionLabel,
+    Future<void> Function()? onAction,
+  }) {
+    showError(
+      failure.message,
+      sticky: sticky,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    );
   }
 
   void showInfo(String message, {Duration duration = _defaultAutoDismiss}) {
@@ -45,6 +75,8 @@ class AppMessageController extends StateNotifier<AppMessage?> {
       type: AppMessageType.info,
       sticky: false,
       duration: duration,
+      actionLabel: null,
+      onAction: null,
     );
   }
 
@@ -59,11 +91,17 @@ class AppMessageController extends StateNotifier<AppMessage?> {
     required AppMessageType type,
     required bool sticky,
     required Duration duration,
+    required String? actionLabel,
+    required Future<void> Function()? onAction,
   }) {
     final String normalized = message.trim();
     if (normalized.isEmpty) {
       return;
     }
+    final String? normalizedActionLabel =
+        actionLabel == null || actionLabel.trim().isEmpty || onAction == null
+        ? null
+        : actionLabel.trim();
 
     _dismissTimer?.cancel();
     final AppMessage next = AppMessage(
@@ -72,6 +110,8 @@ class AppMessageController extends StateNotifier<AppMessage?> {
       type: type,
       sticky: sticky,
       duration: duration,
+      actionLabel: normalizedActionLabel,
+      onAction: normalizedActionLabel == null ? null : onAction,
     );
     state = next;
 

@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/error/exception_mapper.dart';
+import '../../../../core/utils/paginated.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../data/datasources/customer_remote_ds.dart';
 import '../../domain/entities/customer_entity.dart';
 import '../state/customers_state.dart';
@@ -25,24 +26,80 @@ class CustomersController extends StateNotifier<CustomersState> {
 
   final CustomerRemoteDataSource _remoteDataSource;
   Timer? _searchDebounce;
+  static const int _pageSize = 20;
+  int _nextOffset = 0;
 
   Future<void> loadCustomers() async {
-    state = state.copyWith(status: CustomersStatus.loading, errorMessage: null);
+    _nextOffset = 0;
+    state = state.copyWith(
+      status: CustomersStatus.loading,
+      hasMore: true,
+      isLoadingMore: false,
+      errorMessage: null,
+    );
 
     try {
       final String search = state.searchQuery.trim();
-      final List<CustomerEntity> customers = await _remoteDataSource
-          .fetchCustomers(search: search);
+      final Paginated<CustomerEntity> page = await _remoteDataSource
+          .fetchCustomersPage(
+            search: search,
+            limitStart: 0,
+            limitPageLength: _pageSize,
+          );
+      _nextOffset = page.nextOffset;
 
       state = state.copyWith(
-        status: customers.isEmpty
+        status: page.items.isEmpty
             ? CustomersStatus.empty
             : CustomersStatus.success,
-        customers: customers,
+        customers: page.items,
+        hasMore: page.hasMore,
+        isLoadingMore: false,
+        errorMessage: null,
       );
     } catch (error) {
       state = state.copyWith(
         status: CustomersStatus.error,
+        hasMore: false,
+        isLoadingMore: false,
+        errorMessage: _toFailure(error).message,
+      );
+    }
+  }
+
+  Future<void> loadMoreCustomers() async {
+    if (state.status == CustomersStatus.loading ||
+        state.isLoadingMore ||
+        !state.hasMore) {
+      return;
+    }
+
+    state = state.copyWith(isLoadingMore: true, errorMessage: null);
+
+    try {
+      final Paginated<CustomerEntity> page = await _remoteDataSource
+          .fetchCustomersPage(
+            search: state.searchQuery.trim(),
+            limitStart: _nextOffset,
+            limitPageLength: _pageSize,
+          );
+      _nextOffset = page.nextOffset;
+
+      state = state.copyWith(
+        status: state.customers.isEmpty && page.items.isEmpty
+            ? CustomersStatus.empty
+            : CustomersStatus.success,
+        customers: <CustomerEntity>[...state.customers, ...page.items],
+        hasMore: page.hasMore,
+        isLoadingMore: false,
+        errorMessage: null,
+      );
+    } catch (error) {
+      state = state.copyWith(
+        status: state.customers.isEmpty
+            ? CustomersStatus.error
+            : CustomersStatus.success,
+        isLoadingMore: false,
         errorMessage: _toFailure(error).message,
       );
     }
@@ -69,12 +126,19 @@ class CustomersController extends StateNotifier<CustomersState> {
     return _remoteDataSource.fetchTerritories();
   }
 
+  Future<List<String>> fetchPriceLists() async {
+    return _remoteDataSource.fetchPriceLists();
+  }
+
   Future<Failure?> createCustomer({
     String? customerId,
     required String customerName,
     required String customerType,
     String? customerGroup,
     String? territory,
+    String? defaultPriceList,
+    String? email,
+    String? phoneNumber,
   }) async {
     try {
       await _remoteDataSource.createCustomer(
@@ -83,6 +147,9 @@ class CustomersController extends StateNotifier<CustomersState> {
         customerType: customerType,
         customerGroup: customerGroup,
         territory: territory,
+        defaultPriceList: defaultPriceList,
+        email: email,
+        phoneNumber: phoneNumber,
       );
       await loadCustomers();
       return null;
@@ -97,6 +164,9 @@ class CustomersController extends StateNotifier<CustomersState> {
     required String customerType,
     String? customerGroup,
     String? territory,
+    String? defaultPriceList,
+    String? email,
+    String? phoneNumber,
   }) async {
     try {
       await _remoteDataSource.updateCustomer(
@@ -105,6 +175,9 @@ class CustomersController extends StateNotifier<CustomersState> {
         customerType: customerType,
         customerGroup: customerGroup,
         territory: territory,
+        defaultPriceList: defaultPriceList,
+        email: email,
+        phoneNumber: phoneNumber,
       );
       await loadCustomers();
       return null;
@@ -124,10 +197,7 @@ class CustomersController extends StateNotifier<CustomersState> {
   }
 
   Failure _toFailure(Object error) {
-    if (error is Failure) {
-      return error;
-    }
-    return mapExceptionToFailure(error);
+    return toUserVisibleFailure(error);
   }
 
   @override

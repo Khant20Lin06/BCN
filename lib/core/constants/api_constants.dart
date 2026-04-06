@@ -8,6 +8,7 @@ class ApiConstants {
   static const String forgotPasswordPath =
       '/api/method/frappe.core.doctype.user.user.reset_password';
   static const String itemPath = '/api/resource/Item';
+  static const String batchPath = '/api/resource/Batch';
   static const String itemPricePath = '/api/resource/Item Price';
   static const String stockBalancePath = '/api/resource/Bin';
   static const String stockReconciliationPath =
@@ -29,8 +30,16 @@ class ApiConstants {
   static const String customerGroupPath = '/api/resource/Customer Group';
   static const String supplierGroupPath = '/api/resource/Supplier Group';
   static const String territoryPath = '/api/resource/Territory';
+  static const String rolePath = '/api/resource/Role';
+  static const String reportPath = '/api/resource/Report';
   static const String uploadFilePath = '/api/method/upload_file';
   static const String uploadFileV2Path = '/api/v2/method/upload_file';
+  static const String queryReportGetScriptPath =
+      '/api/method/frappe.desk.query_report.get_script';
+  static const String queryReportRunPath =
+      '/api/method/frappe.desk.query_report.run';
+  static const String frappeClientGetListPath =
+      '/api/method/frappe.client.get_list';
   static const String itemGroupPath = '/api/resource/Item Group';
   static const String uomPath = '/api/resource/UOM';
   static const String hasRolePath = '/api/resource/Has Role';
@@ -57,7 +66,7 @@ class ApiConstants {
     'share',
   ];
 
-  static const List<String> itemFields = <String>[
+  static const List<String> itemListFields = <String>[
     'name',
     'item_code',
     'item_name',
@@ -82,6 +91,9 @@ class ApiConstants {
     'customer_type',
     'customer_group',
     'territory',
+    'default_price_list',
+    'email_id',
+    'mobile_no',
     'creation',
     'modified',
   ];
@@ -127,6 +139,7 @@ class ApiConstants {
     'name',
     'company',
     'warehouse',
+    'default_stock_uom',
     'selling_price_list',
     'currency',
     'customer',
@@ -137,6 +150,35 @@ class ApiConstants {
     'disabled',
     'creation',
     'modified',
+  ];
+
+  static const List<String> batchFields = <String>[
+    'name',
+    'batch_id',
+    'item',
+    'manufacturing_date',
+    'expiry_date',
+    'creation',
+    'modified',
+  ];
+
+  static const List<String> territoryFields = <String>[
+    'name',
+    'territory_name',
+    'parent_territory',
+    'is_group',
+    'creation',
+    'modified',
+  ];
+
+  static const List<String> itemDetailFields = <String>[
+    ...itemListFields,
+    'has_batch_no',
+    'create_new_batch',
+    'has_serial_no',
+    'has_expiry_date',
+    'shelf_life_in_days',
+    'uoms',
   ];
 
   static const List<String> posProfileDetailFields = <String>[
@@ -153,9 +195,15 @@ class ApiConstants {
     'currency',
     'set_warehouse',
     'update_stock',
+    'is_paid',
+    'mode_of_payment',
+    'cash_bank_account',
+    'paid_amount',
     'grand_total',
     'status',
     'docstatus',
+    'is_return',
+    'return_against',
     'amended_from',
     'creation',
     'modified',
@@ -183,6 +231,8 @@ class ApiConstants {
     'paid_amount',
     'grand_total',
     'status',
+    'is_return',
+    'return_against',
     'amended_from',
     'creation',
     'modified',

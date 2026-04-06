@@ -183,7 +183,7 @@ class _ModeOfPaymentFormPageState extends ConsumerState<ModeOfPaymentFormPage> {
                             ),
                           if (!widget.isEdit) ...<Widget>[
                             const AppFieldLabel(label: 'Mode of Payment *'),
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _idController,
                               decoration: const InputDecoration(
                                 hintText: 'Cash',

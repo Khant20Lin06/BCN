@@ -93,6 +93,30 @@ class ThemeCustomizationController extends StateNotifier<ThemeCustomization> {
         return state.copyWith(primaryHex: hex, palettes: palettes);
       case ThemeColorSection.background:
         return state.copyWith(backgroundHex: hex, palettes: palettes);
+      case ThemeColorSection.surface:
+        return state.copyWith(surfaceHex: hex, palettes: palettes);
+      case ThemeColorSection.border:
+        return state.copyWith(borderHex: hex, palettes: palettes);
+      case ThemeColorSection.mutedText:
+        return state.copyWith(mutedTextHex: hex, palettes: palettes);
+      case ThemeColorSection.active:
+        return state.copyWith(activeHex: hex, palettes: palettes);
+      case ThemeColorSection.inputFill:
+        return state.copyWith(inputFillHex: hex, palettes: palettes);
+      case ThemeColorSection.success:
+        return state.copyWith(successHex: hex, palettes: palettes);
+      case ThemeColorSection.warning:
+        return state.copyWith(warningHex: hex, palettes: palettes);
+      case ThemeColorSection.error:
+        return state.copyWith(errorHex: hex, palettes: palettes);
+      case ThemeColorSection.tableHeader:
+        return state.copyWith(tableHeaderHex: hex, palettes: palettes);
+      case ThemeColorSection.inactive:
+        return state.copyWith(inactiveHex: hex, palettes: palettes);
+      case ThemeColorSection.iconAccent:
+        return state.copyWith(iconAccentHex: hex, palettes: palettes);
+      case ThemeColorSection.overlay:
+        return state.copyWith(overlayHex: hex, palettes: palettes);
       case ThemeColorSection.navigation:
         return state.copyWith(navigationHex: hex, palettes: palettes);
       case ThemeColorSection.button:

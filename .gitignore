@@ -1,6 +1,7 @@
 # Miscellaneous
 *.class
 *.log
+flutter_*.log
 *.pyc
 *.swp
 .DS_Store
@@ -35,6 +36,7 @@ migrate_working_dir/
 
 # Symbolication related
 app.*.symbols
+*.apk.sha1
 
 # Obfuscation related
 app.*.map.json

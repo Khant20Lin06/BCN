@@ -11,7 +11,8 @@ import '../mappers/session_mapper.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   static const String _missingRoleMessage =
-      'No user role is assigned to this account. '
+      'This account is not assigned a supported BCN Eazy POS role. '
+      'Required role: BCN Eazy POS Admin or BCN Eazy POS Cashier. '
       'Please contact BCN at info@bcncl.com or Viber +95 9 977 160 671.';
 
   const AuthRepositoryImpl({
@@ -37,7 +38,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final SessionEntity remoteSession = await _remoteDataSource
           .loginWithEmailPassword(email: dto.email, password: dto.password);
 
-      if (_hasNoAssignedRole(remoteSession)) {
+      if (_shouldRejectSession(remoteSession)) {
         return const Left<Failure, SessionEntity>(
           UnauthorizedFailure(message: _missingRoleMessage),
         );
@@ -79,7 +80,7 @@ class AuthRepositoryImpl implements AuthRepository {
       if (session == null) {
         return const Right<Failure, SessionEntity?>(null);
       }
-      if (_hasNoAssignedRole(session)) {
+      if (_shouldRejectSession(session)) {
         await _localDataSource.clearSession();
         return const Left<Failure, SessionEntity?>(
           UnauthorizedFailure(message: _missingRoleMessage),
@@ -90,7 +91,7 @@ class AuthRepositoryImpl implements AuthRepository {
         final SessionEntity refreshed = await _remoteDataSource.refreshSession(
           session,
         );
-        if (_hasNoAssignedRole(refreshed)) {
+        if (_shouldRejectSession(refreshed)) {
           await _localDataSource.clearSession();
           return const Left<Failure, SessionEntity?>(
             UnauthorizedFailure(message: _missingRoleMessage),
@@ -126,6 +127,29 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   bool _hasNoAssignedRole(SessionEntity session) {
-    return session.roles.every((String role) => role.trim().isEmpty);
+    final Set<String> normalizedRoles = session.roles
+        .map((String role) => role.trim().toLowerCase())
+        .where((String role) => role.isNotEmpty)
+        .toSet();
+    return normalizedRoles.isEmpty;
+  }
+
+  bool _hasUnsupportedRole(SessionEntity session) {
+    final Set<String> normalizedRoles = session.roles
+        .map((String role) => role.trim().toLowerCase())
+        .where((String role) => role.isNotEmpty)
+        .toSet();
+    return normalizedRoles.isNotEmpty && !_hasSupportedRole(normalizedRoles);
+  }
+
+  bool _shouldRejectSession(SessionEntity session) {
+    return _hasNoAssignedRole(session) || _hasUnsupportedRole(session);
+  }
+
+  bool _hasSupportedRole(Set<String> normalizedRoles) {
+    return normalizedRoles.contains('bcn eazy pos admin') ||
+        normalizedRoles.contains('bcn eazy pos cashier') ||
+        normalizedRoles.contains('administrator') ||
+        normalizedRoles.contains('system manager');
   }
 }

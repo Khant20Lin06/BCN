@@ -1,0 +1,268 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:frappe_mobile_item_app/core/constants/api_constants.dart';
+import 'package:frappe_mobile_item_app/core/error/failure.dart';
+import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
+import 'package:frappe_mobile_item_app/core/utils/either.dart';
+import 'package:frappe_mobile_item_app/features/items/domain/entities/item_entity.dart';
+import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_item_groups_usecase.dart';
+import 'package:frappe_mobile_item_app/features/items/domain/value_objects/item_query.dart';
+import 'package:frappe_mobile_item_app/features/items/presentation/state/items_state.dart';
+import 'package:frappe_mobile_item_app/features/pos/data/repositories/pos_catalog_repository_impl.dart';
+import 'package:frappe_mobile_item_app/features/pos/presentation/controllers/pos_catalog_controller.dart';
+
+import '../../../../test_helpers/pos_test_fixtures.dart';
+
+class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
+
+class _MockPosCatalogRepository extends Mock implements PosCatalogRepositoryImpl {}
+
+class _MockGetItemGroupsUseCase extends Mock implements GetItemGroupsUseCase {}
+
+void main() {
+  late _MockFrappeApiClient apiClient;
+  late _MockPosCatalogRepository repository;
+  late _MockGetItemGroupsUseCase getItemGroupsUseCase;
+  late PosCatalogController controller;
+
+  setUpAll(() {
+    registerFallbackValue(const ItemQuery());
+  });
+
+  setUp(() {
+    apiClient = _MockFrappeApiClient();
+    repository = _MockPosCatalogRepository();
+    getItemGroupsUseCase = _MockGetItemGroupsUseCase();
+    controller = PosCatalogController(
+      apiClient: apiClient,
+      repository: repository,
+      getItemGroupsUseCase: getItemGroupsUseCase,
+    );
+  });
+
+  group('PosCatalogController barcode lookup', () {
+    test(
+      'loadInitial resolves exact barcode search into a single visible POS item',
+      () async {
+        when(
+          () => getItemGroupsUseCase.execute(),
+        ).thenAnswer((_) async => const Right<Failure, List<String>>(<String>[]));
+        when(
+          () => apiClient.get(
+            '/api/method/frappe.desk.search.search_link',
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          return <String, dynamic>{
+            'message': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'value': 'IT - 677',
+                'item_code': 'IT - 677',
+              },
+            ],
+          };
+        });
+        when(
+          () => apiClient.get(
+            ApiConstants.itemPath,
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          return <String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{'name': 'ITEM-001', 'item_code': 'IT - 677'},
+            ],
+          };
+        });
+        when(
+          () => repository.getItemDetail(
+            'ITEM-001',
+            priceList: any(named: 'priceList'),
+            warehouse: any(named: 'warehouse'),
+          ),
+        ).thenAnswer((_) async {
+          return Right<Failure, ItemEntity>(
+            buildTestItem(
+              id: 'ITEM-001',
+              itemCode: 'IT - 677',
+              itemName: 'Wireless mouse',
+            ).copyWith(barcode: '4897 0226 20240'),
+          );
+        });
+
+        controller.state = controller.state.copyWith(
+          query: controller.state.query.copyWith(search: '4897022620240'),
+        );
+
+        await controller.loadInitial();
+
+        expect(controller.state.status, ItemsStatus.success);
+        expect(controller.state.items, hasLength(1));
+        expect(controller.state.items.single.id, 'ITEM-001');
+        verifyNever(
+          () => repository.getItems(
+            any(),
+            priceList: any(named: 'priceList'),
+            warehouse: any(named: 'warehouse'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'finds POS barcode matches through website-style search_link results',
+      () async {
+        when(
+          () => apiClient.get(
+            '/api/method/frappe.desk.search.search_link',
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          return <String, dynamic>{
+            'message': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'value': 'IT - 677',
+                'item_code': 'IT - 677',
+              },
+            ],
+          };
+        });
+        when(
+          () => apiClient.get(
+            ApiConstants.itemPath,
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          return <String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{'name': 'ITEM-001', 'item_code': 'IT - 677'},
+            ],
+          };
+        });
+
+        final PosCatalogLookupResult result = await controller
+            .findBarcodeOrCodeLookup('4897022620240');
+
+        expect(result.found, isTrue);
+        expect(result.itemId, 'ITEM-001');
+        expect(result.unavailableInSelectedWarehouse, isFalse);
+      },
+    );
+
+    test(
+      'flags scanned item as unavailable when website lookup finds an item with no stock in selected warehouse',
+      () async {
+        controller.configureCatalogContext(warehouse: 'Stores - BT');
+        when(
+          () => apiClient.get(
+            '/api/method/frappe.desk.search.search_link',
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          return <String, dynamic>{
+            'message': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'value': 'ITEM-001',
+                'item_code': 'ITEM-001',
+              },
+            ],
+          };
+        });
+        when(
+          () => apiClient.get(
+            ApiConstants.itemPath,
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          return <String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{'name': 'ITEM-001', 'item_code': 'ITEM-001'},
+            ],
+          };
+        });
+        when(
+          () => repository.getItemDetail(
+            'ITEM-001',
+            priceList: any(named: 'priceList'),
+            warehouse: any(named: 'warehouse'),
+          ),
+        ).thenAnswer((_) async {
+          return Right<Failure, ItemEntity>(
+            buildTestItem(
+              id: 'ITEM-001',
+              itemCode: 'ITEM-001',
+              itemName: 'Wireless mouse',
+            ).copyWith(stockQty: 0, openingStock: 0),
+          );
+        });
+
+        final PosCatalogLookupResult result = await controller
+            .findBarcodeOrCodeLookup('ITEM-001');
+
+        expect(result.itemId, 'ITEM-001');
+        expect(result.unavailableInSelectedWarehouse, isTrue);
+        expect(result.matchedLabel, 'Wireless mouse');
+        expect(result.selectedWarehouse, 'Stores - BT');
+      },
+    );
+
+    test(
+      'uses secondary website-style search_link columns for POS barcode resolution',
+      () async {
+        when(
+          () => apiClient.get(
+            '/api/method/frappe.desk.search.search_link',
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          return <String, dynamic>{
+            'message': <List<dynamic>>[
+              <dynamic>['Wireless mouse', 'IT - 677', 'Products'],
+            ],
+          };
+        });
+        when(
+          () => apiClient.get(
+            ApiConstants.itemPath,
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          return <String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{'name': 'ITEM-001', 'item_code': 'IT - 677'},
+            ],
+          };
+        });
+
+        final PosCatalogLookupResult result = await controller
+            .findBarcodeOrCodeLookup('4897022620240');
+
+        expect(result.found, isTrue);
+        expect(result.itemId, 'ITEM-001');
+        expect(result.unavailableInSelectedWarehouse, isFalse);
+      },
+    );
+
+    test(
+      'returns not found when website-style POS barcode lookup misses',
+      () async {
+        when(
+          () => apiClient.get(
+            '/api/method/frappe.desk.search.search_link',
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          return <String, dynamic>{'message': const <dynamic>[]};
+        });
+
+        final PosCatalogLookupResult result = await controller
+            .findBarcodeOrCodeLookup('4897022620240');
+
+        expect(result.found, isFalse);
+        expect(result.itemId, isNull);
+        expect(result.unavailableInSelectedWarehouse, isFalse);
+      },
+    );
+  });
+}

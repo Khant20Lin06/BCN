@@ -1,3 +1,5 @@
+import 'item_uom_row.dart';
+
 class UpdateItemInput {
   const UpdateItemInput({
     required this.itemName,
@@ -9,6 +11,12 @@ class UpdateItemInput {
     this.disabled = false,
     this.hasVariants = false,
     this.maintainStock = true,
+    this.hasBatchNo = false,
+    this.createNewBatch = false,
+    this.hasSerialNo = false,
+    this.hasExpiryDate = false,
+    this.shelfLifeInDays,
+    this.uomRows = const <ItemUomRow>[],
     this.openingStock,
     this.valuationRate,
     this.standardRate,
@@ -23,6 +31,12 @@ class UpdateItemInput {
   final bool disabled;
   final bool hasVariants;
   final bool maintainStock;
+  final bool hasBatchNo;
+  final bool createNewBatch;
+  final bool hasSerialNo;
+  final bool hasExpiryDate;
+  final int? shelfLifeInDays;
+  final List<ItemUomRow> uomRows;
   final double? openingStock;
   final double? valuationRate;
   final double? standardRate;

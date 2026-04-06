@@ -7,6 +7,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../domain/entities/item_uom_row.dart';
 import '../controllers/items_controller.dart';
 
 class ItemDetailPage extends ConsumerStatefulWidget {
@@ -178,6 +179,35 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
               _ReadOnlyField(label: 'Item Group', value: item.itemGroup),
               const SizedBox(height: 14),
               _ReadOnlyField(label: 'UOM', value: item.stockUom),
+              const SizedBox(height: 14),
+              _ReadOnlySwitchField(
+                label: 'Track Batch Numbers',
+                value: item.hasBatchNo,
+              ),
+              if (item.hasBatchNo) ...<Widget>[
+                const SizedBox(height: 14),
+                _ReadOnlySwitchField(
+                  label: 'Automatically Create New Batch',
+                  value: item.createNewBatch,
+                ),
+              ],
+              const SizedBox(height: 14),
+              _ReadOnlySwitchField(
+                label: 'Track Serial Numbers',
+                value: item.hasSerialNo,
+              ),
+              const SizedBox(height: 14),
+              _ReadOnlySwitchField(
+                label: 'Track Expiry',
+                value: item.hasExpiryDate,
+              ),
+              const SizedBox(height: 14),
+              _ReadOnlyField(
+                label: 'Shelf Life (Days)',
+                value: item.shelfLifeInDays?.toString() ?? '-',
+              ),
+              const SizedBox(height: 14),
+              _ReadOnlyUomRowsField(rows: item.uomRows),
               const SizedBox(height: 14),
               _ReadOnlyField(
                 label: 'Qty (Stock)',
@@ -409,6 +439,69 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
     ref.invalidate(itemHardDeleteVisibilityProvider(id));
   }
 
+}
+
+class _ReadOnlyUomRowsField extends StatelessWidget {
+  const _ReadOnlyUomRowsField({required this.rows});
+
+  final List<ItemUomRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'Multi-UOM',
+          style: theme.textTheme.labelSmall?.copyWith(
+            letterSpacing: 1,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.35,
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          child: rows.isEmpty
+              ? const Text('-')
+              : Column(
+                  children: rows
+                      .map(
+                        (ItemUomRow row) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  row.uom,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                row.conversionFactor.toString(),
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(growable: false),
+                ),
+        ),
+      ],
+    );
+  }
 }
 
 class _ReadOnlyField extends StatelessWidget {

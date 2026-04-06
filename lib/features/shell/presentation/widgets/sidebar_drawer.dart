@@ -6,8 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../app/navigation/app_navigation_config.dart';
+import '../../../../app/navigation/role_navigation_policy.dart';
 import '../../../../core/feedback/app_feedback.dart';
-import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -24,86 +25,8 @@ class SidebarDrawer extends ConsumerWidget {
     final String location = GoRouterState.of(context).uri.path;
     final AsyncValue<String> versionAsync = ref.watch(appVersionProvider);
     final session = ref.watch(authControllerProvider).session;
-    final bool canReadItems = AppPermissionResolver.can(
-      session,
-      AppModule.items,
-      PermissionAction.read,
-    );
-    final bool canReadProfile = AppPermissionResolver.can(
-      session,
-      AppModule.profile,
-      PermissionAction.read,
-    );
-    final bool canReadItemGroups = AppPermissionResolver.can(
-      session,
-      AppModule.itemGroups,
-      PermissionAction.read,
-    );
-    final bool canReadBrands = AppPermissionResolver.can(
-      session,
-      AppModule.brands,
-      PermissionAction.read,
-    );
-    final bool canReadWarehouses = AppPermissionResolver.can(
-      session,
-      AppModule.warehouses,
-      PermissionAction.read,
-    );
-    final bool canReadCustomers = AppPermissionResolver.can(
-      session,
-      AppModule.customers,
-      PermissionAction.read,
-    );
-    final bool canReadSuppliers = AppPermissionResolver.can(
-      session,
-      AppModule.suppliers,
-      PermissionAction.read,
-    );
-    final bool canReadPurchaseInvoices = AppPermissionResolver.can(
-      session,
-      AppModule.purchaseInvoices,
-      PermissionAction.read,
-    );
-    final bool canReadModeOfPayments = AppPermissionResolver.can(
-      session,
-      AppModule.modeOfPayments,
-      PermissionAction.read,
-    );
-    final bool canReadPosProfiles = AppPermissionResolver.can(
-      session,
-      AppModule.posProfiles,
-      PermissionAction.read,
-    );
-    final bool canReadSalesInvoices = AppPermissionResolver.can(
-      session,
-      AppModule.salesInvoices,
-      PermissionAction.read,
-    );
-    final bool canReadItemPrices = AppPermissionResolver.can(
-      session,
-      AppModule.itemPrices,
-      PermissionAction.read,
-    );
-    final bool canReadStockBalances = AppPermissionResolver.can(
-      session,
-      AppModule.stockBalances,
-      PermissionAction.read,
-    );
-    final bool canReadExpenses = AppPermissionResolver.can(
-      session,
-      AppModule.expenses,
-      PermissionAction.read,
-    );
-    final bool canReadExpenseEntries = AppPermissionResolver.can(
-      session,
-      AppModule.expenseEntries,
-      PermissionAction.read,
-    );
-    final bool canReadReports = AppPermissionResolver.can(
-      session,
-      AppModule.rolePermissions,
-      PermissionAction.read,
-    );
+    final List<AppNavigationItem> drawerItems = RoleNavigationPolicy
+        .visibleDrawerItems(session);
 
     return Drawer(
       child: SafeArea(
@@ -134,164 +57,14 @@ class SidebarDrawer extends ConsumerWidget {
                     clipBehavior: Clip.hardEdge,
                     padding: const EdgeInsets.only(top: 2),
                     children: <Widget>[
-                      if (canReadItems)
+                      for (final AppNavigationItem item in drawerItems)
                         _NavTile(
-                          icon: Icons.inventory_2_rounded,
-                          title: 'Items',
-                          selected: location.startsWith('/items'),
-                          onTap: () async {
-                            Navigator.pop(context);
-                            context.go('/items');
-                          },
-                        ),
-                      if (canReadItemGroups)
-                        _NavTile(
-                          icon: Icons.category_outlined,
-                          title: 'Item Groups',
-                          selected: location.startsWith('/item-groups'),
+                          icon: item.icon,
+                          title: item.label,
+                          selected: item.matches(location),
                           onTap: () {
                             Navigator.pop(context);
-                            context.go('/item-groups');
-                          },
-                        ),
-                      if (canReadBrands)
-                        _NavTile(
-                          icon: Icons.branding_watermark_outlined,
-                          title: 'Brands',
-                          selected: location.startsWith('/brands'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/brands');
-                          },
-                        ),
-                      if (canReadWarehouses)
-                        _NavTile(
-                          icon: Icons.warehouse_outlined,
-                          title: 'Warehouses',
-                          selected: location.startsWith('/warehouses'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/warehouses');
-                          },
-                        ),
-                      if (canReadProfile)
-                        _NavTile(
-                          icon: Icons.people_alt_outlined,
-                          title: 'Profile',
-                          selected: location.startsWith('/profile'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/profile');
-                          },
-                        ),
-                      if (canReadSuppliers)
-                        _NavTile(
-                          icon: Icons.local_shipping_outlined,
-                          title: 'Suppliers',
-                          selected: location.startsWith('/suppliers'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/suppliers');
-                          },
-                        ),
-                      if (canReadPurchaseInvoices)
-                        _NavTile(
-                          icon: Icons.shopping_cart_outlined,
-                          title: 'Purchase Invoice',
-                          selected: location.startsWith('/purchase-invoices'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/purchase-invoices');
-                          },
-                        ),
-                      if (canReadModeOfPayments)
-                        _NavTile(
-                          icon: Icons.payments_outlined,
-                          title: 'Mode of Payment',
-                          selected: location.startsWith('/mode-of-payments'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/mode-of-payments');
-                          },
-                        ),
-                      if (canReadPosProfiles)
-                        _NavTile(
-                          icon: Icons.point_of_sale_outlined,
-                          title: 'POS Profiles',
-                          selected: location.startsWith('/pos-profiles'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/pos-profiles');
-                          },
-                        ),
-                      if (canReadCustomers)
-                        _NavTile(
-                          icon: Icons.groups_2_outlined,
-                          title: 'Customers',
-                          selected: location.startsWith('/customers'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/customers');
-                          },
-                        ),
-                      if (canReadSalesInvoices)
-                        _NavTile(
-                          icon: Icons.receipt_long_outlined,
-                          title: 'Sales Invoice',
-                          selected: location.startsWith('/sales-invoices'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/sales-invoices');
-                          },
-                        ),
-                      if (canReadItemPrices)
-                        _NavTile(
-                          icon: Icons.sell_outlined,
-                          title: 'Item Price',
-                          selected: location.startsWith('/item-prices'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/item-prices');
-                          },
-                        ),
-                      if (canReadStockBalances)
-                        _NavTile(
-                          icon: Icons.warehouse_outlined,
-                          title: 'Stock Balance',
-                          selected: location.startsWith('/stock-balances'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/stock-balances');
-                          },
-                        ),
-                      if (canReadExpenses)
-                        _NavTile(
-                          icon: Icons.list_alt_rounded,
-                          title: 'Expense Types',
-                          selected: location.startsWith('/expense-types'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/expense-types');
-                          },
-                        ),
-                      if (canReadExpenseEntries)
-                        _NavTile(
-                          icon: Icons.payments_outlined,
-                          title: 'Expense Entries',
-                          selected: location.startsWith('/expense-entries'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/expense-entries');
-                          },
-                        ),
-                      if (canReadReports)
-                        _NavTile(
-                          icon: Icons.palette_outlined,
-                          title: 'Theme',
-                          selected: location.startsWith('/reports/theme'),
-                          onTap: () {
-                            Navigator.pop(context);
-                            context.go('/reports/theme');
+                            context.go(item.routePath);
                           },
                         ),
                       _NavTile(
@@ -375,7 +148,7 @@ class SidebarDrawer extends ConsumerWidget {
       return;
     }
 
-    final String browserPath = _mapAppLocationToBrowserPath(
+    final String browserPath = RoleNavigationPolicy.browserPathForLocation(
       location,
       session?.username.trim() ?? '',
     );
@@ -388,59 +161,6 @@ class SidebarDrawer extends ConsumerWidget {
       return;
     }
     context.showAppError('Unable to open in browser.');
-  }
-
-  String _mapAppLocationToBrowserPath(String location, String username) {
-    final String normalizedLocation = Uri.parse(location).path;
-    final List<String> segments = Uri.parse(normalizedLocation).pathSegments;
-    if (segments.isEmpty) {
-      return '/app';
-    }
-
-    final Map<String, String> listRouteToDoctype = <String, String>{
-      'items': 'item',
-      'item-groups': 'item-group',
-      'brands': 'brand',
-      'warehouses': 'warehouse',
-      'suppliers': 'supplier',
-      'purchase-invoices': 'purchase-invoice',
-      'mode-of-payments': 'mode-of-payment',
-      'pos-profiles': 'pos-profile',
-      'customers': 'customer',
-      'sales-invoices': 'sales-invoice',
-      'item-prices': 'item-price',
-      'stock-balances': 'bin',
-      'expense-types': 'bcn-expense-type',
-      'expense-entries': 'bcn-expense-entry',
-      'expenses': 'bcn-expense-entry',
-      'profile': 'user',
-    };
-
-    final String? doctypeRoute = listRouteToDoctype[segments.first];
-    if (doctypeRoute == null) {
-      if (normalizedLocation.startsWith('/reports/theme')) {
-        return '/app';
-      }
-      return '/app';
-    }
-
-    if (segments.first == 'profile' && username.isNotEmpty) {
-      return '/app/user/${Uri.encodeComponent(username)}';
-    }
-
-    if (segments.length == 1) {
-      if (segments.first == 'expenses') {
-        return '/app/$doctypeRoute/new-$doctypeRoute-1';
-      }
-      return '/app/$doctypeRoute';
-    }
-
-    if (segments.length >= 2 && segments[1] == 'new') {
-      return '/app/$doctypeRoute/new-$doctypeRoute-1';
-    }
-
-    final String id = segments[1];
-    return '/app/$doctypeRoute/${Uri.encodeComponent(id)}';
   }
 }
 

@@ -28,9 +28,13 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
   late final TextEditingController _customerTypeController;
   late final TextEditingController _customerGroupController;
   late final TextEditingController _territoryController;
+  late final TextEditingController _defaultPriceListController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _phoneNumberController;
 
   List<String> _customerGroupOptions = const <String>[];
   List<String> _territoryOptions = const <String>[];
+  List<String> _defaultPriceListOptions = const <String>[];
   String? _customerType;
   bool _loading = false;
   bool _submitting = false;
@@ -44,6 +48,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
     _customerTypeController = TextEditingController();
     _customerGroupController = TextEditingController();
     _territoryController = TextEditingController();
+    _defaultPriceListController = TextEditingController();
+    _emailController = TextEditingController();
+    _phoneNumberController = TextEditingController();
     _customerType = 'Company';
     _loading = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
@@ -56,6 +63,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
     _customerTypeController.dispose();
     _customerGroupController.dispose();
     _territoryController.dispose();
+    _defaultPriceListController.dispose();
+    _emailController.dispose();
+    _phoneNumberController.dispose();
     super.dispose();
   }
 
@@ -79,6 +89,13 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
           return const <String>[];
         }
       }(),
+      () async {
+        try {
+          return await controller.fetchPriceLists();
+        } catch (_) {
+          return const <String>[];
+        }
+      }(),
       if (widget.isEdit)
         () async {
           try {
@@ -95,6 +112,8 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
         (results[0] as List<String>?) ?? const <String>[];
     List<String> territories =
         (results[1] as List<String>?) ?? const <String>[];
+    List<String> priceLists =
+        (results[2] as List<String>?) ?? const <String>[];
     String? errorMessage;
 
     String customerId = '';
@@ -102,9 +121,12 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
     String customerType = _customerType ?? 'Company';
     String customerGroup = '';
     String territory = '';
+    String defaultPriceList = '';
+    String email = '';
+    String phoneNumber = '';
 
     if (widget.isEdit) {
-      final Object? detailResult = results[2];
+      final Object? detailResult = results[3];
       if (detailResult is CustomerEntity) {
         final CustomerEntity customer = detailResult;
         customerId = customer.id;
@@ -114,6 +136,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
             : customer.customerType.trim();
         customerGroup = customer.customerGroup.trim();
         territory = customer.territory.trim();
+        defaultPriceList = customer.defaultPriceList.trim();
+        email = customer.email.trim();
+        phoneNumber = customer.phoneNumber.trim();
       } else if (detailResult != null) {
         errorMessage = detailResult.toString();
       }
@@ -131,10 +156,15 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
       territories,
       territory,
     );
+    final List<String> mergedPriceLists = _mergeWithCurrent(
+      priceLists,
+      defaultPriceList,
+    );
 
     setState(() {
       _customerGroupOptions = mergedGroups;
       _territoryOptions = mergedTerritories;
+      _defaultPriceListOptions = mergedPriceLists;
 
       if (widget.isEdit && errorMessage == null) {
         _customerIdController.text = customerId;
@@ -143,6 +173,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
         _customerTypeController.text = customerType;
         _customerGroupController.text = customerGroup;
         _territoryController.text = territory;
+        _defaultPriceListController.text = defaultPriceList;
+        _emailController.text = email;
+        _phoneNumberController.text = phoneNumber;
       }
       if (!widget.isEdit) {
         _customerTypeController.text = _customerType ?? 'Company';
@@ -184,6 +217,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                 customerType: selectedType,
                 customerGroup: _customerGroupController.text,
                 territory: _territoryController.text,
+                defaultPriceList: _defaultPriceListController.text,
+                email: _emailController.text,
+                phoneNumber: _phoneNumberController.text,
               )
         : await ref
               .read(customersControllerProvider.notifier)
@@ -193,6 +229,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                 customerType: selectedType,
                 customerGroup: _customerGroupController.text,
                 territory: _territoryController.text,
+                defaultPriceList: _defaultPriceListController.text,
+                email: _emailController.text,
+                phoneNumber: _phoneNumberController.text,
               );
 
     if (!mounted) {
@@ -260,7 +299,7 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                               ),
                             ),
                           const AppFieldLabel(label: 'Customer Name *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _customerNameController,
                             decoration: const InputDecoration(
                               hintText: 'Customer name',
@@ -317,7 +356,7 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _customerGroupController,
                               decoration: const InputDecoration(
                                 hintText: 'Customer Group',
@@ -352,7 +391,7 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _territoryController,
                               decoration: const InputDecoration(
                                 hintText: 'Territory',
@@ -364,6 +403,48 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                                 return null;
                               },
                             ),
+                          const SizedBox(height: 14),
+                          const AppFieldLabel(label: 'Default Price List'),
+                          if (_defaultPriceListOptions.isNotEmpty)
+                            AppSearchableMenuField(
+                              controller: _defaultPriceListController,
+                              hintText: 'Default price list',
+                              options: _defaultPriceListOptions,
+                              onSelected: isBusy
+                                  ? null
+                                  : (String? value) {
+                                      setState(() {
+                                        _defaultPriceListController.text =
+                                            (value ?? '').trim();
+                                      });
+                                    },
+                            )
+                          else
+                            AppHoverClearTextFormField(
+                              controller: _defaultPriceListController,
+                              decoration: const InputDecoration(
+                                hintText: 'Default price list',
+                              ),
+                            ),
+                          const SizedBox(height: 14),
+                          const AppFieldLabel(label: 'Email'),
+                          AppHoverClearTextFormField(
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              hintText: 'Email',
+                            ),
+                            validator: _validateEmail,
+                          ),
+                          const SizedBox(height: 14),
+                          const AppFieldLabel(label: 'Phone Number'),
+                          AppHoverClearTextFormField(
+                            controller: _phoneNumberController,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              hintText: 'Phone Number',
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -389,5 +470,19 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
       return source;
     }
     return <String>[normalizedCurrent, ...source];
+  }
+
+  String? _validateEmail(String? value) {
+    final String normalized = (value ?? '').trim();
+    if (normalized.isEmpty) {
+      return null;
+    }
+    final bool isValid = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(
+      normalized,
+    );
+    if (!isValid) {
+      return 'Enter a valid email address';
+    }
+    return null;
   }
 }

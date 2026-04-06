@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/item_price_entity.dart';
@@ -121,7 +121,10 @@ class ItemPriceDetailPage extends ConsumerWidget {
                     const SizedBox(height: 14),
                     _ReadOnlyField(
                       label: 'Valid From',
-                      value: _formatDate(itemPrice.validFrom),
+                      value: AppDateFormat.formatDisplayDate(
+                        itemPrice.validFrom,
+                        fallback: '-',
+                      ),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
@@ -131,12 +134,12 @@ class ItemPriceDetailPage extends ConsumerWidget {
                     const SizedBox(height: 14),
                     _ReadOnlyField(
                       label: 'Creation',
-                      value: _formatDate(itemPrice.creation),
+                      value: _formatDateTime(itemPrice.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
                       label: 'Modified',
-                      value: _formatDate(itemPrice.modified),
+                      value: _formatDateTime(itemPrice.modified),
                     ),
                     const SizedBox(height: 20),
                     if (canDelete)
@@ -206,11 +209,8 @@ class ItemPriceDetailPage extends ConsumerWidget {
     }
   }
 
-  String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    return DateFormat('yyyy-MM-dd HH:mm').format(value.toLocal());
+  String _formatDateTime(DateTime? value) {
+    return AppDateFormat.formatDisplayDateTime(value, fallback: '-');
   }
 }
 

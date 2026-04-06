@@ -7,6 +7,8 @@ class PurchaseInvoicesState {
     required this.status,
     required this.purchaseInvoices,
     required this.searchQuery,
+    required this.hasMore,
+    required this.isLoadingMore,
     this.errorMessage,
   });
 
@@ -15,6 +17,8 @@ class PurchaseInvoicesState {
         status: PurchaseInvoicesStatus.idle,
         purchaseInvoices: const <PurchaseInvoiceEntity>[],
         searchQuery: '',
+        hasMore: true,
+        isLoadingMore: false,
       );
 
   static const Object _unset = Object();
@@ -22,6 +26,8 @@ class PurchaseInvoicesState {
   final PurchaseInvoicesStatus status;
   final List<PurchaseInvoiceEntity> purchaseInvoices;
   final String searchQuery;
+  final bool hasMore;
+  final bool isLoadingMore;
   final String? errorMessage;
 
   bool get hasActiveFilters => searchQuery.trim().isNotEmpty;
@@ -30,12 +36,16 @@ class PurchaseInvoicesState {
     PurchaseInvoicesStatus? status,
     List<PurchaseInvoiceEntity>? purchaseInvoices,
     String? searchQuery,
+    bool? hasMore,
+    bool? isLoadingMore,
     Object? errorMessage = _unset,
   }) {
     return PurchaseInvoicesState(
       status: status ?? this.status,
       purchaseInvoices: purchaseInvoices ?? this.purchaseInvoices,
       searchQuery: searchQuery ?? this.searchQuery,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       errorMessage: errorMessage == _unset
           ? this.errorMessage
           : errorMessage as String?,

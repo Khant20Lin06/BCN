@@ -32,6 +32,12 @@ class FrappeRealtimeEvent {
 class FrappeRealtimeService {
   FrappeRealtimeService({required Talker logger}) : _logger = logger;
 
+  static const List<String> _subscriptionEvents = <String>[
+    'list_update',
+    'doc_update',
+    'doctype_update',
+  ];
+
   final Talker _logger;
   final StreamController<FrappeRealtimeEvent> _eventsController =
       StreamController<FrappeRealtimeEvent>.broadcast();
@@ -41,6 +47,8 @@ class FrappeRealtimeService {
   SessionEntity? _session;
   bool _connected = false;
   bool _disposed = false;
+  bool _realtimeDisabledForSession = false;
+  bool _timeoutWarningShown = false;
 
   Stream<FrappeRealtimeEvent> eventsForDoctype(String doctype) {
     final String normalized = _normalizeDoctype(doctype);
@@ -57,21 +65,38 @@ class FrappeRealtimeService {
     if (session == null) {
       _disconnect();
       _session = null;
+      _resetRealtimeAvailability();
       return;
     }
 
     final String baseUrl = session.baseUrl.trim();
     final String cookieHeader = session.cookieHeader.trim();
+    final bool sameSession =
+        _session != null &&
+        _session!.baseUrl.trim() == baseUrl &&
+        _session!.cookieHeader.trim() == cookieHeader;
+
+    if (!sameSession) {
+      _resetRealtimeAvailability();
+    }
+
     if (_session != null &&
         _session!.baseUrl.trim() == baseUrl &&
         _session!.cookieHeader.trim() == cookieHeader &&
-        _socket != null) {
+        _socket != null &&
+        (_socket!.connected || _connected)) {
+      return;
+    }
+
+    if (sameSession && _realtimeDisabledForSession) {
       return;
     }
 
     _disconnect();
     _session = session;
-    _connect();
+    if (_doctypeRefCounts.isNotEmpty) {
+      _connect();
+    }
   }
 
   Future<void> retainDoctype(String doctype) async {
@@ -88,6 +113,15 @@ class FrappeRealtimeService {
 
     if (_connected) {
       _emitDoctypeSubscription(normalized, subscribe: true);
+      return;
+    }
+
+    if (_realtimeDisabledForSession) {
+      return;
+    }
+
+    if (_socket == null && _session != null) {
+      _connect();
     }
   }
 
@@ -127,7 +161,10 @@ class FrappeRealtimeService {
 
   void _connect() {
     final SessionEntity? session = _session;
-    if (session == null || _disposed) {
+    if (session == null ||
+        _disposed ||
+        _realtimeDisabledForSession ||
+        _doctypeRefCounts.isEmpty) {
       return;
     }
 
@@ -135,16 +172,24 @@ class FrappeRealtimeService {
     final String namespaceUrl = _buildNamespaceUrl(baseUri);
     final io.OptionBuilder optionBuilder = io.OptionBuilder()
         .setPath('/socket.io')
-        .setTransports(<String>['websocket', 'polling'])
+        .enableWithCredentials()
+        .setTransports(<String>['polling', 'websocket'])
+        .setTimeout(10000)
+        .setReconnectionAttempts(2)
+        .setReconnectionDelay(2000)
+        .setReconnectionDelayMax(5000)
         .disableAutoConnect()
         .enableReconnection()
-        .setExtraHeaders(<String, dynamic>{'Cookie': session.cookieHeader});
+        .setExtraHeaders(<String, dynamic>{
+          'Cookie': session.cookieHeader,
+        });
 
     final io.Socket socket = io.io(namespaceUrl, optionBuilder.build());
     _socket = socket;
 
     socket.onConnect((dynamic _) {
       _connected = true;
+      _timeoutWarningShown = false;
       _logger.debug('Realtime connected for ${session.username} -> $namespaceUrl');
       for (final MapEntry<String, int> entry in _doctypeRefCounts.entries) {
         if (entry.value > 0) {
@@ -159,16 +204,35 @@ class FrappeRealtimeService {
     });
 
     socket.onConnectError((dynamic error) {
-      _logger.error('Realtime connect error', error);
+      _handleRealtimeSocketIssue(
+        label: 'Realtime connect error',
+        error: error,
+      );
     });
 
     socket.onError((dynamic error) {
-      _logger.error('Realtime socket error', error);
+      _handleRealtimeSocketIssue(label: 'Realtime socket error', error: error);
     });
 
-    socket.on('list_update', (dynamic payload) {
-      _handleEvent(eventName: 'list_update', payload: payload);
+    socket.onReconnectFailed((dynamic error) {
+      _handleRealtimeSocketIssue(
+        label: 'Realtime reconnect failed',
+        error: error,
+      );
     });
+
+    socket.onReconnectError((dynamic error) {
+      _handleRealtimeSocketIssue(
+        label: 'Realtime reconnect error',
+        error: error,
+      );
+    });
+
+    for (final String eventName in _subscriptionEvents) {
+      socket.on(eventName, (dynamic payload) {
+        _handleEvent(eventName: eventName, payload: payload);
+      });
+    }
 
     socket.connect();
   }
@@ -181,13 +245,40 @@ class FrappeRealtimeService {
       return;
     }
 
-    socket.off('list_update');
+    for (final String eventName in _subscriptionEvents) {
+      socket.off(eventName);
+    }
     socket.off('connect');
     socket.off('disconnect');
     socket.off('connect_error');
     socket.off('error');
+    socket.off('reconnect_failed');
+    socket.off('reconnect_error');
     socket.disconnect();
     socket.dispose();
+  }
+
+  void _handleRealtimeSocketIssue({
+    required String label,
+    required dynamic error,
+  }) {
+    if (_disposed) {
+      return;
+    }
+
+    if (_isTimeoutLikeError(error)) {
+      if (!_timeoutWarningShown) {
+        _logger.warning(
+          'Realtime timed out. Live refresh will stay off for this session unless you reconnect.',
+        );
+        _timeoutWarningShown = true;
+      }
+      _realtimeDisabledForSession = true;
+      _disconnect();
+      return;
+    }
+
+    _logger.warning(label, error);
   }
 
   void _emitDoctypeSubscription(String doctype, {required bool subscribe}) {
@@ -199,6 +290,9 @@ class FrappeRealtimeService {
     final String eventName = subscribe
         ? 'doctype_subscribe'
         : 'doctype_unsubscribe';
+    _logger.debug(
+      'Realtime ${subscribe ? 'subscribe' : 'unsubscribe'} -> $doctype',
+    );
     socket.emit(eventName, doctype);
   }
 
@@ -213,6 +307,7 @@ class FrappeRealtimeService {
     final Map<String, dynamic> message = _normalizeMessage(payload);
     final String? doctype = _resolveDoctype(message);
     if (doctype != null) {
+      _logger.debug('Realtime $eventName -> $doctype');
       _eventsController.add(
         FrappeRealtimeEvent(
           event: eventName,
@@ -229,6 +324,7 @@ class FrappeRealtimeService {
         .map((MapEntry<String, int> entry) => entry.key);
 
     for (final String activeDoctype in activeDoctypes) {
+      _logger.debug('Realtime $eventName -> broadcast $activeDoctype');
       _eventsController.add(
         FrappeRealtimeEvent(
           event: eventName,
@@ -261,6 +357,21 @@ class FrappeRealtimeService {
   }
 
   String _normalizeDoctype(String doctype) => doctype.trim();
+
+  void _resetRealtimeAvailability() {
+    _realtimeDisabledForSession = false;
+    _timeoutWarningShown = false;
+  }
+
+  bool _isTimeoutLikeError(dynamic error) {
+    final String normalized = (error ?? '').toString().trim().toLowerCase();
+    if (normalized.isEmpty) {
+      return false;
+    }
+    return normalized.contains('timeout') ||
+        normalized.contains('timed out') ||
+        normalized.contains('xhr poll error');
+  }
 
   Map<String, dynamic> _normalizeMessage(dynamic payload) {
     if (payload is Map<String, dynamic>) {

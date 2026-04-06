@@ -218,6 +218,11 @@ class ErrorInterceptor extends Interceptor {
       return '';
     }
 
+    final String? websiteMessage = _extractWebsiteResponseMessage(text);
+    if (websiteMessage != null) {
+      return websiteMessage;
+    }
+
     text = text.replaceAllMapped(
       RegExp(r'<a\b[^>]*>(.*?)</a>', caseSensitive: false, dotAll: true),
       (Match match) => ' ${match.group(1) ?? ''} ',
@@ -235,6 +240,39 @@ class ErrorInterceptor extends Interceptor {
     text = text.replaceAll(RegExp("[\\'\"`\\s]+\$"), '');
     text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     return _normalizeLinkedMessage(text);
+  }
+
+  String? _extractWebsiteResponseMessage(String value) {
+    final String trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+
+    final String lower = trimmed.toLowerCase();
+    final bool looksLikeWebsiteDocument =
+        lower.contains('<!doctype html') ||
+        lower.contains('<html') ||
+        lower.contains('<body') ||
+        lower.contains('window.frappe') ||
+        lower.contains('frappe.ready_events') ||
+        lower.contains('apps_data');
+    if (!looksLikeWebsiteDocument) {
+      return null;
+    }
+
+    if (lower.contains('window.is_404') ||
+        lower.contains("there's nothing here") ||
+        lower.contains('there is nothing here') ||
+        lower.contains('<title>not found') ||
+        lower.startsWith('not found')) {
+      return 'The requested page was not found on the server.';
+    }
+
+    if (lower.contains('login') || lower.contains('sign in')) {
+      return 'The server returned the login page instead of API data. Please sign in again and retry.';
+    }
+
+    return 'The server returned an unexpected website page instead of API data.';
   }
 
   String _normalizeLinkedMessage(String value) {

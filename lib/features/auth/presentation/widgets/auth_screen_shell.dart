@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/widgets/hover_clear_suffix.dart';
 import 'bcn_logo_mark.dart';
 
 class AuthScreenShell extends StatelessWidget {
@@ -78,7 +79,7 @@ class AuthCardSurface extends StatelessWidget {
   }
 }
 
-class AuthPillInput extends StatelessWidget {
+class AuthPillInput extends StatefulWidget {
   const AuthPillInput({
     super.key,
     required this.controller,
@@ -101,32 +102,58 @@ class AuthPillInput extends StatelessWidget {
   final TextInputAction? textInputAction;
 
   @override
+  State<AuthPillInput> createState() => _AuthPillInputState();
+}
+
+class _AuthPillInputState extends State<AuthPillInput> {
+  bool _hovering = false;
+
+  @override
   Widget build(BuildContext context) {
     final BcnThemePalette palette = context.bcnPalette;
 
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      obscureText: obscureText,
-      validator: validator,
-      textInputAction: textInputAction,
-      decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: TextStyle(
-          color: palette.authHeadingColor,
-          fontWeight: FontWeight.w500,
-        ),
-        prefixIcon: Icon(prefixIcon, color: palette.authTextMuted),
-        suffixIcon: suffix,
-        fillColor: palette.authCardBackground,
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide(color: palette.authInputBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide(color: palette.button),
-        ),
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: widget.controller,
+        builder: (
+          BuildContext context,
+          TextEditingValue value,
+          Widget? child,
+        ) {
+          return TextFormField(
+            controller: widget.controller,
+            keyboardType: widget.keyboardType,
+            obscureText: widget.obscureText,
+            validator: widget.validator,
+            textInputAction: widget.textInputAction,
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              hintStyle: TextStyle(
+                color: palette.authHeadingColor,
+                fontWeight: FontWeight.w500,
+              ),
+              prefixIcon: Icon(widget.prefixIcon, color: palette.authTextMuted),
+              suffixIcon: buildHoverClearSuffix(
+                hovering: _hovering,
+                enabled: true,
+                hasValue: value.text.trim().isNotEmpty,
+                onClear: widget.controller.clear,
+                fallbackIcon: widget.suffix,
+              ),
+              fillColor: palette.authCardBackground,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(999),
+                borderSide: BorderSide(color: palette.authInputBorder),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(999),
+                borderSide: BorderSide(color: palette.button),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

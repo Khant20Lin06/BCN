@@ -13,6 +13,8 @@ class SalesInvoiceEntity {
     required this.paymentAmount,
     required this.grandTotal,
     required this.status,
+    required this.isReturn,
+    this.returnAgainst = '',
     this.amendedFrom = '',
     this.items = const <SalesInvoiceLineEntity>[],
     this.creation,
@@ -32,6 +34,8 @@ class SalesInvoiceEntity {
   final double? paymentAmount;
   final double grandTotal;
   final String status;
+  final bool isReturn;
+  final String returnAgainst;
   final String amendedFrom;
   final List<SalesInvoiceLineEntity> items;
   final DateTime? creation;
@@ -41,6 +45,9 @@ class SalesInvoiceEntity {
   bool get isSubmitted => docstatus == 1;
   bool get isCancelled => docstatus == 2;
   bool get canDeleteDirectly => isDraft || isCancelled;
+  bool get hasCreditNoteIssued =>
+      status.trim().toLowerCase().contains('credit note issued');
+  bool get canCreateReturn => isSubmitted && !isReturn && !hasCreditNoteIssued;
 }
 
 class SalesInvoiceLineEntity {
@@ -48,9 +55,21 @@ class SalesInvoiceLineEntity {
     required this.itemCode,
     required this.qty,
     this.rate,
+    this.warehouse = '',
+    this.uom = '',
+    this.conversionFactor = 1,
+    this.batchNo = '',
+    this.serialNo = '',
+    this.expiryDate,
   });
 
   final String itemCode;
   final double qty;
   final double? rate;
+  final String warehouse;
+  final String uom;
+  final double conversionFactor;
+  final String batchNo;
+  final String serialNo;
+  final DateTime? expiryDate;
 }

@@ -41,6 +41,30 @@ class FrappeApiClient {
     return _asMap(response.data);
   }
 
+  Future<Response<dynamic>> getRaw(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    SessionEntity? sessionOverride,
+    bool requireAuth = true,
+    String? baseUrlOverride,
+    Options? options,
+    Duration? connectTimeout,
+    Duration? receiveTimeout,
+  }) async {
+    final Dio dio = await _buildDio(
+      sessionOverride: sessionOverride,
+      requireAuth: requireAuth,
+      baseUrlOverride: baseUrlOverride,
+      connectTimeout: connectTimeout,
+      receiveTimeout: receiveTimeout,
+    );
+    return dio.get<dynamic>(
+      path,
+      queryParameters: queryParameters,
+      options: options,
+    );
+  }
+
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? data,
@@ -132,17 +156,19 @@ class FrappeApiClient {
         );
       }
 
-      _validateBaseUrl(session.baseUrl);
+      final String sanitizedBaseUrl = _sanitizeBaseUrl(session.baseUrl);
+      _validateBaseUrl(sanitizedBaseUrl);
       return _dioFactory.create(
-        baseUrl: session.baseUrl,
+        baseUrl: sanitizedBaseUrl,
         headers: <String, String>{'Cookie': session.cookieHeader},
         connectTimeout: connectTimeout,
         receiveTimeout: receiveTimeout,
       );
     }
 
-    final String baseUrl =
-        (baseUrlOverride ?? session?.baseUrl ?? '').trim();
+    final String baseUrl = _sanitizeBaseUrl(
+      (baseUrlOverride ?? session?.baseUrl ?? '').trim(),
+    );
     if (baseUrl.isEmpty) {
       throw AppException(message: 'Server URL is not configured');
     }
@@ -167,6 +193,21 @@ class FrappeApiClient {
         'Non-HTTPS URL is not allowed for non-localhost targets',
       );
     }
+  }
+
+  String _sanitizeBaseUrl(String value) {
+    final StringBuffer buffer = StringBuffer();
+    for (final int rune in value.runes) {
+      if (rune < 0x20 || rune == 0x7f) {
+        continue;
+      }
+      buffer.writeCharCode(rune);
+    }
+    final String sanitized = buffer.toString().trim();
+    if (sanitized.endsWith('/')) {
+      return sanitized.substring(0, sanitized.length - 1);
+    }
+    return sanitized;
   }
 
   Map<String, dynamic> _asMap(dynamic data) {

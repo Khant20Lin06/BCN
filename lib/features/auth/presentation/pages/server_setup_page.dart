@@ -117,7 +117,14 @@ class _ServerSetupPageState extends ConsumerState<ServerSetupPage> {
   }
 
   String _normalizeUrl(String raw) {
-    final String trimmed = raw.trim();
+    final StringBuffer buffer = StringBuffer();
+    for (final int rune in raw.runes) {
+      if (rune < 0x20 || rune == 0x7f) {
+        continue;
+      }
+      buffer.writeCharCode(rune);
+    }
+    final String trimmed = buffer.toString().trim();
     if (trimmed.isEmpty) {
       return trimmed;
     }

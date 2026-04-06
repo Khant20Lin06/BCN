@@ -320,7 +320,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                             ),
                           const _FieldLabel(label: 'Item Code *'),
                           if (widget.isEdit)
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _itemCodeController,
                               readOnly: true,
                               decoration: const InputDecoration(
@@ -381,7 +381,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _itemCodeController,
                               decoration: const InputDecoration(
                                 hintText: 'Item code',
@@ -395,7 +395,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                             ),
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Item Name'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _itemNameController,
                             readOnly: true,
                             decoration: const InputDecoration(
@@ -405,7 +405,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Warehouse *'),
                           if (widget.isEdit)
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _warehouseController,
                               readOnly: true,
                               decoration: const InputDecoration(
@@ -444,7 +444,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _warehouseController,
                               decoration: const InputDecoration(
                                 hintText: 'Warehouse',
@@ -458,7 +458,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                             ),
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Valuation Rate *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _valuationRateController,
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
@@ -477,7 +477,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                           ),
                           const SizedBox(height: 14),
                           const _FieldLabel(label: 'Actual Qty *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _actualQtyController,
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
@@ -522,7 +522,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                                     },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _uomController,
                               decoration: const InputDecoration(
                                 hintText: 'UOM',

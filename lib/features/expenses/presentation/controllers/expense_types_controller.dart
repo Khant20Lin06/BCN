@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../domain/entities/expense_type_entity.dart';
 import '../state/expense_types_state.dart';
@@ -150,19 +151,6 @@ class ExpenseTypesController extends StateNotifier<ExpenseTypesState> {
   }
 
   String _toErrorMessage(Object error) {
-    if (error is DioException) {
-      final dynamic data = error.response?.data;
-      if (data is Map<String, dynamic>) {
-        final dynamic message = data['message'];
-        if (message is String && message.trim().isNotEmpty) {
-          return message.trim();
-        }
-        final dynamic exception = data['exception'];
-        if (exception is String && exception.trim().isNotEmpty) {
-          return exception.trim();
-        }
-      }
-    }
-    return 'Failed to load expense types.';
+    return extractUsefulServerMessage(error) ?? 'Failed to load expense types.';
   }
 }

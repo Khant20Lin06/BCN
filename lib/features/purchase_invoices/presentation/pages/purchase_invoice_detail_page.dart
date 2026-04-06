@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/purchase_invoice_entity.dart';
@@ -48,6 +48,11 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
       AppModule.purchaseInvoices,
       PermissionAction.amend,
     );
+    final bool canReturn = AppPermissionResolver.can(
+      session,
+      AppModule.purchaseInvoices,
+      PermissionAction.create,
+    );
 
     final AsyncValue<PurchaseInvoiceEntity> purchaseInvoiceAsync = ref.watch(
       purchaseInvoiceDetailProvider(purchaseInvoiceId),
@@ -80,9 +85,12 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
         final bool canEditDraft = canWrite && purchaseInvoice.isDraft;
         final bool canSubmitInvoice = canSubmit && purchaseInvoice.isDraft;
         final bool canCancelInvoice = canCancel && purchaseInvoice.isSubmitted;
-        final bool canAmendInvoice = canCreate && canAmend && purchaseInvoice.isCancelled;
+        final bool canAmendInvoice =
+            canCreate && canAmend && purchaseInvoice.isCancelled;
         final bool canDeleteInvoice =
             canDelete && purchaseInvoice.canDeleteDirectly;
+        final bool canCreateReturnInvoice =
+            canReturn && purchaseInvoice.canCreateReturn;
         return Column(
           children: <Widget>[
             Padding(
@@ -157,6 +165,51 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                       value: purchaseInvoice.warehouse,
                     ),
                     const SizedBox(height: 14),
+                    _ReadOnlyField(
+                      label: 'Is Paid',
+                      value: purchaseInvoice.isPaid ? 'Yes' : 'No',
+                    ),
+                    if (purchaseInvoice.isReturn ||
+                        purchaseInvoice.returnAgainst.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ReadOnlyField(
+                        label: 'Is Return (Debit Note)',
+                        value: purchaseInvoice.isReturn ? 'Yes' : 'No',
+                      ),
+                    ],
+                    if (purchaseInvoice.returnAgainst.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ReadOnlyField(
+                        label: 'Return Against',
+                        value: purchaseInvoice.returnAgainst,
+                      ),
+                    ],
+                    if (purchaseInvoice.isPaid ||
+                        purchaseInvoice.paymentMode.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ReadOnlyField(
+                        label: 'Mode of Payment',
+                        value: purchaseInvoice.paymentMode,
+                      ),
+                    ],
+                    if (purchaseInvoice.isPaid ||
+                        purchaseInvoice.cashBankAccount.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ReadOnlyField(
+                        label: 'Cash/Bank Account',
+                        value: purchaseInvoice.cashBankAccount,
+                      ),
+                    ],
+                    if (purchaseInvoice.isPaid ||
+                        purchaseInvoice.paymentAmount != null) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ReadOnlyField(
+                        label: 'Payment Amount',
+                        value:
+                            '${purchaseInvoice.currency.isEmpty ? '' : '${purchaseInvoice.currency} '}${NumberDisplay.amount(purchaseInvoice.paymentAmount ?? purchaseInvoice.grandTotal)}',
+                      ),
+                    ],
+                    const SizedBox(height: 14),
                     _PurchaseInvoiceStatusField(
                       label: 'Status',
                       status: purchaseInvoice.statusLabel,
@@ -199,39 +252,63 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                       )
                     else
                       ...purchaseInvoice.items.map(
-                        (PurchaseInvoiceLineEntity line) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surface,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.outlineVariant,
+                        (PurchaseInvoiceLineEntity line) {
+                          final String batchNo = line.batchNo.trim();
+                          final String serialNo = line.serialNo.trim();
+                          final String expiryDate = line.expiryDate == null
+                              ? ''
+                              : AppDateFormat.formatDisplayDate(
+                                  line.expiryDate,
+                                );
+                          final String uom = line.uom.trim();
+                          final String warehouse =
+                              (line.warehouse ?? '').trim();
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.surface,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.outlineVariant,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    line.itemCode,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Qty ${NumberDisplay.decimal(line.qty)}',
+                                  ),
+                                  Text(
+                                    'Rate ${NumberDisplay.amount(line.rate ?? 0)}',
+                                  ),
+                                  if (uom.isNotEmpty) Text('UOM $uom'),
+                                  if (warehouse.isNotEmpty)
+                                    Text('Warehouse $warehouse'),
+                                  if (batchNo.isNotEmpty)
+                                    Text('Batch No $batchNo'),
+                                  if (serialNo.isNotEmpty)
+                                    Text('Serial No $serialNo'),
+                                  if (expiryDate.isNotEmpty)
+                                    Text('Expiry Date $expiryDate'),
+                                ],
                               ),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  line.itemCode,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w800),
-                                ),
-                                const SizedBox(height: 8),
-                                Text('Qty ${NumberDisplay.decimal(line.qty)}'),
-                                Text(
-                                  'Rate ${NumberDisplay.amount(line.rate ?? 0)}',
-                                ),
-                                if ((line.warehouse ?? '').trim().isNotEmpty)
-                                  Text('Warehouse ${line.warehouse!.trim()}'),
-                              ],
-                            ),
-                          ),
-                        ),
+                          );
+                        },
                     ),
                     const SizedBox(height: 12),
                     if (canSubmitInvoice) ...<Widget>[
@@ -268,6 +345,22 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                           ),
                           icon: const Icon(Icons.copy_all_outlined),
                           label: const Text('Amend Purchase Invoice'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (canCreateReturnInvoice) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () => context.push(
+                            '/purchase-invoices/new',
+                            extra: <String, String>{
+                              'returnAgainstInvoiceId': purchaseInvoice.id,
+                            },
+                          ),
+                          icon: const Icon(Icons.assignment_return_rounded),
+                          label: const Text('Create Return Purchase Invoice'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -443,17 +536,11 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
   }
 
   static String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    return DateFormat('yyyy-MM-dd').format(value.toLocal());
+    return AppDateFormat.formatDisplayDate(value, fallback: '-');
   }
 
   static String _formatDateTime(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    return DateFormat('yyyy-MM-dd HH:mm').format(value.toLocal());
+    return AppDateFormat.formatDisplayDateTime(value, fallback: '-');
   }
 }
 

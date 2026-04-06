@@ -35,7 +35,9 @@ class ItemRepositoryImpl implements ItemRepository {
       final List<ItemDto> remoteItems = await _remoteDataSource.fetchItems(
         query,
       );
-      await _localDataSource.cacheItems(remoteItems);
+      if (_shouldCacheQuery(query)) {
+        await _localDataSource.cacheItems(remoteItems);
+      }
 
       final List<ItemEntity> entities = remoteItems
           .map(_mapper.toEntity)
@@ -183,5 +185,9 @@ class ItemRepositoryImpl implements ItemRepository {
 
   bool _shouldUseCacheFallback(Failure failure) {
     return failure is NetworkFailure || failure is TimeoutFailure;
+  }
+
+  bool _shouldCacheQuery(ItemQuery query) {
+    return true;
   }
 }

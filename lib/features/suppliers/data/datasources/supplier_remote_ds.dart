@@ -7,6 +7,7 @@ import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/utils/paginated.dart';
 import '../../domain/entities/supplier_entity.dart';
 
 final supplierRemoteDataSourceProvider = Provider<SupplierRemoteDataSource>((
@@ -28,15 +29,23 @@ class SupplierRemoteDataSource {
   static List<String>? _cachedSupplierGroups;
   static DateTime? _cachedSupplierGroupsAt;
 
-  Future<List<SupplierEntity>> fetchSuppliers({
+  static void clearRuntimeCache() {
+    _cachedSupplierGroups = null;
+    _cachedSupplierGroupsAt = null;
+  }
+
+  Future<Paginated<SupplierEntity>> fetchSuppliersPage({
     required String search,
     required String? selectedStatus,
     required String? selectedGroup,
+    required int limitStart,
+    required int limitPageLength,
   }) async {
     final Map<String, dynamic> params = <String, dynamic>{
       'fields': jsonEncode(ApiConstants.supplierFields),
       'order_by': 'modified desc',
-      'limit_page_length': 200,
+      'limit_start': limitStart,
+      'limit_page_length': limitPageLength,
     };
 
     if (search.isNotEmpty) {
@@ -69,10 +78,15 @@ class SupplierRemoteDataSource {
     );
 
     final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-    return raw
+    final List<SupplierEntity> items = raw
         .whereType<Map<String, dynamic>>()
         .map(_mapSupplier)
         .toList(growable: false);
+    return Paginated<SupplierEntity>(
+      items: items,
+      hasMore: items.length == limitPageLength,
+      nextOffset: limitStart + items.length,
+    );
   }
 
   Future<SupplierEntity> fetchSupplierDetail(String id) async {

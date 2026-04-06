@@ -1,0 +1,71 @@
+name: Flutter CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enforce changelog update for app changes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          HEAD_SHA="${{ github.sha }}"
+          CHANGED_FILES="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+
+          echo "Changed files:"
+          echo "$CHANGED_FILES"
+
+          RUNTIME_CHANGES="$(echo "$CHANGED_FILES" | grep -E '^(lib/.+\.dart|android/.+|ios/.+|assets/.+|integration_test/.+|pubspec\.yaml|pubspec\.lock)$' || true)"
+          CHANGELOG_TOUCHED="$(echo "$CHANGED_FILES" | grep -E '^CHANGELOG\.md$' || true)"
+
+          if [[ -n "$RUNTIME_CHANGES" && -z "$CHANGELOG_TOUCHED" ]]; then
+            echo "CHANGELOG.md must be updated when app/runtime files change."
+            echo "Touched runtime files:"
+            echo "$RUNTIME_CHANGES"
+            exit 1
+          fi
+
+  analyze-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Analyze
+        run: dart analyze
+
+      - name: Run tests
+        run: flutter test

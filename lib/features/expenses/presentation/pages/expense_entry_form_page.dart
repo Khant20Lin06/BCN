@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../../core/widgets/hover_clear_suffix.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../controllers/expense_entry_form_controller.dart';
@@ -45,7 +46,6 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
 
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _remarkController = TextEditingController();
-  final DateFormat _longDateFormat = DateFormat('MMM d, yyyy');
   DoctypeLiveRefreshBinding? _liveRefreshBinding;
 
   bool _loading = true;
@@ -447,7 +447,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                               contentPadding: EdgeInsets.zero,
                             ),
                           ),
-                          child: TextField(
+                          child: AppHoverClearTextField(
                             controller: _amountController,
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
@@ -483,7 +483,10 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                   runSpacing: 12,
                   children: <Widget>[
                     _DateChip(
-                      label: _longDateFormat.format(_selectedDate),
+                      label: AppDateFormat.formatDisplayDate(
+                        _selectedDate,
+                        fallback: '-',
+                      ),
                       icon: Icons.calendar_month_outlined,
                       selected: false,
                       onTap: _isReadOnlyDocument ? null : _pickDate,
@@ -650,7 +653,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                                     contentPadding: EdgeInsets.zero,
                                   ),
                                 ),
-                                child: TextField(
+                                child: AppHoverClearTextField(
                                   controller: _remarkController,
                                   minLines: 1,
                                   maxLines: 2,

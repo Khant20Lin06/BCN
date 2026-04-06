@@ -1,12 +1,15 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/network/frappe_document_action_service.dart';
+import '../../../../core/utils/paginated.dart';
 import '../../domain/entities/expense_entry_entity.dart';
 import '../state/expense_entries_state.dart';
 import 'expense_api_providers.dart';
@@ -30,6 +33,10 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
 
   final FrappeApiClient _apiClient;
   final FrappeDocumentActionService _documentActionService;
+  Timer? _searchDebounce;
+  static const int _pageSize = 20;
+  static const int _searchScanBatchSize = 100;
+  int _nextOffset = 0;
 
   static const List<List<String>> _fieldSets = <List<String>>[
     <String>['name', 'status', 'docstatus', 'entry_date'],
@@ -40,44 +47,86 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
   ];
 
   Future<void> loadEntries() async {
+    _nextOffset = 0;
     state = state.copyWith(
       status: ExpenseEntriesStatus.loading,
+      hasMore: true,
+      isLoadingMore: false,
       clearError: true,
     );
 
     try {
-      final List<ExpenseEntryEntity> rows = await _fetchEntries();
-      final List<ExpenseEntryEntity> visible = _applySearch(rows, state.search);
+      final Paginated<ExpenseEntryEntity> page = await _fetchVisibleEntriesPage(
+        search: state.search,
+        startOffset: 0,
+      );
+      _nextOffset = page.nextOffset;
       state = state.copyWith(
-        status: visible.isEmpty
+        status: page.items.isEmpty
             ? ExpenseEntriesStatus.empty
             : ExpenseEntriesStatus.success,
-        allItems: rows,
-        visibleItems: visible,
+        allItems: page.items,
+        visibleItems: page.items,
+        hasMore: page.hasMore,
+        isLoadingMore: false,
         clearError: true,
       );
     } catch (error) {
       state = state.copyWith(
         status: ExpenseEntriesStatus.error,
+        hasMore: false,
+        isLoadingMore: false,
         errorMessage: _toErrorMessage(error),
       );
     }
   }
 
   void onSearchChanged(String value) {
-    final String normalized = value.trim();
-    final List<ExpenseEntryEntity> visible = _applySearch(
-      state.allItems,
-      normalized,
-    );
-    state = state.copyWith(
-      search: normalized,
-      visibleItems: visible,
-      status: visible.isEmpty
-          ? ExpenseEntriesStatus.empty
-          : ExpenseEntriesStatus.success,
-      clearError: true,
-    );
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      state = state.copyWith(search: value.trim(), clearError: true);
+      unawaited(loadEntries());
+    });
+  }
+
+  Future<void> loadMoreEntries() async {
+    if (state.status == ExpenseEntriesStatus.loading ||
+        state.isLoadingMore ||
+        !state.hasMore) {
+      return;
+    }
+
+    state = state.copyWith(isLoadingMore: true, clearError: true);
+
+    try {
+      final Paginated<ExpenseEntryEntity> page = await _fetchVisibleEntriesPage(
+        search: state.search,
+        startOffset: _nextOffset,
+      );
+      _nextOffset = page.nextOffset;
+      final List<ExpenseEntryEntity> merged = <ExpenseEntryEntity>[
+        ...state.visibleItems,
+        ...page.items,
+      ];
+      state = state.copyWith(
+        status: merged.isEmpty
+            ? ExpenseEntriesStatus.empty
+            : ExpenseEntriesStatus.success,
+        allItems: merged,
+        visibleItems: merged,
+        hasMore: page.hasMore,
+        isLoadingMore: false,
+        clearError: true,
+      );
+    } catch (error) {
+      state = state.copyWith(
+        status: state.visibleItems.isEmpty
+            ? ExpenseEntriesStatus.error
+            : ExpenseEntriesStatus.success,
+        isLoadingMore: false,
+        errorMessage: _toErrorMessage(error),
+      );
+    }
   }
 
   void markSubmitted(String id) {
@@ -163,7 +212,43 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
     }
   }
 
-  Future<List<ExpenseEntryEntity>> _fetchEntries() async {
+  Future<Paginated<ExpenseEntryEntity>> _fetchVisibleEntriesPage({
+    required String search,
+    required int startOffset,
+  }) async {
+    final String normalizedSearch = search.trim();
+    if (normalizedSearch.isEmpty) {
+      return _fetchEntriesPage(offset: startOffset, limit: _pageSize);
+    }
+
+    int offset = startOffset;
+    bool hasMore = true;
+    final List<ExpenseEntryEntity> matches = <ExpenseEntryEntity>[];
+
+    while (hasMore && matches.length < _pageSize) {
+      final Paginated<ExpenseEntryEntity> page = await _fetchEntriesPage(
+        offset: offset,
+        limit: _searchScanBatchSize,
+      );
+      matches.addAll(_applySearch(page.items, normalizedSearch));
+      offset = page.nextOffset;
+      hasMore = page.hasMore;
+      if (page.items.isEmpty) {
+        break;
+      }
+    }
+
+    return Paginated<ExpenseEntryEntity>(
+      items: matches,
+      hasMore: hasMore,
+      nextOffset: offset,
+    );
+  }
+
+  Future<Paginated<ExpenseEntryEntity>> _fetchEntriesPage({
+    required int offset,
+    required int limit,
+  }) async {
     Object? lastError;
 
     for (final List<String> fields in _fieldSets) {
@@ -173,16 +258,22 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
           queryParameters: <String, dynamic>{
             'fields': jsonEncode(fields),
             'order_by': 'modified desc',
-            'limit_page_length': 500,
+            'limit_start': offset,
+            'limit_page_length': limit,
           },
         );
         final List<dynamic> data =
             (response['data'] as List<dynamic>?) ?? const <dynamic>[];
-        return data
+        final List<ExpenseEntryEntity> items = data
             .whereType<Map<String, dynamic>>()
             .map(_mapRow)
             .where((ExpenseEntryEntity row) => row.id.isNotEmpty)
             .toList(growable: false);
+        return Paginated<ExpenseEntryEntity>(
+          items: items,
+          hasMore: items.length == limit,
+          nextOffset: offset + items.length,
+        );
       } on DioException catch (error) {
         lastError = error;
       } catch (error) {
@@ -193,7 +284,11 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
     if (lastError != null) {
       throw lastError;
     }
-    return const <ExpenseEntryEntity>[];
+    return Paginated<ExpenseEntryEntity>(
+      items: const <ExpenseEntryEntity>[],
+      hasMore: false,
+      nextOffset: offset,
+    );
   }
 
   ExpenseEntryEntity _mapRow(Map<String, dynamic> row) {
@@ -271,20 +366,8 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
   }
 
   String _toErrorMessage(Object error) {
-    if (error is DioException) {
-      final dynamic data = error.response?.data;
-      if (data is Map<String, dynamic>) {
-        final dynamic message = data['message'];
-        if (message is String && message.trim().isNotEmpty) {
-          return message.trim();
-        }
-        final dynamic exception = data['exception'];
-        if (exception is String && exception.trim().isNotEmpty) {
-          return exception.trim();
-        }
-      }
-    }
-    return 'Failed to load expense entries.';
+    return extractUsefulServerMessage(error) ??
+        'Failed to load expense entries.';
   }
 
   Failure _toFailure(Object error, {String? fallbackMessage}) {
@@ -292,12 +375,15 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
         ? error
         : mapExceptionToFailure(error);
 
-    final String message = failure.message.trim();
-    final String normalized = message.toLowerCase();
-    if (failure is ServerFailure &&
-        (normalized.isEmpty ||
-            normalized == 'server error' ||
-            normalized.contains('status code of 500'))) {
+    final String? exactMessage = extractUsefulServerMessage(error);
+    if (exactMessage != null) {
+      return copyFailureWithMessage(failure, exactMessage);
+    }
+
+    if (isGenericServerMessage(failure.message) &&
+        (failure is ServerFailure ||
+            failure is ValidationFailure ||
+            failure is UnknownFailure)) {
       return ValidationFailure(
         message:
             fallbackMessage ??
@@ -312,5 +398,11 @@ class ExpenseEntriesController extends StateNotifier<ExpenseEntriesState> {
       '$_doctypePath/${Uri.encodeComponent(id)}',
     );
     return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 }

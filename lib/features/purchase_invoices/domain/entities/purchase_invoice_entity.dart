@@ -6,8 +6,14 @@ class PurchaseInvoiceEntity {
     required this.currency,
     required this.warehouse,
     required this.updateStock,
+    required this.isPaid,
+    required this.paymentMode,
+    required this.cashBankAccount,
+    required this.paymentAmount,
     required this.status,
     required this.docStatus,
+    required this.isReturn,
+    this.returnAgainst = '',
     this.amendedFrom = '',
     this.postingDate,
     this.dueDate,
@@ -23,8 +29,14 @@ class PurchaseInvoiceEntity {
   final String currency;
   final String warehouse;
   final bool updateStock;
+  final bool isPaid;
+  final String paymentMode;
+  final String cashBankAccount;
+  final double? paymentAmount;
   final String status;
   final int docStatus;
+  final bool isReturn;
+  final String returnAgainst;
   final String amendedFrom;
   final DateTime? postingDate;
   final DateTime? dueDate;
@@ -37,6 +49,9 @@ class PurchaseInvoiceEntity {
   bool get isSubmitted => docStatus == 1;
   bool get isCancelled => docStatus == 2;
   bool get canDeleteDirectly => isDraft || isCancelled;
+  bool get hasDebitNoteIssued =>
+      status.trim().toLowerCase().contains('debit note issued');
+  bool get canCreateReturn => isSubmitted && !isReturn && !hasDebitNoteIssued;
 
   String get statusLabel {
     final String normalized = status.trim();
@@ -45,6 +60,9 @@ class PurchaseInvoiceEntity {
     }
     if (isCancelled) {
       return 'Cancelled';
+    }
+    if (isSubmitted && isPaid) {
+      return 'Paid';
     }
     if (isSubmitted) {
       return 'Submitted';
@@ -59,10 +77,20 @@ class PurchaseInvoiceLineEntity {
     required this.qty,
     this.rate,
     this.warehouse,
+    this.uom = '',
+    this.conversionFactor = 1,
+    this.batchNo = '',
+    this.serialNo = '',
+    this.expiryDate,
   });
 
   final String itemCode;
   final double qty;
   final double? rate;
   final String? warehouse;
+  final String uom;
+  final double conversionFactor;
+  final String batchNo;
+  final String serialNo;
+  final DateTime? expiryDate;
 }

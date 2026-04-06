@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/navigation/app_navigation_config.dart';
+import '../../../../app/navigation/role_navigation_policy.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../auth/domain/entities/session_entity.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
-import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../pos/presentation/controllers/pos_user_info_prompt_controller.dart';
 import '../widgets/sidebar_drawer.dart';
 
 class AppShellPage extends ConsumerWidget {
@@ -19,8 +20,28 @@ class AppShellPage extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final BcnThemePalette palette = theme.bcnPalette;
     final session = ref.watch(authControllerProvider).session;
-    final List<_ShellNavItem> visibleTabs = _visibleTabs(session);
-    final int currentIndex = _currentIndex(location, visibleTabs);
+    final List<AppNavigationItem> visibleTabs = RoleNavigationPolicy
+        .visibleShellTabs(session);
+    final int currentIndex = RoleNavigationPolicy.currentShellTabIndex(
+      location,
+      visibleTabs,
+    );
+
+    void handleTabTap(int index) {
+      final AppNavigationItem tappedTab = visibleTabs[index];
+      final bool isCurrentTab = index == currentIndex;
+      final bool isPosTab =
+          tappedTab.routePath == AppNavigationConfig.posRoute;
+      if (isPosTab && isCurrentTab) {
+        ref.read(posUserInfoPromptTokenProvider.notifier).state += 1;
+        if (location != AppNavigationConfig.posRoute) {
+          context.go(AppNavigationConfig.posRoute);
+        }
+        return;
+      }
+      context.go(tappedTab.routePath);
+    }
+
     return Scaffold(
       drawer: const SidebarDrawer(),
       body: SafeArea(child: child),
@@ -28,6 +49,7 @@ class AppShellPage extends ConsumerWidget {
           ? null
           : BottomNavigationBar(
               currentIndex: currentIndex,
+              type: BottomNavigationBarType.fixed,
               backgroundColor: palette.navigation,
               selectedItemColor: palette.onNavigation,
               unselectedItemColor: palette.onNavigation.withValues(alpha: 0.62),
@@ -35,10 +57,10 @@ class AppShellPage extends ConsumerWidget {
               unselectedFontSize: 11,
               selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
               unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
-              onTap: (int index) => context.go(visibleTabs[index].routePath),
+              onTap: handleTabTap,
               items: visibleTabs
                   .map(
-                    (_ShellNavItem tab) => BottomNavigationBarItem(
+                    (AppNavigationItem tab) => BottomNavigationBarItem(
                       icon: Icon(tab.icon),
                       activeIcon: Icon(tab.activeIcon),
                       label: tab.label,
@@ -48,84 +70,4 @@ class AppShellPage extends ConsumerWidget {
             ),
     );
   }
-
-  List<_ShellNavItem> _visibleTabs(SessionEntity? session) {
-    final List<_ShellNavItem> orderedTabs = <_ShellNavItem>[
-      const _ShellNavItem(
-        module: AppModule.items,
-        routePath: '/items',
-        label: 'Home',
-        icon: Icons.home_outlined,
-        activeIcon: Icons.home_rounded,
-      ),
-      const _ShellNavItem(
-        module: AppModule.customers,
-        routePath: '/customers',
-        label: 'Customers',
-        icon: Icons.groups_outlined,
-        activeIcon: Icons.groups_rounded,
-      ),
-      const _ShellNavItem(
-        module: AppModule.salesInvoices,
-        routePath: '/sales-invoices',
-        label: 'Sales',
-        icon: Icons.receipt_long_outlined,
-        activeIcon: Icons.receipt_long_rounded,
-      ),
-      const _ShellNavItem(
-        module: AppModule.stockBalances,
-        routePath: '/stock-balances',
-        label: 'Stock',
-        icon: Icons.warehouse_outlined,
-        activeIcon: Icons.warehouse_rounded,
-      ),
-      const _ShellNavItem(
-        module: AppModule.expenseEntries,
-        routePath: '/expenses',
-        label: 'Expenses',
-        icon: Icons.payments_outlined,
-        activeIcon: Icons.payments_rounded,
-      ),
-    ];
-
-    return orderedTabs
-        .where(
-          (_ShellNavItem tab) => AppPermissionResolver.can(
-            session,
-            tab.module,
-            PermissionAction.read,
-          ),
-        )
-        .take(5)
-        .toList(growable: false);
-  }
-
-  int _currentIndex(String location, List<_ShellNavItem> visibleTabs) {
-    if (visibleTabs.isEmpty) {
-      return 0;
-    }
-
-    final int matchedIndex = visibleTabs.indexWhere(
-      (_ShellNavItem tab) => location == tab.routePath || location.startsWith(
-        '${tab.routePath}/',
-      ),
-    );
-    return matchedIndex >= 0 ? matchedIndex : 0;
-  }
-}
-
-class _ShellNavItem {
-  const _ShellNavItem({
-    required this.module,
-    required this.routePath,
-    required this.label,
-    required this.icon,
-    required this.activeIcon,
-  });
-
-  final AppModule module;
-  final String routePath;
-  final String label;
-  final IconData icon;
-  final IconData activeIcon;
 }

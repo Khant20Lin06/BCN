@@ -1,61 +1,37 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:talker_flutter/talker_flutter.dart';
 
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/error/app_exception.dart';
+import '../../../../core/logging/app_trace.dart';
 import '../../../../core/network/frappe_api_client.dart';
-import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/permissions/permission_flags.dart';
+import '../../../../core/settings/system_settings_remote_ds.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../domain/entities/session_entity.dart';
 
 class AuthRemoteDataSource {
-  const AuthRemoteDataSource(this._apiClient, this._storageService);
+  AuthRemoteDataSource(
+    this._apiClient,
+    this._storageService, {
+    required Talker logger,
+  })
+    : _systemSettingsRemoteDataSource = SystemSettingsRemoteDataSource(
+        _apiClient,
+      ),
+      _logger = logger;
 
   final FrappeApiClient _apiClient;
   final SecureStorageService _storageService;
-  static bool _crudPermissionProbeUnavailable = false;
+  final SystemSettingsRemoteDataSource _systemSettingsRemoteDataSource;
+  final Talker _logger;
   static const Duration _authConnectTimeout = Duration(seconds: 30);
   static const Duration _authReceiveTimeout = Duration(seconds: 45);
 
-  static const Map<AppModule, List<String>> _moduleDocTypes =
-      <AppModule, List<String>>{
-        AppModule.items: <String>['Item'],
-        AppModule.itemGroups: <String>['Item Group'],
-        AppModule.brands: <String>['Brand'],
-        AppModule.warehouses: <String>['Warehouse'],
-        AppModule.suppliers: <String>['Supplier'],
-        AppModule.purchaseInvoices: <String>['Purchase Invoice'],
-        AppModule.modeOfPayments: <String>['Mode of Payment'],
-        AppModule.posProfiles: <String>['POS Profile'],
-        AppModule.customers: <String>['Customer'],
-        AppModule.salesInvoices: <String>['Sales Invoice'],
-        AppModule.itemPrices: <String>['Item Price'],
-        AppModule.stockBalances: <String>['Bin', 'Stock Reconciliation'],
-        AppModule.expenses: <String>['BCN Expense Type'],
-        AppModule.expenseEntries: <String>['BCN Expense Entry'],
-        AppModule.profile: <String>['User'],
-      };
-
-  static const Map<AppModule, List<String>> _moduleReadDocTypes =
-      <AppModule, List<String>>{
-        AppModule.items: <String>['Item'],
-        AppModule.itemGroups: <String>['Item Group'],
-        AppModule.brands: <String>['Brand'],
-        AppModule.warehouses: <String>['Warehouse'],
-        AppModule.suppliers: <String>['Supplier'],
-        AppModule.purchaseInvoices: <String>['Purchase Invoice'],
-        AppModule.modeOfPayments: <String>['Mode of Payment'],
-        AppModule.posProfiles: <String>['POS Profile'],
-        AppModule.customers: <String>['Customer'],
-        AppModule.salesInvoices: <String>['Sales Invoice'],
-        AppModule.itemPrices: <String>['Item Price'],
-        AppModule.stockBalances: <String>['Bin', 'Stock Reconciliation'],
-        AppModule.expenses: <String>['BCN Expense Type'],
-        AppModule.expenseEntries: <String>['BCN Expense Entry'],
-        AppModule.profile: <String>['User'],
-      };
+  static void clearRuntimeCache() {}
 
   Future<SessionEntity> loginWithEmailPassword({
     required String email,
@@ -102,7 +78,11 @@ class AuthRemoteDataSource {
         : email;
 
     final SessionEntity baseSession = candidate.copyWith(username: username);
-    return _buildSessionWithPermissions(baseSession);
+    final SessionEntity resolved = await _buildSessionWithPermissions(
+      baseSession,
+    );
+    await _syncDateFormat(resolved);
+    return resolved;
   }
 
   Future<SessionEntity> refreshSession(SessionEntity session) async {
@@ -127,7 +107,11 @@ class AuthRemoteDataSource {
       // Keep current username if read-profile endpoint is unavailable.
     }
 
-    return _buildSessionWithPermissions(baseSession);
+    final SessionEntity resolved = await _buildSessionWithPermissions(
+      baseSession,
+    );
+    await _syncDateFormat(resolved);
+    return resolved;
   }
 
   Future<String> requestPasswordReset({required String email}) async {
@@ -168,33 +152,26 @@ class AuthRemoteDataSource {
     SessionEntity baseSession,
   ) async {
     try {
-      final (List<String> roles, bool hasDeskAccess) =
+      final (List<String> fetchedRoles, bool hasDeskAccess) =
           await _fetchAuthBootstrapContext(baseSession);
-      final Map<String, PermissionFlags> permissions =
-          Map<String, PermissionFlags>.from(
-            await _fetchModulePermissions(session: baseSession, roles: roles),
-          );
-      final (
-        Map<String, PermissionFlags> crudProbed,
-        Map<String, PermissionFlags> probed,
-      ) = await _probeSupplementalPermissions(
+      final List<String> inferredRoles = await _enrichRolesFromPosProfile(
         session: baseSession,
-        knownPermissions: permissions,
+        roles: fetchedRoles,
       );
-      for (final MapEntry<String, PermissionFlags> entry
-          in crudProbed.entries) {
-        final PermissionFlags current =
-            permissions[entry.key] ?? PermissionFlags.none;
-        permissions[entry.key] = current.merge(entry.value);
-      }
-      for (final MapEntry<String, PermissionFlags> entry in probed.entries) {
-        final PermissionFlags current =
-            permissions[entry.key] ?? PermissionFlags.none;
-        permissions[entry.key] = current.merge(entry.value);
-      }
+      final List<String> roles = await _validateSupportedRoleRecords(
+        session: baseSession,
+        roles: inferredRoles,
+      );
+      _traceAuth('resolved_roles', <String, dynamic>{
+        'username': baseSession.username,
+        'fetched': fetchedRoles,
+        'inferred': inferredRoles,
+        'final': roles,
+        'hasDeskAccess': hasDeskAccess,
+      });
       return baseSession.copyWith(
         roles: roles,
-        permissions: permissions,
+        permissions: const <String, PermissionFlags>{},
         hasDeskAccess: hasDeskAccess,
       );
     } on DioException catch (error) {
@@ -216,61 +193,357 @@ class AuthRemoteDataSource {
     return (results[0] as List<String>, results[1] as bool);
   }
 
-  Future<(Map<String, PermissionFlags>, Map<String, PermissionFlags>)>
-  _probeSupplementalPermissions({
+  Future<List<String>> _enrichRolesFromPosProfile({
     required SessionEntity session,
-    required Map<String, PermissionFlags> knownPermissions,
+    required List<String> roles,
   }) async {
-    final List<dynamic> results = await Future.wait<dynamic>(<Future<dynamic>>[
-      _probeCrudPermissions(
-        session: session,
-        knownPermissions: knownPermissions,
-      ),
-      _probeReadPermissions(
-        session: session,
-        knownPermissions: knownPermissions,
-      ),
-    ]);
-    return (
-      results[0] as Map<String, PermissionFlags>,
-      results[1] as Map<String, PermissionFlags>,
+    final Set<String> resolvedRoles = roles
+        .map((String role) => role.trim())
+        .where((String role) => role.isNotEmpty)
+        .toSet();
+    final bool alreadyCashier = resolvedRoles.any(
+      (String role) => role.trim().toLowerCase() == 'bcn eazy pos cashier',
     );
-  }
-
-  Future<Map<String, PermissionFlags>> _probeCrudPermissions({
-    required SessionEntity session,
-    Map<String, PermissionFlags> knownPermissions =
-        const <String, PermissionFlags>{},
-  }) async {
-    if (_crudPermissionProbeUnavailable) {
-      return const <String, PermissionFlags>{};
+    if (alreadyCashier) {
+      final List<String> sorted = resolvedRoles.toList(growable: false);
+      sorted.sort(_compareCaseInsensitive);
+      return sorted;
     }
 
-    final List<MapEntry<AppModule, PermissionFlags>> results =
-        await Future.wait<MapEntry<AppModule, PermissionFlags>>(
-          _moduleDocTypes.entries.map(
-            (MapEntry<AppModule, List<String>> entry) async =>
-                MapEntry<AppModule, PermissionFlags>(
-                  entry.key,
-                  await _probeCrudPermissionsForModule(
-                    session: session,
-                    doctypes: entry.value,
-                    knownPermission:
-                        knownPermissions[entry.key.key] ?? PermissionFlags.none,
-                  ),
-                ),
-          ),
+    final List<String> identifiers = await _resolveUserIdentifiers(
+      session: session,
+      username: session.username,
+    );
+    if (identifiers.isEmpty) {
+      final List<String> sorted = resolvedRoles.toList(growable: false);
+      sorted.sort(_compareCaseInsensitive);
+      return sorted;
+    }
+    final Set<String> normalizedIdentifiers = identifiers
+        .map((String identifier) => identifier.trim().toLowerCase())
+        .where((String identifier) => identifier.isNotEmpty)
+        .toSet();
+
+    try {
+      const int pageSize = 200;
+      int offset = 0;
+
+      while (true) {
+        final Map<String, dynamic> response = await _apiClient.get(
+          ApiConstants.posProfilePath,
+          requireAuth: true,
+          sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>[
+              'name',
+              'applicable_for_users',
+            ]),
+            'order_by': 'modified desc',
+            'limit_start': offset,
+            'limit_page_length': pageSize,
+          },
         );
 
-    final Map<String, PermissionFlags> permissions =
-        <String, PermissionFlags>{};
-    for (final MapEntry<AppModule, PermissionFlags> entry in results) {
-      if (_hasCrudPermission(entry.value)) {
-        permissions[entry.key.key] = entry.value;
+        final List<dynamic> rows =
+            (response['data'] as List<dynamic>?) ?? const <dynamic>[];
+        bool foundCashierProfile = false;
+        final List<String> profileNames = <String>[];
+
+        for (final Map<String, dynamic> row
+            in rows.whereType<Map<String, dynamic>>()) {
+          final String profileName = (row['name'] as String? ?? '').trim();
+          if (profileName.isNotEmpty) {
+            profileNames.add(profileName);
+          }
+          final List<String> users = _extractApplicableUsers(
+            row['applicable_for_users'],
+          );
+          if (users.any(
+            (String user) =>
+                normalizedIdentifiers.contains(user.trim().toLowerCase()),
+          )) {
+            foundCashierProfile = true;
+            break;
+          }
+        }
+
+        if (!foundCashierProfile && profileNames.isNotEmpty) {
+          foundCashierProfile = await _matchesCashierPosProfile(
+            session: session,
+            profileNames: profileNames,
+            normalizedIdentifiers: normalizedIdentifiers,
+          );
+        }
+
+        if (!foundCashierProfile &&
+            profileNames.isNotEmpty &&
+            _looksLikeCashierIdentity(normalizedIdentifiers)) {
+          _traceAuth('cashier_identity_fallback', <String, dynamic>{
+            'identifiers': normalizedIdentifiers.toList(growable: false),
+            'profiles': profileNames,
+          });
+          foundCashierProfile = true;
+        }
+
+        if (foundCashierProfile) {
+          resolvedRoles.add('BCN Eazy POS Cashier');
+          break;
+        }
+
+        if (rows.length < pageSize) {
+          break;
+        }
+        offset += pageSize;
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        rethrow;
+      }
+      // Keep current role list when POS Profile lookup is unavailable.
+    } catch (_) {
+      // Keep current role list when POS Profile lookup is unavailable.
+    }
+
+    final List<String> sorted = resolvedRoles.toList(growable: false);
+    sorted.sort(_compareCaseInsensitive);
+    return sorted;
+  }
+
+  Future<List<String>> _validateSupportedRoleRecords({
+    required SessionEntity session,
+    required List<String> roles,
+  }) async {
+    if (roles.isEmpty) {
+      return const <String>[];
+    }
+
+    final Set<String> resolvedRoles = <String>{};
+    for (final String role in roles) {
+      final String trimmedRole = role.trim();
+      if (trimmedRole.isEmpty) {
+        continue;
+      }
+      if (!_isBcnPosRole(trimmedRole)) {
+        resolvedRoles.add(trimmedRole);
+        continue;
+      }
+
+      final _RoleValidationOutcome outcome = await _validateRoleRecord(
+        session: session,
+        roleName: trimmedRole,
+      );
+      _traceAuth('role_record_validation', <String, dynamic>{
+        'role': trimmedRole,
+        'result': outcome.isValid == true
+            ? 'valid'
+            : outcome.isValid == false
+            ? 'invalid'
+            : 'unknown',
+        'source': outcome.source,
+        'enabled': outcome.enabled,
+        'deskAccess': outcome.deskAccess,
+      });
+      if (outcome.isValid != false) {
+        resolvedRoles.add(trimmedRole);
       }
     }
 
-    return permissions;
+    final List<String> sorted = resolvedRoles.toList(growable: false);
+    sorted.sort(_compareCaseInsensitive);
+    return sorted;
+  }
+
+  Future<_RoleValidationOutcome> _validateRoleRecord({
+    required SessionEntity session,
+    required String roleName,
+  }) async {
+    final List<Future<_RoleValidationOutcome?>> attempts =
+        <Future<_RoleValidationOutcome?>>[
+      _readRoleRecordViaClientGet(session: session, roleName: roleName),
+      _readRoleRecordViaResource(session: session, roleName: roleName),
+      _readRoleRecordViaResourceList(session: session, roleName: roleName),
+    ];
+
+    for (final Future<_RoleValidationOutcome?> attempt in attempts) {
+      final _RoleValidationOutcome? result = await attempt;
+      if (result != null) {
+        return result;
+      }
+    }
+    return const _RoleValidationOutcome(
+      source: 'unavailable',
+      isValid: null,
+    );
+  }
+
+  Future<_RoleValidationOutcome?> _readRoleRecordViaClientGet({
+    required SessionEntity session,
+    required String roleName,
+  }) async {
+    try {
+      final Map<String, dynamic> response = await _apiClient.get(
+        '/api/method/frappe.client.get',
+        requireAuth: true,
+        sessionOverride: session,
+        queryParameters: <String, dynamic>{
+          'doctype': 'Role',
+          'name': roleName,
+        },
+      );
+      final dynamic message = response['message'];
+      if (message is Map<String, dynamic>) {
+        return _parseRoleValidationOutcome(
+          source: 'frappe.client.get',
+          data: message,
+        );
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        rethrow;
+      }
+    } catch (_) {
+      // Fall through to the next lookup variant.
+    }
+    return null;
+  }
+
+  Future<_RoleValidationOutcome?> _readRoleRecordViaResource({
+    required SessionEntity session,
+    required String roleName,
+  }) async {
+    try {
+      final Map<String, dynamic> response = await _apiClient.get(
+        '${ApiConstants.rolePath}/${Uri.encodeComponent(roleName)}',
+        requireAuth: true,
+        sessionOverride: session,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>['name', 'disabled', 'desk_access']),
+        },
+      );
+      final Map<String, dynamic>? data =
+          response['data'] as Map<String, dynamic>?;
+      if (data != null && data.isNotEmpty) {
+        return _parseRoleValidationOutcome(
+          source: 'resource',
+          data: data,
+        );
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        rethrow;
+      }
+    } catch (_) {
+      // Fall through to the next lookup variant.
+    }
+    return null;
+  }
+
+  Future<_RoleValidationOutcome?> _readRoleRecordViaResourceList({
+    required SessionEntity session,
+    required String roleName,
+  }) async {
+    try {
+      final Map<String, dynamic> response = await _apiClient.get(
+        ApiConstants.rolePath,
+        requireAuth: true,
+        sessionOverride: session,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>['name', 'disabled', 'desk_access']),
+          'filters': jsonEncode(<List<dynamic>>[
+            <dynamic>['Role', 'name', '=', roleName],
+          ]),
+          'limit_page_length': 1,
+        },
+      );
+      final List<dynamic> rows =
+          (response['data'] as List<dynamic>?) ?? const <dynamic>[];
+      final List<Map<String, dynamic>> parsedRows = rows
+          .whereType<Map<String, dynamic>>()
+          .toList(growable: false);
+      final Map<String, dynamic>? row = parsedRows.isEmpty ? null : parsedRows.first;
+      if (row != null && row.isNotEmpty) {
+        return _parseRoleValidationOutcome(
+          source: 'resource_list',
+          data: row,
+        );
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        rethrow;
+      }
+    } catch (_) {
+      // Give up quietly if role metadata is not readable.
+    }
+    return null;
+  }
+
+  _RoleValidationOutcome _parseRoleValidationOutcome({
+    required String source,
+    required Map<String, dynamic> data,
+  }) {
+    final bool disabled = _toBool(data['disabled']) ?? false;
+    final bool enabled = (_toBool(data['enabled']) ?? !disabled) && !disabled;
+    final bool deskAccess = _toBool(data['desk_access']) ?? false;
+    return _RoleValidationOutcome(
+      source: source,
+      isValid: enabled && deskAccess,
+      enabled: enabled,
+      deskAccess: deskAccess,
+    );
+  }
+
+  bool _isBcnPosRole(String role) {
+    final String normalized = role.trim().toLowerCase();
+    return normalized == 'bcn eazy pos admin' ||
+        normalized == 'bcn eazy pos cashier';
+  }
+
+  bool _looksLikeCashierIdentity(Set<String> normalizedIdentifiers) {
+    return normalizedIdentifiers.any(
+      (String value) => value.contains('cashier'),
+    );
+  }
+
+  Future<bool> _matchesCashierPosProfile({
+    required SessionEntity session,
+    required List<String> profileNames,
+    required Set<String> normalizedIdentifiers,
+  }) async {
+    for (final String profileName in profileNames) {
+      try {
+        final Map<String, dynamic> response = await _apiClient.get(
+          '/api/method/frappe.client.get',
+          requireAuth: true,
+          sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'doctype': 'POS Profile',
+            'name': profileName,
+          },
+        );
+        final dynamic message = response['message'];
+        if (message is! Map<String, dynamic>) {
+          continue;
+        }
+        final List<String> users = _extractApplicableUsers(
+          message['applicable_for_users'],
+        );
+        final bool matched = users.any(
+          (String user) =>
+              normalizedIdentifiers.contains(user.trim().toLowerCase()),
+        );
+        if (matched) {
+          return true;
+        }
+      } on DioException catch (error) {
+        if (_isTimeoutError(error)) {
+          rethrow;
+        }
+        // Continue with the next POS Profile when one profile doc is blocked.
+      } catch (_) {
+        // Continue with the next POS Profile when one profile doc is blocked.
+      }
+    }
+    return false;
   }
 
   Future<List<String>> _fetchUserRoles({
@@ -278,28 +551,41 @@ class AuthRemoteDataSource {
     required String username,
   }) async {
     final Set<String> roles = <String>{};
+    final List<String> identifiers = await _resolveUserIdentifiers(
+      session: session,
+      username: username,
+    );
+    _traceAuth('role_fetch_identifiers', <String, dynamic>{
+      'username': username,
+      'identifiers': identifiers,
+    });
     try {
-      final Map<String, dynamic> response = await _apiClient.get(
-        ApiConstants.hasRolePath,
-        requireAuth: true,
-        sessionOverride: session,
-        queryParameters: <String, dynamic>{
-          'fields': jsonEncode(<String>['role']),
-          'filters': jsonEncode(<List<dynamic>>[
-            <dynamic>['Has Role', 'parenttype', '=', 'User'],
-            <dynamic>['Has Role', 'parent', '=', username],
-          ]),
-          'order_by': 'idx asc',
-          'limit_page_length': 300,
-        },
-      );
-      final List<dynamic> rows =
-          (response['data'] as List<dynamic>?) ?? const <dynamic>[];
-      for (final Map<String, dynamic> row
-          in rows.whereType<Map<String, dynamic>>()) {
-        final String role = (row['role'] as String? ?? '').trim();
-        if (role.isNotEmpty) {
-          roles.add(role);
+      for (final String identifier in identifiers) {
+        final Map<String, dynamic> response = await _apiClient.get(
+          ApiConstants.hasRolePath,
+          requireAuth: true,
+          sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>['role']),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['Has Role', 'parenttype', '=', 'User'],
+              <dynamic>['Has Role', 'parent', '=', identifier],
+            ]),
+            'order_by': 'idx asc',
+            'limit_page_length': 300,
+          },
+        );
+        final List<dynamic> rows =
+            (response['data'] as List<dynamic>?) ?? const <dynamic>[];
+        for (final Map<String, dynamic> row
+            in rows.whereType<Map<String, dynamic>>()) {
+          final String role = (row['role'] as String? ?? '').trim();
+          if (role.isNotEmpty) {
+            roles.add(role);
+          }
+        }
+        if (roles.isNotEmpty) {
+          break;
         }
       }
     } on DioException catch (error) {
@@ -318,21 +604,69 @@ class AuthRemoteDataSource {
     }
 
     try {
-      final Map<String, dynamic> response = await _apiClient.get(
-        '${ApiConstants.userPath}/$username',
-        requireAuth: true,
-        sessionOverride: session,
-      );
-      final Map<String, dynamic> data =
-          (response['data'] as Map<String, dynamic>?) ??
-          const <String, dynamic>{};
-      final List<dynamic> rows =
-          (data['roles'] as List<dynamic>?) ?? const <dynamic>[];
-      for (final Map<String, dynamic> row
-          in rows.whereType<Map<String, dynamic>>()) {
-        final String role = (row['role'] as String? ?? '').trim();
-        if (role.isNotEmpty) {
-          roles.add(role);
+      for (final String identifier in identifiers) {
+        final Map<String, dynamic> response = await _apiClient.get(
+          ApiConstants.frappeClientGetListPath,
+          requireAuth: true,
+          sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'doctype': 'Has Role',
+            'fields': jsonEncode(<String>['role']),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['Has Role', 'parenttype', '=', 'User'],
+              <dynamic>['Has Role', 'parent', '=', identifier],
+            ]),
+            'order_by': 'idx asc',
+            'limit_page_length': 300,
+          },
+        );
+        final List<Map<String, dynamic>> rows = _extractListRows(response);
+        for (final Map<String, dynamic> row in rows) {
+          final String role = (row['role'] as String? ?? '').trim();
+          if (role.isNotEmpty) {
+            roles.add(role);
+          }
+        }
+        if (roles.isNotEmpty) {
+          break;
+        }
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        rethrow;
+      }
+      // Keep empty if client.get_list is unavailable.
+    } catch (_) {
+      // Keep empty if client.get_list is unavailable.
+    }
+
+    if (roles.isNotEmpty) {
+      final List<String> sorted = roles.toList(growable: false);
+      sorted.sort(_compareCaseInsensitive);
+      return sorted;
+    }
+
+    try {
+      for (final String identifier in identifiers) {
+        final Map<String, dynamic> response = await _apiClient.get(
+          '${ApiConstants.userPath}/${Uri.encodeComponent(identifier)}',
+          requireAuth: true,
+          sessionOverride: session,
+        );
+        final Map<String, dynamic> data =
+            (response['data'] as Map<String, dynamic>?) ??
+            const <String, dynamic>{};
+        final List<dynamic> rows =
+            (data['roles'] as List<dynamic>?) ?? const <dynamic>[];
+        for (final Map<String, dynamic> row
+            in rows.whereType<Map<String, dynamic>>()) {
+          final String role = (row['role'] as String? ?? '').trim();
+          if (role.isNotEmpty) {
+            roles.add(role);
+          }
+        }
+        if (roles.isNotEmpty) {
+          break;
         }
       }
     } on DioException catch (error) {
@@ -353,22 +687,77 @@ class AuthRemoteDataSource {
     // Fallback: for some tenants /api/resource/User may be blocked while
     // frappe.client.get for own user still works.
     try {
-      final Map<String, dynamic> response = await _apiClient.get(
-        '/api/method/frappe.client.get',
-        requireAuth: true,
-        sessionOverride: session,
-        queryParameters: <String, dynamic>{'doctype': 'User', 'name': username},
-      );
-      final dynamic message = response['message'];
-      if (message is Map<String, dynamic>) {
+      for (final String identifier in identifiers) {
+        final Map<String, dynamic> response = await _apiClient.get(
+          '/api/method/frappe.client.get',
+          requireAuth: true,
+          sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'doctype': 'User',
+            'name': identifier,
+          },
+        );
+        final dynamic message = response['message'];
+        if (message is Map<String, dynamic>) {
+          final List<dynamic> rows =
+              (message['roles'] as List<dynamic>?) ?? const <dynamic>[];
+          for (final Map<String, dynamic> row
+              in rows.whereType<Map<String, dynamic>>()) {
+            final String role = (row['role'] as String? ?? '').trim();
+            if (role.isNotEmpty) {
+              roles.add(role);
+            }
+          }
+        }
+        if (roles.isNotEmpty) {
+          break;
+        }
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        rethrow;
+      }
+      // Keep empty if all role endpoints are unavailable.
+    } catch (_) {
+      // Keep empty if all role endpoints are unavailable.
+    }
+
+    if (roles.isNotEmpty) {
+      final List<String> sorted = roles.toList(growable: false);
+      sorted.sort(_compareCaseInsensitive);
+      return sorted;
+    }
+
+    try {
+      for (final String identifier in identifiers) {
+        final Map<String, dynamic> response = await _apiClient.get(
+          ApiConstants.userPath,
+          requireAuth: true,
+          sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>['name', 'roles']),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['User', 'name', '=', identifier],
+            ]),
+            'limit_page_length': 1,
+          },
+        );
         final List<dynamic> rows =
-            (message['roles'] as List<dynamic>?) ?? const <dynamic>[];
+            (response['data'] as List<dynamic>?) ?? const <dynamic>[];
         for (final Map<String, dynamic> row
             in rows.whereType<Map<String, dynamic>>()) {
-          final String role = (row['role'] as String? ?? '').trim();
-          if (role.isNotEmpty) {
-            roles.add(role);
+          final List<dynamic> userRoles =
+              (row['roles'] as List<dynamic>?) ?? const <dynamic>[];
+          for (final Map<String, dynamic> roleRow
+              in userRoles.whereType<Map<String, dynamic>>()) {
+            final String role = (roleRow['role'] as String? ?? '').trim();
+            if (role.isNotEmpty) {
+              roles.add(role);
+            }
           }
+        }
+        if (roles.isNotEmpty) {
+          break;
         }
       }
     } on DioException catch (error) {
@@ -389,25 +778,31 @@ class AuthRemoteDataSource {
     required SessionEntity session,
     required String username,
   }) async {
+    final List<String> identifiers = await _resolveUserIdentifiers(
+      session: session,
+      username: username,
+    );
     try {
-      final Map<String, dynamic> response = await _apiClient.get(
-        '${ApiConstants.userPath}/${Uri.encodeComponent(username)}',
-        requireAuth: true,
-        sessionOverride: session,
-        queryParameters: <String, dynamic>{
-          'fields': jsonEncode(<String>['user_type', 'desk_access']),
-        },
-      );
-      final Map<String, dynamic> data =
-          (response['data'] as Map<String, dynamic>?) ??
-          const <String, dynamic>{};
-      final bool? deskAccess = _toBool(data['desk_access']);
-      if (deskAccess != null) {
-        return deskAccess;
-      }
-      final String userType = (data['user_type'] as String? ?? '').trim();
-      if (userType.isNotEmpty) {
-        return userType.toLowerCase() == 'system user';
+      for (final String identifier in identifiers) {
+        final Map<String, dynamic> response = await _apiClient.get(
+          '${ApiConstants.userPath}/${Uri.encodeComponent(identifier)}',
+          requireAuth: true,
+          sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>['user_type', 'desk_access']),
+          },
+        );
+        final Map<String, dynamic> data =
+            (response['data'] as Map<String, dynamic>?) ??
+            const <String, dynamic>{};
+        final bool? deskAccess = _toBool(data['desk_access']);
+        if (deskAccess != null) {
+          return deskAccess;
+        }
+        final String userType = (data['user_type'] as String? ?? '').trim();
+        if (userType.isNotEmpty) {
+          return userType.toLowerCase() == 'system user';
+        }
       }
     } on DioException catch (error) {
       if (_isTimeoutError(error)) {
@@ -419,21 +814,66 @@ class AuthRemoteDataSource {
     }
 
     try {
-      final Map<String, dynamic> response = await _apiClient.get(
-        '/api/method/frappe.client.get',
-        requireAuth: true,
-        sessionOverride: session,
-        queryParameters: <String, dynamic>{'doctype': 'User', 'name': username},
-      );
-      final dynamic message = response['message'];
-      if (message is Map<String, dynamic>) {
-        final bool? deskAccess = _toBool(message['desk_access']);
-        if (deskAccess != null) {
-          return deskAccess;
+      for (final String identifier in identifiers) {
+        final Map<String, dynamic> response = await _apiClient.get(
+          '/api/method/frappe.client.get',
+          requireAuth: true,
+          sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'doctype': 'User',
+            'name': identifier,
+          },
+        );
+        final dynamic message = response['message'];
+        if (message is Map<String, dynamic>) {
+          final bool? deskAccess = _toBool(message['desk_access']);
+          if (deskAccess != null) {
+            return deskAccess;
+          }
+          final String userType =
+              (message['user_type'] as String? ?? '').trim();
+          if (userType.isNotEmpty) {
+            return userType.toLowerCase() == 'system user';
+          }
         }
-        final String userType = (message['user_type'] as String? ?? '').trim();
-        if (userType.isNotEmpty) {
-          return userType.toLowerCase() == 'system user';
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        rethrow;
+      }
+    } catch (_) {
+      // keep false if all user endpoints are unavailable
+    }
+
+    try {
+      for (final String identifier in identifiers) {
+        final Map<String, dynamic> response = await _apiClient.get(
+          ApiConstants.userPath,
+          requireAuth: true,
+          sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>['name', 'user_type', 'desk_access']),
+            'or_filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['User', 'name', '=', identifier],
+              <dynamic>['User', 'email', '=', identifier],
+              <dynamic>['User', 'username', '=', identifier],
+              <dynamic>['User', 'mobile_no', '=', identifier],
+            ]),
+            'limit_page_length': 1,
+          },
+        );
+        final List<dynamic> rows =
+            (response['data'] as List<dynamic>?) ?? const <dynamic>[];
+        for (final Map<String, dynamic> row
+            in rows.whereType<Map<String, dynamic>>()) {
+          final bool? deskAccess = _toBool(row['desk_access']);
+          if (deskAccess != null) {
+            return deskAccess;
+          }
+          final String userType = (row['user_type'] as String? ?? '').trim();
+          if (userType.isNotEmpty) {
+            return userType.toLowerCase() == 'system user';
+          }
         }
       }
     } on DioException catch (error) {
@@ -447,342 +887,161 @@ class AuthRemoteDataSource {
     return false;
   }
 
-  Future<Map<String, PermissionFlags>> _fetchModulePermissions({
+  Future<List<String>> _resolveUserIdentifiers({
     required SessionEntity session,
-    required List<String> roles,
+    required String username,
   }) async {
-    if (roles.isEmpty) {
-      return <String, PermissionFlags>{};
-    }
+    final List<String> identifiers = <String>[];
+    final Set<String> seen = <String>{};
 
-    final List<MapEntry<AppModule, PermissionFlags?>> results =
-        await Future.wait<MapEntry<AppModule, PermissionFlags?>>(
-          _moduleDocTypes.entries.map(
-            (MapEntry<AppModule, List<String>> moduleEntry) async =>
-                MapEntry<AppModule, PermissionFlags?>(
-                  moduleEntry.key,
-                  await _fetchModulePermissionForDocTypes(
-                    session: session,
-                    roles: roles,
-                    doctypes: moduleEntry.value,
-                  ),
-                ),
-          ),
-        );
-
-    final Map<String, PermissionFlags> permissions =
-        <String, PermissionFlags>{};
-    for (final MapEntry<AppModule, PermissionFlags?> entry in results) {
-      final PermissionFlags? flags = entry.value;
-      if (flags != null) {
-        permissions[entry.key.key] = flags;
+    void addIdentifier(String? raw) {
+      final String value = (raw ?? '').trim();
+      if (value.isEmpty) {
+        return;
+      }
+      final String normalized = value.toLowerCase();
+      if (seen.add(normalized)) {
+        identifiers.add(value);
       }
     }
-    return permissions;
-  }
 
-  Future<Map<String, PermissionFlags>> _probeReadPermissions({
-    required SessionEntity session,
-    Map<String, PermissionFlags> knownPermissions =
-        const <String, PermissionFlags>{},
-  }) async {
-    final List<MapEntry<AppModule, bool>> results =
-        await Future.wait<MapEntry<AppModule, bool>>(
-          _moduleReadDocTypes.entries.map(
-            (MapEntry<AppModule, List<String>> entry) async {
-              final PermissionFlags known =
-                  knownPermissions[entry.key.key] ?? PermissionFlags.none;
-              if (known.read || known.select) {
-                return MapEntry<AppModule, bool>(entry.key, true);
-              }
+    final Map<String, String> cookieMap = _cookieMap(session.cookieHeader);
+    addIdentifier(_decodeCookie(cookieMap['user_id']));
+    addIdentifier(_decodeCookie(cookieMap['full_name']));
+    addIdentifier(username);
+    addIdentifier(session.username);
 
-              for (final String doctype in entry.value) {
-                final bool canRead = await _canReadDoctype(
-                  session: session,
-                  doctype: doctype,
-                );
-                if (canRead) {
-                  return MapEntry<AppModule, bool>(entry.key, true);
-                }
-              }
-
-              return MapEntry<AppModule, bool>(entry.key, false);
-            },
-          ),
-        );
-
-    final Map<String, PermissionFlags> permissions =
-        <String, PermissionFlags>{};
-    for (final MapEntry<AppModule, bool> entry in results) {
-      if (!entry.value) {
-        continue;
-      }
-      permissions[entry.key.key] = const PermissionFlags(
-        select: true,
-        read: true,
-      );
+    if (identifiers.isEmpty) {
+      return const <String>[];
     }
 
-    return permissions;
-  }
-
-  Future<bool> _canReadDoctype({
-    required SessionEntity session,
-    required String doctype,
-  }) async {
     try {
-      await _apiClient.get(
-        '/api/resource/${Uri.encodeComponent(doctype)}',
-        requireAuth: true,
-        sessionOverride: session,
-        queryParameters: <String, dynamic>{
-          'fields': jsonEncode(<String>['name']),
-          'limit_page_length': 1,
-        },
-      );
-      return true;
-    } on DioException catch (error) {
-      if (_isTimeoutError(error)) {
-        rethrow;
+      final List<List<dynamic>> orFilters = <List<dynamic>>[];
+      for (final String identifier in identifiers.toList(growable: false)) {
+        orFilters.add(<dynamic>['User', 'name', '=', identifier]);
+        orFilters.add(<dynamic>['User', 'email', '=', identifier]);
+        orFilters.add(<dynamic>['User', 'username', '=', identifier]);
+        orFilters.add(<dynamic>['User', 'mobile_no', '=', identifier]);
       }
-      final int? code = error.response?.statusCode;
-      if (code == 401 || code == 403) {
-        return false;
-      }
-      return false;
-    } catch (_) {
-      return false;
-    }
-  }
 
-  Future<PermissionFlags?> _fetchDoctypePermission({
-    required SessionEntity session,
-    required String doctype,
-    required List<String> roles,
-  }) async {
-    try {
       final Map<String, dynamic> response = await _apiClient.get(
-        ApiConstants.docPermPath,
+        ApiConstants.userPath,
         requireAuth: true,
         sessionOverride: session,
         queryParameters: <String, dynamic>{
           'fields': jsonEncode(<String>[
-            'select',
-            'read',
-            'write',
-            'create',
-            'delete',
-            'submit',
-            'cancel',
-            'amend',
+            'name',
+            'email',
+            'username',
+            'mobile_no',
           ]),
-          'filters': jsonEncode(<List<dynamic>>[
-            <dynamic>['DocPerm', 'parent', '=', doctype],
-            <dynamic>['DocPerm', 'role', 'in', roles],
-            <dynamic>['DocPerm', 'permlevel', '=', 0],
-          ]),
-          'limit_page_length': 300,
+          'or_filters': jsonEncode(orFilters),
+          'limit_page_length': 20,
         },
       );
       final List<dynamic> rows =
           (response['data'] as List<dynamic>?) ?? const <dynamic>[];
-      PermissionFlags merged = PermissionFlags.none;
       for (final Map<String, dynamic> row
           in rows.whereType<Map<String, dynamic>>()) {
-        merged = merged.merge(PermissionFlags.fromDocPermRow(row));
+        addIdentifier(row['name'] as String?);
+        addIdentifier(row['email'] as String?);
+        addIdentifier(row['username'] as String?);
+        addIdentifier(row['mobile_no'] as String?);
       }
-      return merged;
     } on DioException catch (error) {
       if (_isTimeoutError(error)) {
         rethrow;
       }
-      return null;
+      // Keep base identifiers when user lookup is unavailable.
     } catch (_) {
-      return null;
+      // Keep base identifiers when user lookup is unavailable.
     }
+
+    return identifiers;
   }
 
-  Future<PermissionFlags?> _fetchModulePermissionForDocTypes({
-    required SessionEntity session,
-    required List<String> roles,
-    required List<String> doctypes,
-  }) async {
-    final List<PermissionFlags?> results = await Future.wait<PermissionFlags?>(
-      doctypes.map(
-        (String doctype) => _fetchDoctypePermission(
-          session: session,
-          doctype: doctype,
-          roles: roles,
-        ),
-      ),
-    );
+  List<Map<String, dynamic>> _extractListRows(Map<String, dynamic> response) {
+    final dynamic message = response['message'];
+    if (message is List<dynamic>) {
+      return message.whereType<Map<String, dynamic>>().toList(growable: false);
+    }
+    final dynamic data = response['data'];
+    if (data is List<dynamic>) {
+      return data.whereType<Map<String, dynamic>>().toList(growable: false);
+    }
+    return const <Map<String, dynamic>>[];
+  }
 
-    PermissionFlags merged = PermissionFlags.none;
-    bool fetchedAny = false;
-    for (final PermissionFlags? flags in results) {
-      if (flags == null) {
+  List<String> _extractApplicableUsers(dynamic value) {
+    final List<Map<String, dynamic>> rows = _normalizeChildTableRows(value);
+    if (rows.isEmpty) {
+      return const <String>[];
+    }
+
+    final List<String> users = <String>[];
+    for (final Map<String, dynamic> row in rows) {
+      final String user = (row['user'] as String? ?? '').trim();
+      if (user.isNotEmpty) {
+        users.add(user);
+      }
+    }
+    return users.toSet().toList(growable: false);
+  }
+
+  Map<String, String> _cookieMap(String cookieHeader) {
+    final Map<String, String> values = <String, String>{};
+    for (final String pair in cookieHeader.split(';')) {
+      final String trimmed = pair.trim();
+      if (trimmed.isEmpty || !trimmed.contains('=')) {
         continue;
       }
-      fetchedAny = true;
-      merged = merged.merge(flags);
+      final int separator = trimmed.indexOf('=');
+      final String key = trimmed.substring(0, separator).trim();
+      final String value = trimmed.substring(separator + 1).trim();
+      if (key.isEmpty) {
+        continue;
+      }
+      values[key] = value;
     }
-
-    return fetchedAny ? merged : null;
+    return values;
   }
 
-  Future<PermissionFlags> _probeCrudPermissionsForModule({
-    required SessionEntity session,
-    required List<String> doctypes,
-    required PermissionFlags knownPermission,
-  }) async {
-    bool canCreate = knownPermission.create;
-    bool canWrite = knownPermission.write;
-    bool canDelete = knownPermission.delete;
-    bool canSubmit = knownPermission.submit;
-    bool canCancel = knownPermission.cancel;
-    bool canAmend = knownPermission.amend;
-
-    for (final String doctype in doctypes) {
-      if (!canCreate) {
-        canCreate = await _hasPermission(
-          session: session,
-          doctype: doctype,
-          ptype: 'create',
-        );
-      }
-      if (!canWrite) {
-        canWrite = await _hasPermission(
-          session: session,
-          doctype: doctype,
-          ptype: 'write',
-        );
-      }
-      if (!canDelete) {
-        canDelete = await _hasPermission(
-          session: session,
-          doctype: doctype,
-          ptype: 'delete',
-        );
-      }
-      if (!canSubmit) {
-        canSubmit = await _hasPermission(
-          session: session,
-          doctype: doctype,
-          ptype: 'submit',
-        );
-      }
-      if (!canCancel) {
-        canCancel = await _hasPermission(
-          session: session,
-          doctype: doctype,
-          ptype: 'cancel',
-        );
-      }
-      if (!canAmend) {
-        canAmend = await _hasPermission(
-          session: session,
-          doctype: doctype,
-          ptype: 'amend',
-        );
-      }
-
-      if (canCreate &&
-          canWrite &&
-          canDelete &&
-          canSubmit &&
-          canCancel &&
-          canAmend) {
-        break;
-      }
+  String _decodeCookie(String? value) {
+    final String raw = (value ?? '').trim();
+    if (raw.isEmpty) {
+      return '';
     }
-
-    return PermissionFlags(
-      create: canCreate,
-      write: canWrite,
-      delete: canDelete,
-      submit: canSubmit,
-      cancel: canCancel,
-      amend: canAmend,
-    );
+    try {
+      return Uri.decodeComponent(raw);
+    } catch (_) {
+      return raw;
+    }
   }
 
-  bool _hasCrudPermission(PermissionFlags flags) {
-    return flags.create ||
-        flags.write ||
-        flags.delete ||
-        flags.submit ||
-        flags.cancel ||
-        flags.amend;
-  }
-
-  Future<bool> _hasPermission({
-    required SessionEntity session,
-    required String doctype,
-    required String ptype,
-  }) async {
-    if (_crudPermissionProbeUnavailable) {
-      return false;
+  List<Map<String, dynamic>> _normalizeChildTableRows(dynamic value) {
+    if (value is List<dynamic>) {
+      return value.whereType<Map<String, dynamic>>().toList(growable: false);
     }
 
-    final List<String> methods = <String>[
-      '/api/method/frappe.client.has_permission',
-      '/api/method/frappe.permissions.has_permission',
-    ];
+    if (value is String) {
+      final String normalized = value.trim();
+      if (normalized.isEmpty) {
+        return const <Map<String, dynamic>>[];
+      }
 
-    for (final String method in methods) {
       try {
-        final Map<String, dynamic> response = await _apiClient.get(
-          method,
-          requireAuth: true,
-          sessionOverride: session,
-          queryParameters: <String, dynamic>{
-            'doctype': doctype,
-            'ptype': ptype,
-          },
-        );
-        if (_extractHasPermission(response)) {
-          return true;
+        final dynamic decoded = jsonDecode(normalized);
+        if (decoded is List<dynamic>) {
+          return decoded
+              .whereType<Map<String, dynamic>>()
+              .toList(growable: false);
         }
-      } on DioException catch (error) {
-        if (_isTimeoutError(error)) {
-          rethrow;
-        }
-        if (_isMethodUnavailableStatus(error.response?.statusCode)) {
-          _crudPermissionProbeUnavailable = true;
-          return false;
-        }
-        // Try next endpoint variant for non-terminal errors.
       } catch (_) {
-        // Try next endpoint variant.
+        return const <Map<String, dynamic>>[];
       }
     }
 
-    return false;
-  }
-
-  bool _extractHasPermission(Map<String, dynamic> response) {
-    final dynamic message = response['message'];
-    final bool? fromMessage = _toBool(message);
-    if (fromMessage != null) {
-      return fromMessage;
-    }
-
-    if (message is Map<String, dynamic>) {
-      final bool? has = _toBool(message['has_permission']);
-      if (has != null) {
-        return has;
-      }
-      final bool? value = _toBool(message['value']);
-      if (value != null) {
-        return value;
-      }
-    }
-
-    final bool? direct = _toBool(response['has_permission']);
-    if (direct != null) {
-      return direct;
-    }
-    return false;
+    return const <Map<String, dynamic>>[];
   }
 
   bool? _toBool(dynamic value) {
@@ -802,13 +1061,6 @@ class AuthRemoteDataSource {
       }
     }
     return null;
-  }
-
-  static bool _isMethodUnavailableStatus(int? status) {
-    if (status == null) {
-      return false;
-    }
-    return status == 404 || status == 405 || status >= 500;
   }
 
   static int _compareCaseInsensitive(String a, String b) {
@@ -834,4 +1086,41 @@ class AuthRemoteDataSource {
     }
     throw AppException(message: 'Server URL is not configured');
   }
+
+  Future<void> _syncDateFormat(SessionEntity session) async {
+    final String? cached = await _storageService.getPreferredDateFormat();
+    try {
+      final String dateFormat = await _systemSettingsRemoteDataSource
+          .fetchDateFormat(sessionOverride: session);
+      await _storageService.savePreferredDateFormat(dateFormat);
+      AppDateFormat.updateDisplayFormat(dateFormat);
+    } catch (_) {
+      if (cached != null && cached.trim().isNotEmpty) {
+        AppDateFormat.updateDisplayFormat(cached);
+      }
+    }
+  }
+
+  void _traceAuth(String stage, Map<String, dynamic> extra) {
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.auth,
+      stage: stage,
+      details: extra,
+    );
+  }
+}
+
+class _RoleValidationOutcome {
+  const _RoleValidationOutcome({
+    required this.source,
+    required this.isValid,
+    this.enabled,
+    this.deskAccess,
+  });
+
+  final String source;
+  final bool? isValid;
+  final bool? enabled;
+  final bool? deskAccess;
 }

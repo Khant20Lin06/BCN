@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/brand_entity.dart';
 import '../controllers/brands_controller.dart';
@@ -183,10 +183,7 @@ class BrandDetailPage extends ConsumerWidget {
   }
 
   String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    return DateFormat('yyyy-MM-dd HH:mm').format(value.toLocal());
+    return AppDateFormat.formatDisplayDateTime(value, fallback: '-');
   }
 }
 

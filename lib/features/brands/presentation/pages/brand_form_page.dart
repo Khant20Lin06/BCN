@@ -163,7 +163,7 @@ class _BrandFormPageState extends ConsumerState<BrandFormPage> {
                               ),
                             ),
                           const AppFieldLabel(label: 'Brand Name *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _brandNameController,
                             decoration: const InputDecoration(
                               hintText: 'Apple',
@@ -177,7 +177,7 @@ class _BrandFormPageState extends ConsumerState<BrandFormPage> {
                           ),
                           const SizedBox(height: 14),
                           const AppFieldLabel(label: 'Description'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _descriptionController,
                             minLines: 3,
                             maxLines: 5,

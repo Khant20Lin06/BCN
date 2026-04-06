@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
@@ -21,11 +24,10 @@ class PurchaseInvoiceListPage extends ConsumerStatefulWidget {
 
 class _PurchaseInvoiceListPageState
     extends ConsumerState<PurchaseInvoiceListPage> {
-  static const int _pageSize = 10;
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
-  int _visibleCount = _pageSize;
-  bool _isLoadingMore = false;
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
+  bool _idlePrefetchScheduled = false;
 
   @override
   void initState() {
@@ -36,12 +38,43 @@ class _PurchaseInvoiceListPageState
       ref
           .read(purchaseInvoicesControllerProvider.notifier)
           .loadPurchaseInvoices();
+      _scheduleIdleItemPrefetch();
+      _liveRefreshBinding = DoctypeLiveRefreshBinding(
+        ref: ref,
+        session: ref.read(authControllerProvider).session,
+        doctype: 'Purchase Invoice',
+        onRefresh: () async {
+          if (!mounted) {
+            return;
+          }
+          await ref
+              .read(purchaseInvoicesControllerProvider.notifier)
+              .loadPurchaseInvoices();
+        },
+      );
+      unawaited(_liveRefreshBinding?.attach());
+    });
+  }
+
+  void _scheduleIdleItemPrefetch() {
+    if (_idlePrefetchScheduled) {
+      return;
+    }
+    _idlePrefetchScheduled = true;
+    Future<void>.delayed(const Duration(milliseconds: 900), () async {
+      if (!mounted) {
+        return;
+      }
+      await ref
+          .read(purchaseInvoicesControllerProvider.notifier)
+          .prefetchItemOptions();
     });
   }
 
   @override
   void dispose() {
     _scrollController.removeListener(_handleScroll);
+    _liveRefreshBinding?.dispose();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -58,24 +91,9 @@ class _PurchaseInvoiceListPageState
   }
 
   Future<void> _loadMore() async {
-    if (_isLoadingMore) {
-      return;
-    }
-    final int totalCount = ref
-        .read(purchaseInvoicesControllerProvider)
-        .purchaseInvoices
-        .length;
-    if (_visibleCount >= totalCount) {
-      return;
-    }
-    _isLoadingMore = true;
-    try {
-      setState(() {
-        _visibleCount += _pageSize;
-      });
-    } finally {
-      _isLoadingMore = false;
-    }
+    await ref
+        .read(purchaseInvoicesControllerProvider.notifier)
+        .loadMorePurchaseInvoices();
   }
 
   @override
@@ -154,9 +172,6 @@ class _PurchaseInvoiceListPageState
           child: SearchField(
             controller: _searchController,
             onChanged: (String value) {
-              setState(() {
-                _visibleCount = _pageSize;
-              });
               controller.onSearchChanged(value);
             },
             hintText: 'Search by supplier, company, or status...',
@@ -235,16 +250,12 @@ class _PurchaseInvoiceListPageState
       );
     }
 
-    final List<PurchaseInvoiceEntity> pageItems = state.purchaseInvoices
-        .take(_visibleCount)
-        .toList(growable: false);
+    final List<PurchaseInvoiceEntity> pageItems = state.purchaseInvoices;
 
     return RefreshIndicator(
       onRefresh: () async {
-        setState(() {
-          _visibleCount = _pageSize;
-        });
         await controller.loadPurchaseInvoices();
+        _scheduleIdleItemPrefetch();
       },
       child: ListView(
         controller: _scrollController,
@@ -277,6 +288,7 @@ class _PurchaseInvoiceListPageState
                         canCancel: canCancel && invoice.isSubmitted,
                         canAmend:
                             canCreate && canAmend && invoice.isCancelled,
+                        canReturn: canCreate && invoice.canCreateReturn,
                         onTap: canRead
                             ? () => context.push(
                                 '/purchase-invoices/${Uri.encodeComponent(invoice.id)}',
@@ -309,6 +321,11 @@ class _PurchaseInvoiceListPageState
               ],
             ),
           ),
+          if (state.isLoadingMore)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
         ],
       ),
     );
@@ -354,6 +371,16 @@ class _PurchaseInvoiceListPageState
       case 'amend':
         if (canCreate && canAmend && purchaseInvoice.isCancelled) {
           context.push('/purchase-invoices/new', extra: purchaseInvoice.id);
+        }
+        return;
+      case 'return':
+        if (canCreate && purchaseInvoice.canCreateReturn) {
+          context.push(
+            '/purchase-invoices/new',
+            extra: <String, String>{
+              'returnAgainstInvoiceId': purchaseInvoice.id,
+            },
+          );
         }
         return;
       case 'delete':
@@ -539,6 +566,7 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
     required this.canSubmit,
     required this.canCancel,
     required this.canAmend,
+    required this.canReturn,
     required this.onAction,
     this.onTap,
   });
@@ -550,6 +578,7 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
   final bool canSubmit;
   final bool canCancel;
   final bool canAmend;
+  final bool canReturn;
   final VoidCallback? onTap;
   final ValueChanged<String> onAction;
 
@@ -625,6 +654,11 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
                       const PopupMenuItem<String>(
                         value: 'amend',
                         child: Text('Amend'),
+                      ),
+                    if (canReturn)
+                      const PopupMenuItem<String>(
+                        value: 'return',
+                        child: Text('Return'),
                       ),
                     if (canDelete)
                       const PopupMenuItem<String>(

@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/error/exception_mapper.dart';
+import '../../../../core/utils/paginated.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/error/frappe_error_message.dart';
 import '../../data/datasources/supplier_remote_ds.dart';
 import '../../domain/entities/supplier_entity.dart';
 import '../state/suppliers_state.dart';
@@ -25,9 +26,17 @@ class SuppliersController extends StateNotifier<SuppliersState> {
 
   final SupplierRemoteDataSource _remoteDataSource;
   Timer? _searchDebounce;
+  static const int _pageSize = 20;
+  int _nextOffset = 0;
 
   Future<void> loadSuppliers({bool refreshGroups = false}) async {
-    state = state.copyWith(status: SuppliersStatus.loading, errorMessage: null);
+    _nextOffset = 0;
+    state = state.copyWith(
+      status: SuppliersStatus.loading,
+      hasMore: true,
+      isLoadingMore: false,
+      errorMessage: null,
+    );
 
     try {
       List<String> supplierGroups = state.supplierGroups;
@@ -42,29 +51,82 @@ class SuppliersController extends StateNotifier<SuppliersState> {
       final String search = state.searchQuery.trim();
       final String? selectedStatus = state.selectedStatus;
       final String? selectedGroup = state.selectedSupplierGroup?.trim();
-      final List<SupplierEntity> suppliers = await _remoteDataSource
-          .fetchSuppliers(
+      final Paginated<SupplierEntity> page = await _remoteDataSource
+          .fetchSuppliersPage(
             search: search,
             selectedStatus: selectedStatus,
             selectedGroup: selectedGroup,
+            limitStart: 0,
+            limitPageLength: _pageSize,
           );
+      _nextOffset = page.nextOffset;
 
       supplierGroups = _mergeSupplierGroups(
         baseGroups: supplierGroups,
-        suppliers: suppliers,
+        suppliers: page.items,
         selectedGroup: selectedGroup,
       );
 
       state = state.copyWith(
-        status: suppliers.isEmpty
+        status: page.items.isEmpty
             ? SuppliersStatus.empty
             : SuppliersStatus.success,
-        suppliers: suppliers,
+        suppliers: page.items,
         supplierGroups: supplierGroups,
+        hasMore: page.hasMore,
+        isLoadingMore: false,
+        errorMessage: null,
       );
     } catch (error) {
       state = state.copyWith(
         status: SuppliersStatus.error,
+        hasMore: false,
+        isLoadingMore: false,
+        errorMessage: _toFailure(error).message,
+      );
+    }
+  }
+
+  Future<void> loadMoreSuppliers() async {
+    if (state.status == SuppliersStatus.loading ||
+        state.isLoadingMore ||
+        !state.hasMore) {
+      return;
+    }
+
+    state = state.copyWith(isLoadingMore: true, errorMessage: null);
+
+    try {
+      final Paginated<SupplierEntity> page = await _remoteDataSource
+          .fetchSuppliersPage(
+            search: state.searchQuery.trim(),
+            selectedStatus: state.selectedStatus,
+            selectedGroup: state.selectedSupplierGroup?.trim(),
+            limitStart: _nextOffset,
+            limitPageLength: _pageSize,
+          );
+      _nextOffset = page.nextOffset;
+
+      state = state.copyWith(
+        status: state.suppliers.isEmpty && page.items.isEmpty
+            ? SuppliersStatus.empty
+            : SuppliersStatus.success,
+        suppliers: <SupplierEntity>[...state.suppliers, ...page.items],
+        supplierGroups: _mergeSupplierGroups(
+          baseGroups: state.supplierGroups,
+          suppliers: page.items,
+          selectedGroup: state.selectedSupplierGroup?.trim(),
+        ),
+        hasMore: page.hasMore,
+        isLoadingMore: false,
+        errorMessage: null,
+      );
+    } catch (error) {
+      state = state.copyWith(
+        status: state.suppliers.isEmpty
+            ? SuppliersStatus.error
+            : SuppliersStatus.success,
+        isLoadingMore: false,
         errorMessage: _toFailure(error).message,
       );
     }
@@ -149,10 +211,7 @@ class SuppliersController extends StateNotifier<SuppliersState> {
   }
 
   Failure _toFailure(Object error) {
-    if (error is Failure) {
-      return error;
-    }
-    return mapExceptionToFailure(error);
+    return toUserVisibleFailure(error);
   }
 
   @override

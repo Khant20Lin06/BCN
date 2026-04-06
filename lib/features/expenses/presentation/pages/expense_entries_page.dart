@@ -22,12 +22,9 @@ class ExpenseEntriesPage extends ConsumerStatefulWidget {
 }
 
 class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
-  static const int _pageSize = 10;
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
   DoctypeLiveRefreshBinding? _liveRefreshBinding;
-  int _visibleCount = _pageSize;
-  bool _isLoadingMore = false;
 
   @override
   void initState() {
@@ -71,24 +68,7 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
   }
 
   Future<void> _loadMore() async {
-    if (_isLoadingMore) {
-      return;
-    }
-    final int totalCount = ref
-        .read(expenseEntriesControllerProvider)
-        .visibleItems
-        .length;
-    if (_visibleCount >= totalCount) {
-      return;
-    }
-    _isLoadingMore = true;
-    try {
-      setState(() {
-        _visibleCount += _pageSize;
-      });
-    } finally {
-      _isLoadingMore = false;
-    }
+    await ref.read(expenseEntriesControllerProvider.notifier).loadMoreEntries();
   }
 
   @override
@@ -160,9 +140,6 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: (String value) {
-              setState(() {
-                _visibleCount = _pageSize;
-              });
               controller.onSearchChanged(value);
             },
             hintText: 'Search by ID or entry date...',
@@ -254,15 +231,10 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
       );
     }
 
-    final List<ExpenseEntryEntity> pageItems = state.visibleItems
-        .take(_visibleCount)
-        .toList(growable: false);
+    final List<ExpenseEntryEntity> pageItems = state.visibleItems;
 
     return RefreshIndicator(
       onRefresh: () async {
-        setState(() {
-          _visibleCount = _pageSize;
-        });
         await controller.loadEntries();
       },
       child: ListView(
@@ -315,6 +287,11 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
               ],
             ),
           ),
+          if (state.isLoadingMore)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
         ],
       ),
     );

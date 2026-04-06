@@ -7,6 +7,7 @@ import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/utils/paginated.dart';
 import '../../domain/entities/customer_entity.dart';
 
 final customerRemoteDataSourceProvider = Provider<CustomerRemoteDataSource>((
@@ -29,12 +30,28 @@ class CustomerRemoteDataSource {
   static DateTime? _cachedCustomerGroupsAt;
   static List<String>? _cachedTerritories;
   static DateTime? _cachedTerritoriesAt;
+  static List<String>? _cachedPriceLists;
+  static DateTime? _cachedPriceListsAt;
 
-  Future<List<CustomerEntity>> fetchCustomers({required String search}) async {
+  static void clearRuntimeCache() {
+    _cachedCustomerGroups = null;
+    _cachedCustomerGroupsAt = null;
+    _cachedTerritories = null;
+    _cachedTerritoriesAt = null;
+    _cachedPriceLists = null;
+    _cachedPriceListsAt = null;
+  }
+
+  Future<Paginated<CustomerEntity>> fetchCustomersPage({
+    required String search,
+    required int limitStart,
+    required int limitPageLength,
+  }) async {
     final Map<String, dynamic> params = <String, dynamic>{
       'fields': jsonEncode(ApiConstants.customerFields),
       'order_by': 'modified desc',
-      'limit_page_length': 100,
+      'limit_start': limitStart,
+      'limit_page_length': limitPageLength,
     };
 
     if (search.isNotEmpty) {
@@ -52,10 +69,15 @@ class CustomerRemoteDataSource {
     );
 
     final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-    return raw
+    final List<CustomerEntity> items = raw
         .whereType<Map<String, dynamic>>()
         .map(_mapCustomer)
         .toList(growable: false);
+    return Paginated<CustomerEntity>(
+      items: items,
+      hasMore: items.length == limitPageLength,
+      nextOffset: limitStart + items.length,
+    );
   }
 
   Future<CustomerEntity> fetchCustomerDetail(String id) async {
@@ -104,22 +126,58 @@ class CustomerRemoteDataSource {
     return values;
   }
 
+  Future<List<String>> fetchPriceLists() async {
+    final List<String>? cached = _freshOptions(
+      _cachedPriceLists,
+      _cachedPriceListsAt,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
+    List<String> values;
+    try {
+      values = await _fetchAllNameOptions(
+        ApiConstants.priceListPath,
+        filters: const <List<dynamic>>[
+          <dynamic>['Price List', 'selling', '=', 1],
+          <dynamic>['Price List', 'enabled', '=', 1],
+        ],
+      );
+    } catch (_) {
+      values = await _fetchAllNameOptions(ApiConstants.priceListPath);
+    }
+    _cachedPriceLists = List<String>.unmodifiable(values);
+    _cachedPriceListsAt = DateTime.now();
+    return values;
+  }
+
   Future<void> createCustomer({
     String? customerId,
     required String customerName,
     required String customerType,
     String? customerGroup,
     String? territory,
+    String? defaultPriceList,
+    String? email,
+    String? phoneNumber,
   }) async {
     final String id = (customerId ?? '').trim();
     final String normalizedGroup = (customerGroup ?? '').trim();
     final String normalizedTerritory = (territory ?? '').trim();
+    final String normalizedDefaultPriceList = (defaultPriceList ?? '').trim();
+    final String normalizedEmail = (email ?? '').trim();
+    final String normalizedPhoneNumber = (phoneNumber ?? '').trim();
     final Map<String, dynamic> payload = <String, dynamic>{
       if (id.isNotEmpty) 'name': id,
       'customer_name': customerName.trim(),
       'customer_type': customerType.trim(),
       if (normalizedGroup.isNotEmpty) 'customer_group': normalizedGroup,
       if (normalizedTerritory.isNotEmpty) 'territory': normalizedTerritory,
+      if (normalizedDefaultPriceList.isNotEmpty)
+        'default_price_list': normalizedDefaultPriceList,
+      if (normalizedEmail.isNotEmpty) 'email_id': normalizedEmail,
+      if (normalizedPhoneNumber.isNotEmpty) 'mobile_no': normalizedPhoneNumber,
     };
     await _apiClient.post(ApiConstants.customerPath, data: payload);
   }
@@ -130,14 +188,23 @@ class CustomerRemoteDataSource {
     required String customerType,
     String? customerGroup,
     String? territory,
+    String? defaultPriceList,
+    String? email,
+    String? phoneNumber,
   }) async {
     final String normalizedGroup = (customerGroup ?? '').trim();
     final String normalizedTerritory = (territory ?? '').trim();
+    final String normalizedDefaultPriceList = (defaultPriceList ?? '').trim();
+    final String normalizedEmail = (email ?? '').trim();
+    final String normalizedPhoneNumber = (phoneNumber ?? '').trim();
     final Map<String, dynamic> payload = <String, dynamic>{
       'customer_name': customerName.trim(),
       'customer_type': customerType.trim(),
-      if (normalizedGroup.isNotEmpty) 'customer_group': normalizedGroup,
-      if (normalizedTerritory.isNotEmpty) 'territory': normalizedTerritory,
+      'customer_group': normalizedGroup,
+      'territory': normalizedTerritory,
+      'default_price_list': normalizedDefaultPriceList,
+      'email_id': normalizedEmail,
+      'mobile_no': normalizedPhoneNumber,
     };
     await _apiClient.put(
       '${ApiConstants.customerPath}/${Uri.encodeComponent(id)}',
@@ -151,7 +218,10 @@ class CustomerRemoteDataSource {
     );
   }
 
-  Future<List<String>> _fetchAllNameOptions(String endpoint) async {
+  Future<List<String>> _fetchAllNameOptions(
+    String endpoint, {
+    List<List<dynamic>>? filters,
+  }) async {
     const int pageSize = 200;
     int offset = 0;
     final Set<String> values = <String>{};
@@ -164,6 +234,8 @@ class CustomerRemoteDataSource {
           'order_by': 'name asc',
           'limit_start': offset,
           'limit_page_length': pageSize,
+          if (filters != null && filters.isNotEmpty)
+            'filters': jsonEncode(filters),
         },
       );
 
@@ -203,6 +275,9 @@ class CustomerRemoteDataSource {
       customerType: (data['customer_type'] as String?) ?? '',
       customerGroup: (data['customer_group'] as String?) ?? '',
       territory: (data['territory'] as String?) ?? '',
+      defaultPriceList: (data['default_price_list'] as String?) ?? '',
+      email: (data['email_id'] as String?) ?? '',
+      phoneNumber: (data['mobile_no'] as String?) ?? '',
       creation: _toDate(data['creation']),
       modified: _toDate(data['modified']),
     );

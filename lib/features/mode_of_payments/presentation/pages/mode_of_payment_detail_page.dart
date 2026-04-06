@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/mode_of_payment_entity.dart';
 import '../controllers/mode_of_payments_controller.dart';
@@ -193,10 +193,7 @@ class ModeOfPaymentDetailPage extends ConsumerWidget {
   }
 
   String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    return DateFormat('yyyy-MM-dd HH:mm').format(value.toLocal());
+    return AppDateFormat.formatDisplayDateTime(value, fallback: '-');
   }
 }
 

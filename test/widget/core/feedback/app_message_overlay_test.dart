@@ -16,6 +16,7 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: Stack(
+              fit: StackFit.expand,
               children: const <Widget>[
                 Positioned.fill(child: SizedBox.expand()),
                 AppMessageOverlay(),
@@ -114,5 +115,29 @@ void main() {
 
     expect(cardSize.height, lessThan(220));
     expect(find.text('Server error'), findsOneWidget);
+  });
+
+  testWidgets('close icon stays vertically centered in compact banner', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await pumpOverlay(tester, container);
+
+    container.read(appMessageControllerProvider.notifier).showError(
+      'Field not permitted in query: status',
+    );
+    await tester.pumpAndSettle();
+
+    final Rect cardRect = tester.getRect(
+      find.byKey(const ValueKey<String>('app-message-card')),
+    );
+    final Rect closeRect = tester.getRect(find.byIcon(Icons.close_rounded));
+
+    expect(
+      (closeRect.center.dy - cardRect.center.dy).abs(),
+      lessThanOrEqualTo(6),
+    );
   });
 }

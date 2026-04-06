@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../domain/entities/stock_balance_entity.dart';
 import '../controllers/stock_balances_controller.dart';
 
@@ -113,10 +114,7 @@ class StockBalanceDetailPage extends ConsumerWidget {
   }
 
   String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    return DateFormat('yyyy-MM-dd HH:mm').format(value.toLocal());
+    return AppDateFormat.formatDisplayDateTime(value, fallback: '-');
   }
 
   String _formatNumber(double? value) {

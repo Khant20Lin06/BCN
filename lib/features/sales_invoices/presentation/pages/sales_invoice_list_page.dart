@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/navigation/app_navigation_config.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
@@ -13,6 +14,7 @@ import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/sales_invoices_controller.dart';
 import '../state/sales_invoices_state.dart';
+import '../utils/sales_invoice_print_actions.dart';
 
 class SalesInvoiceListPage extends ConsumerStatefulWidget {
   const SalesInvoiceListPage({super.key});
@@ -23,12 +25,10 @@ class SalesInvoiceListPage extends ConsumerStatefulWidget {
 }
 
 class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
-  static const int _pageSize = 10;
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
   DoctypeLiveRefreshBinding? _liveRefreshBinding;
-  int _visibleCount = _pageSize;
-  bool _isLoadingMore = false;
+  bool _idlePrefetchScheduled = false;
 
   @override
   void initState() {
@@ -37,6 +37,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     _scrollController = ScrollController()..addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(salesInvoicesControllerProvider.notifier).loadSalesInvoices();
+      _scheduleIdleItemPrefetch();
       _liveRefreshBinding = DoctypeLiveRefreshBinding(
         ref: ref,
         session: ref.read(authControllerProvider).session,
@@ -51,6 +52,21 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
         },
       );
       unawaited(_liveRefreshBinding?.attach());
+    });
+  }
+
+  void _scheduleIdleItemPrefetch() {
+    if (_idlePrefetchScheduled) {
+      return;
+    }
+    _idlePrefetchScheduled = true;
+    Future<void>.delayed(const Duration(milliseconds: 900), () async {
+      if (!mounted) {
+        return;
+      }
+      await ref
+          .read(salesInvoicesControllerProvider.notifier)
+          .prefetchItemOptions();
     });
   }
 
@@ -74,21 +90,9 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
   }
 
   Future<void> _loadMore() async {
-    if (_isLoadingMore) {
-      return;
-    }
-    final int totalCount = ref.read(salesInvoicesControllerProvider).salesInvoices.length;
-    if (_visibleCount >= totalCount) {
-      return;
-    }
-    _isLoadingMore = true;
-    try {
-      setState(() {
-        _visibleCount += _pageSize;
-      });
-    } finally {
-      _isLoadingMore = false;
-    }
+    await ref
+        .read(salesInvoicesControllerProvider.notifier)
+        .loadMoreSalesInvoices();
   }
 
   @override
@@ -134,6 +138,11 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
       AppModule.salesInvoices,
       PermissionAction.amend,
     );
+    final bool canPrintInvoice = AppPermissionResolver.can(
+      session,
+      AppModule.salesInvoices,
+      PermissionAction.print,
+    );
 
     return Column(
       children: <Widget>[
@@ -156,7 +165,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
               ),
               if (canCreate)
                 FilledButton.icon(
-                  onPressed: () => context.push('/sales-invoices/new'),
+                  onPressed: () => context.go(AppNavigationConfig.posRoute),
                   icon: const Icon(Icons.add_rounded),
                   label: const Text('Add'),
                 ),
@@ -168,9 +177,6 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: (String value) {
-              setState(() {
-                _visibleCount = _pageSize;
-              });
               controller.onSearchChanged(value);
             },
           ),
@@ -187,6 +193,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
             canSubmit: canSubmitInvoice,
             canCancel: canCancelInvoice,
             canAmend: canAmendInvoice,
+            canPrint: canPrintInvoice,
           ),
         ),
       ],
@@ -203,6 +210,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     required bool canSubmit,
     required bool canCancel,
     required bool canAmend,
+    required bool canPrint,
   }) {
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
@@ -247,16 +255,12 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
       );
     }
 
-    final List<SalesInvoiceEntity> pageItems = state.salesInvoices
-        .take(_visibleCount)
-        .toList(growable: false);
+    final List<SalesInvoiceEntity> pageItems = state.salesInvoices;
 
     return RefreshIndicator(
       onRefresh: () async {
-        setState(() {
-          _visibleCount = _pageSize;
-        });
         await controller.loadSalesInvoices();
+        _scheduleIdleItemPrefetch();
       },
       child: ListView(
         controller: _scrollController,
@@ -286,8 +290,11 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
                         canDelete: canDelete && invoice.canDeleteDirectly,
                         canSubmit: canSubmit && invoice.isDraft,
                         canCancel: canCancel && invoice.isSubmitted,
+                        canReturn:
+                            canCreate && invoice.canCreateReturn,
                         canAmend:
                             canCreate && canAmend && invoice.isCancelled,
+                        canPrint: canPrint,
                         onTap: canRead
                             ? () => context.push(
                                 '/sales-invoices/${Uri.encodeComponent(invoice.id)}',
@@ -303,8 +310,11 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
                           canDelete: canDelete && invoice.canDeleteDirectly,
                           canSubmit: canSubmit && invoice.isDraft,
                           canCancel: canCancel && invoice.isSubmitted,
+                          canReturn:
+                              canCreate && invoice.canCreateReturn,
                           canAmend:
                               canCreate && canAmend && invoice.isCancelled,
+                          canPrint: canPrint,
                         ),
                       ),
                       if (index != pageItems.length - 1)
@@ -321,6 +331,11 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
               ],
             ),
           ),
+          if (state.isLoadingMore)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
         ],
       ),
     );
@@ -336,7 +351,9 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     required bool canDelete,
     required bool canSubmit,
     required bool canCancel,
+    required bool canReturn,
     required bool canAmend,
+    required bool canPrint,
   }) async {
     switch (action) {
       case 'view':
@@ -363,7 +380,23 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
         return;
       case 'amend':
         if (canCreate && canAmend) {
-          context.push('/sales-invoices/new', extra: invoice.id);
+          context.push(
+            '/sales-invoices/new',
+            extra: <String, String>{'amendedFromInvoiceId': invoice.id},
+          );
+        }
+        return;
+      case 'return':
+        if (canCreate && canReturn) {
+          context.push(
+            AppNavigationConfig.posRoute,
+            extra: <String, String>{'returnAgainstInvoiceId': invoice.id},
+          );
+        }
+        return;
+      case 'print':
+        if (canPrint) {
+          await _printInvoice(context, invoice.id);
         }
         return;
       case 'delete':
@@ -421,6 +454,14 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     } else {
       context.showAppFailure(failure);
     }
+  }
+
+  Future<void> _printInvoice(BuildContext context, String salesInvoiceId) {
+    return showSalesInvoicePrintActionsForId(
+      context,
+      ref,
+      salesInvoiceId: salesInvoiceId,
+    );
   }
 
   Future<void> _confirmSubmit(
@@ -558,7 +599,9 @@ class _SalesInvoiceListRow extends StatelessWidget {
     required this.canDelete,
     required this.canSubmit,
     required this.canCancel,
+    required this.canReturn,
     required this.canAmend,
+    required this.canPrint,
     required this.onAction,
     this.onTap,
   });
@@ -569,7 +612,9 @@ class _SalesInvoiceListRow extends StatelessWidget {
   final bool canDelete;
   final bool canSubmit;
   final bool canCancel;
+  final bool canReturn;
   final bool canAmend;
+  final bool canPrint;
   final VoidCallback? onTap;
   final ValueChanged<String> onAction;
 
@@ -651,7 +696,9 @@ class _SalesInvoiceListRow extends StatelessWidget {
                 canDelete: canDelete,
                 canSubmit: canSubmit,
                 canCancel: canCancel,
+                canReturn: canReturn,
                 canAmend: canAmend,
+                canPrint: canPrint,
                 onAction: onAction,
               ),
             ),
@@ -669,7 +716,9 @@ class _SalesInvoiceActionButton extends StatelessWidget {
     required this.canDelete,
     required this.canSubmit,
     required this.canCancel,
+    required this.canReturn,
     required this.canAmend,
+    required this.canPrint,
     required this.onAction,
   });
 
@@ -678,7 +727,9 @@ class _SalesInvoiceActionButton extends StatelessWidget {
   final bool canDelete;
   final bool canSubmit;
   final bool canCancel;
+  final bool canReturn;
   final bool canAmend;
+  final bool canPrint;
   final ValueChanged<String> onAction;
 
   @override
@@ -702,6 +753,16 @@ class _SalesInvoiceActionButton extends StatelessWidget {
     if (canCancel) {
       entries.add(
         const PopupMenuItem<String>(value: 'cancel', child: Text('Cancel')),
+      );
+    }
+    if (canReturn) {
+      entries.add(
+        const PopupMenuItem<String>(value: 'return', child: Text('Return')),
+      );
+    }
+    if (canPrint) {
+      entries.add(
+        const PopupMenuItem<String>(value: 'print', child: Text('Print')),
       );
     }
     if (canAmend) {
@@ -770,6 +831,12 @@ class _SalesInvoiceStatusChip extends StatelessWidget {
       return const _StatusTone(
         background: Color(0xFFFBE4E2),
         foreground: Color(0xFFB03A2E),
+      );
+    }
+    if (normalized.contains('return')) {
+      return const _StatusTone(
+        background: Color(0xFFE5EEFF),
+        foreground: Color(0xFF244B9A),
       );
     }
     if (normalized.contains('unpaid') || normalized.contains('pending')) {

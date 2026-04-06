@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,8 +7,12 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../items/presentation/pages/item_scan_page.dart';
 import '../../../items/presentation/widgets/search_field.dart';
+import '../../../reports/presentation/widgets/report_empty_state.dart';
 import '../../domain/entities/stock_balance_entity.dart';
 import '../controllers/stock_balances_controller.dart';
 import '../state/stock_balances_state.dart';
@@ -23,20 +29,93 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
   static final NumberFormat _quantityFormat = NumberFormat('#,##0.##');
 
   late final TextEditingController _searchController;
+  late final ScrollController _scrollController;
+  DoctypeLiveRefreshBinding? _liveRefreshBinding;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
+    _scrollController = ScrollController()..addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(stockBalancesControllerProvider.notifier).loadStockBalances();
+      _liveRefreshBinding = DoctypeLiveRefreshBinding(
+        ref: ref,
+        session: ref.read(authControllerProvider).session,
+        doctype: 'Bin',
+        onRefresh: () async {
+          if (!mounted) {
+            return;
+          }
+          await ref
+              .read(stockBalancesControllerProvider.notifier)
+              .loadStockBalances();
+        },
+      );
+      unawaited(_liveRefreshBinding?.attach());
     });
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScroll);
+    _liveRefreshBinding?.dispose();
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _handleScroll() {
+    if (!_scrollController.hasClients) {
+      return;
+    }
+    final double threshold = _scrollController.position.maxScrollExtent - 160;
+    if (_scrollController.position.pixels >= threshold) {
+      ref
+          .read(stockBalancesControllerProvider.notifier)
+          .loadMoreStockBalances();
+    }
+  }
+
+  Future<void> _scanBarcodeOrQr() async {
+    final String? code = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const ItemScanPage()),
+    );
+    if (!mounted || code == null || code.trim().isEmpty) {
+      return;
+    }
+
+    final String normalized = code.trim();
+    final StockBalancesController controller = ref.read(
+      stockBalancesControllerProvider.notifier,
+    );
+    final StockBalanceEntity? matched = await controller
+        .findFirstStockBalanceForBarcodeOrItem(normalized);
+    if (!mounted) {
+      return;
+    }
+
+    if (matched == null) {
+      _searchController.text = normalized;
+      controller.onSearchChanged(normalized);
+      context.showAppError('No stock item found for barcode $normalized.');
+      return;
+    }
+
+    _searchController.text = matched.itemCode;
+    controller.onSearchChanged(matched.itemCode);
+
+    final session = ref.read(authControllerProvider).session;
+    final bool canRead = AppPermissionResolver.can(
+      session,
+      AppModule.stockBalances,
+      PermissionAction.read,
+    );
+    if (!canRead) {
+      return;
+    }
+
+    context.push('/stock-balances/${Uri.encodeComponent(matched.id)}');
   }
 
   @override
@@ -98,10 +177,21 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
   }
 
   Widget _buildFilterSection(StockBalancesController controller) {
-    return SearchField(
-      controller: _searchController,
-      onChanged: controller.onSearchChanged,
-      hintText: 'Search by Item Code, Item Name, Warehouse',
+    return Row(
+      children: <Widget>[
+        IconButton(
+          onPressed: _scanBarcodeOrQr,
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          tooltip: 'Scan Barcode / QR',
+        ),
+        Expanded(
+          child: SearchField(
+            controller: _searchController,
+            onChanged: controller.onSearchChanged,
+            hintText: 'Search by Item Code, Item Name, Barcode, Warehouse',
+          ),
+        ),
+      ],
     );
   }
 
@@ -118,18 +208,17 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
 
     if (state.status == StockBalancesStatus.loading &&
         state.stockBalances.isEmpty) {
-      return _buildScrollableMessage(
-        context,
-        const CircularProgressIndicator(),
+      return ReportEmptyState(
         onRefresh: controller.loadStockBalances,
+        child: const CircularProgressIndicator(),
       );
     }
 
     if (state.status == StockBalancesStatus.error &&
         state.stockBalances.isEmpty) {
-      return _buildScrollableMessage(
-        context,
-        AppLoadErrorReporter(
+      return ReportEmptyState(
+        onRefresh: controller.loadStockBalances,
+        child: AppLoadErrorReporter(
           message: state.errorMessage ?? 'Failed to load stock balances',
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -143,42 +232,50 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
             ],
           ),
         ),
-        onRefresh: controller.loadStockBalances,
       );
     }
 
     if (state.stockBalances.isEmpty) {
-      return _buildScrollableMessage(
-        context,
-        const Text('No stock balances found.'),
+      return ReportEmptyState(
         onRefresh: controller.loadStockBalances,
+        child: const Text('No stock balances found.'),
       );
     }
 
     if (filteredStockBalances.isEmpty) {
-      return _buildScrollableMessage(
-        context,
-        const Text('No stock balances match the current filters.'),
+      return ReportEmptyState(
         onRefresh: controller.loadStockBalances,
+        child: const Text('No stock balances match the current filters.'),
       );
     }
 
     return RefreshIndicator(
       onRefresh: controller.loadStockBalances,
       child: ListView.builder(
+        controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-        itemCount: filteredStockBalances.length + 1,
+        itemCount:
+            filteredStockBalances.length +
+            1 +
+            (state.isLoadingMore ? 1 : 0),
         itemBuilder: (BuildContext context, int index) {
           if (index == 0) {
+            final BcnThemePalette palette = Theme.of(context).bcnPalette;
             return Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: _TableHeader(
-                headerBackground: Theme.of(context).colorScheme.secondaryContainer,
-                headerForeground: Theme.of(
-                  context,
-                ).colorScheme.onSecondaryContainer,
+                headerBackground: palette.tableHeader,
+                headerForeground: palette.onTableHeader,
               ),
+            );
+          }
+
+          if (state.isLoadingMore &&
+              index == filteredStockBalances.length + 1) {
+            return const Padding(
+              padding: EdgeInsets.only(top: 16, bottom: 4),
+              child: Center(child: CircularProgressIndicator()),
             );
           }
 
@@ -197,24 +294,6 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
             onAction: (String action) => _onAction(context, action, stock),
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildScrollableMessage(
-    BuildContext context,
-    Widget child, {
-    required Future<void> Function() onRefresh,
-  }) {
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(24),
-        children: <Widget>[
-          const SizedBox(height: 90),
-          Center(child: child),
-        ],
       ),
     );
   }

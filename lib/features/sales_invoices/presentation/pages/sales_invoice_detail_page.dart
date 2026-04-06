@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../app/navigation/app_navigation_config.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/sales_invoices_controller.dart';
+import '../utils/sales_invoice_print_actions.dart';
 
 class SalesInvoiceDetailPage extends ConsumerStatefulWidget {
   const SalesInvoiceDetailPage({super.key, required this.salesInvoiceId});
@@ -108,6 +110,16 @@ class _SalesInvoiceDetailPageState
       AppModule.salesInvoices,
       PermissionAction.amend,
     );
+    final bool canPrintInvoice = AppPermissionResolver.can(
+      session,
+      AppModule.salesInvoices,
+      PermissionAction.print,
+    );
+    final bool canCreateReturn = AppPermissionResolver.can(
+      session,
+      AppModule.salesInvoices,
+      PermissionAction.create,
+    );
 
     final AsyncValue<SalesInvoiceEntity> invoiceAsync = ref.watch(
       salesInvoiceDetailProvider(widget.salesInvoiceId),
@@ -156,6 +168,19 @@ class _SalesInvoiceDetailPageState
                       ),
                     ),
                   ),
+                  if (canPrintInvoice)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: OutlinedButton.icon(
+                        onPressed: () => showSalesInvoicePrintActions(
+                          context,
+                          ref,
+                          invoice: invoice,
+                        ),
+                        icon: const Icon(Icons.print_outlined),
+                        label: const Text('Print'),
+                      ),
+                    ),
                   if (canWrite && invoice.isDraft)
                     FilledButton.tonalIcon(
                       onPressed: () async {
@@ -231,6 +256,18 @@ class _SalesInvoiceDetailPageState
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
+                      label: 'Return (Credit Note)',
+                      value: invoice.isReturn ? 'Yes' : 'No',
+                    ),
+                    if (invoice.returnAgainst.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ReadOnlyField(
+                        label: 'Return Against',
+                        value: invoice.returnAgainst,
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    _ReadOnlyField(
                       label: 'Payment Amount',
                       value: invoice.paymentAmount == null
                           ? '-'
@@ -260,6 +297,21 @@ class _SalesInvoiceDetailPageState
                       value: _formatDateTime(invoice.modified),
                     ),
                     const SizedBox(height: 20),
+                    if (canPrintInvoice) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => showSalesInvoicePrintActions(
+                            context,
+                            ref,
+                            invoice: invoice,
+                          ),
+                          icon: const Icon(Icons.print_outlined),
+                          label: const Text('Print Sales Invoice'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     if (invoice.isDraft && canSubmitInvoice) ...<Widget>[
                       SizedBox(
                         width: double.infinity,
@@ -284,6 +336,24 @@ class _SalesInvoiceDetailPageState
                       ),
                       const SizedBox(height: 12),
                     ],
+                    if (invoice.isSubmitted &&
+                        invoice.canCreateReturn &&
+                        canCreateReturn) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () => context.push(
+                            AppNavigationConfig.posRoute,
+                            extra: <String, String>{
+                              'returnAgainstInvoiceId': invoice.id,
+                            },
+                          ),
+                          icon: const Icon(Icons.assignment_return_rounded),
+                          label: const Text('Create Return Invoice'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     if (invoice.isCancelled &&
                         canCreate &&
                         canAmendInvoice) ...<Widget>[
@@ -292,7 +362,9 @@ class _SalesInvoiceDetailPageState
                         child: FilledButton.tonalIcon(
                           onPressed: () => context.push(
                             '/sales-invoices/new',
-                            extra: invoice.id,
+                            extra: <String, String>{
+                              'amendedFromInvoiceId': invoice.id,
+                            },
                           ),
                           icon: const Icon(Icons.copy_all_outlined),
                           label: const Text('Amend Sales Invoice'),
@@ -473,17 +545,11 @@ class _SalesInvoiceDetailPageState
   }
 
   String _formatDate(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    return DateFormat('yyyy-MM-dd').format(value.toLocal());
+    return AppDateFormat.formatDisplayDate(value, fallback: '-');
   }
 
   String _formatDateTime(DateTime? value) {
-    if (value == null) {
-      return '-';
-    }
-    return DateFormat('yyyy-MM-dd HH:mm').format(value.toLocal());
+    return AppDateFormat.formatDisplayDateTime(value, fallback: '-');
   }
 }
 
@@ -527,6 +593,17 @@ class _SalesInvoiceLineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final String batchNo = line.batchNo.trim();
+    final String serialNo = line.serialNo.trim();
+    final String expiryDate = line.expiryDate == null
+        ? ''
+        : AppDateFormat.formatDisplayDate(line.expiryDate);
+    final String uom = line.uom.trim();
+    final bool hasTrackingDetails =
+        batchNo.isNotEmpty ||
+        serialNo.isNotEmpty ||
+        expiryDate.isNotEmpty ||
+        uom.isNotEmpty;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -542,37 +619,86 @@ class _SalesInvoiceLineCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  line.itemCode,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            line.itemCode,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Qty ${NumberDisplay.decimal(line.qty)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.secondaryContainer.withValues(
+                          alpha: 0.7,
+                        ),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        NumberDisplay.amount(line.rate),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Qty ${NumberDisplay.decimal(line.qty)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                if (hasTrackingDetails) ...<Widget>[
+                  const SizedBox(height: 10),
+                  if (uom.isNotEmpty)
+                    Text(
+                      'UOM $uom',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  if (batchNo.isNotEmpty)
+                    Text(
+                      'Batch No $batchNo',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  if (serialNo.isNotEmpty)
+                    Text(
+                      'Serial No $serialNo',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  if (expiryDate.isNotEmpty)
+                    Text(
+                      'Expiry Date $expiryDate',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
               ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.secondaryContainer.withValues(
-                alpha: 0.7,
-              ),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              NumberDisplay.amount(line.rate),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSecondaryContainer,
-                fontWeight: FontWeight.w800,
-              ),
             ),
           ),
         ],

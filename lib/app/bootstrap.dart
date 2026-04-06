@@ -1,12 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
+import '../core/storage/secure_storage_service.dart';
+import '../core/utils/app_date_format.dart';
 import 'app.dart';
 
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppDateFormat.initialize(
+    const SecureStorageService(FlutterSecureStorage()),
+  );
 
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);

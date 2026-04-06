@@ -206,7 +206,7 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
                               ),
                             ),
                           const AppFieldLabel(label: 'Warehouse Name *'),
-                          TextFormField(
+                          AppHoverClearTextFormField(
                             controller: _warehouseNameController,
                             decoration: const InputDecoration(
                               hintText: 'Stores',
@@ -241,7 +241,7 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
                               },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _companyController,
                               readOnly: widget.isEdit,
                               decoration: InputDecoration(
@@ -272,7 +272,7 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
                                     },
                             )
                           else
-                            TextFormField(
+                            AppHoverClearTextFormField(
                               controller: _parentWarehouseController,
                               decoration: const InputDecoration(
                                 hintText: 'Parent warehouse',

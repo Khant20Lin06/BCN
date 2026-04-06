@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/utils/app_date_format.dart';
+import '../../../../core/widgets/app_form_components.dart';
+
+class ReportFilterPanel extends StatelessWidget {
+  const ReportFilterPanel({
+    super.key,
+    required this.showCompany,
+    required this.showDate,
+    required this.showFromDate,
+    required this.showToDate,
+    required this.companyController,
+    required this.companyOptions,
+    this.dateController,
+    this.fromDateController,
+    this.toDateController,
+    required this.onCompanySelected,
+    this.onDateTap,
+    this.onFromDateTap,
+    this.onToDateTap,
+  });
+
+  final bool showCompany;
+  final bool showDate;
+  final bool showFromDate;
+  final bool showToDate;
+  final TextEditingController companyController;
+  final List<String> companyOptions;
+  final TextEditingController? dateController;
+  final TextEditingController? fromDateController;
+  final TextEditingController? toDateController;
+  final ValueChanged<String> onCompanySelected;
+  final VoidCallback? onDateTap;
+  final VoidCallback? onFromDateTap;
+  final VoidCallback? onToDateTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      child: Column(
+        children: <Widget>[
+          if (showCompany) ...<Widget>[
+            AppSearchableMenuField(
+              controller: companyController,
+              hintText: 'Company',
+              options: companyOptions,
+              onSelected: (String? value) => onCompanySelected(value ?? ''),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (showDate) ...<Widget>[
+            _ReportDateField(
+              controller: dateController!,
+              label: 'Date',
+              onTap: onDateTap!,
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (showFromDate || showToDate)
+            Row(
+              children: <Widget>[
+                if (showFromDate)
+                  Expanded(
+                    child: _ReportDateField(
+                      controller: fromDateController!,
+                      label: 'From Date',
+                      onTap: onFromDateTap!,
+                    ),
+                  ),
+                if (showFromDate && showToDate)
+                  const SizedBox(width: 10),
+                if (showToDate)
+                  Expanded(
+                    child: _ReportDateField(
+                      controller: toDateController!,
+                      label: 'To Date',
+                      onTap: onToDateTap!,
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReportDateField extends StatelessWidget {
+  const _ReportDateField({
+    required this.controller,
+    required this.label,
+    required this.onTap,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppHoverClearTextField(
+      controller: controller,
+      readOnly: true,
+      onTap: onTap,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: AppDateFormat.currentFrappeDateFormat,
+        suffixIcon: const Icon(Icons.calendar_today_outlined),
+      ),
+    );
+  }
+}
