@@ -161,6 +161,37 @@ void main() {
       expect(loaded.serverInvoiceId, isEmpty);
     });
 
+    test('return_open submission state round-trip preserves return source invoice', () async {
+      const String userKey = testPosUserKey;
+
+      await dataSource.saveCheckoutInfo(
+        userKey: userKey,
+        draft: buildCheckoutDraft(
+          customer: 'Walk In',
+          warehouse: 'Stores - BT',
+          returnAgainstInvoiceId: 'ACC-SINV-2026-0009',
+          status: PosCheckoutStatus.returnOpen,
+        ),
+      );
+      await dataSource.saveSubmissionState(
+        userKey: userKey,
+        draft: buildCheckoutDraft(
+          customer: 'Walk In',
+          warehouse: 'Stores - BT',
+          returnAgainstInvoiceId: 'ACC-SINV-2026-0009',
+          status: PosCheckoutStatus.returnOpen,
+        ),
+      );
+
+      final PosCheckoutDraft loaded = await dataSource.loadOpenCartDraft(
+        userKey: userKey,
+      );
+      expect(loaded.status, PosCheckoutStatus.returnOpen);
+      expect(loaded.returnAgainstInvoiceId, 'ACC-SINV-2026-0009');
+      expect(loaded.serverInvoiceId, isEmpty);
+      expect(loaded.isReturnMode, isTrue);
+    });
+
     test('deleteOpenCartEntry removes only the targeted line', () async {
       await dataSource.upsertOpenCartEntry(
         userKey: testPosUserKey,

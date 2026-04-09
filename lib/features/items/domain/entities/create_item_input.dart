@@ -5,6 +5,7 @@ class CreateItemInput {
     this.itemCode,
     required this.itemName,
     required this.itemGroup,
+    this.brand,
     required this.stockUom,
     this.barcode,
     this.image,
@@ -26,6 +27,7 @@ class CreateItemInput {
   final String? itemCode;
   final String itemName;
   final String itemGroup;
+  final String? brand;
   final String stockUom;
   final String? barcode;
   final String? image;

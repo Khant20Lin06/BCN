@@ -29,5 +29,7 @@ abstract class ItemRepository {
 
   Future<Either<Failure, List<String>>> getItemGroups();
 
+  Future<Either<Failure, List<String>>> getBrands();
+
   Future<Either<Failure, List<String>>> getUoms();
 }

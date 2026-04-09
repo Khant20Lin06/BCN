@@ -99,11 +99,6 @@ class PopCheckoutFlowController {
       cartEntries,
       warehouse: checkoutDraft.warehouse,
     );
-    final Failure? batchFailure = await _purchaseInvoicesController
-        .ensureBatchesExistForLines(lines);
-    if (batchFailure != null) {
-      return PopCheckoutFlowResult.failure(batchFailure);
-    }
     final PurchaseInvoiceCreateResult createResult =
         await _purchaseInvoicesController.createPurchaseInvoiceAndReturnId(
           supplier: checkoutDraft.supplier,
@@ -195,10 +190,6 @@ class PopCheckoutFlowController {
     return cartEntries
         .map(
           (PopCartEntry entry) {
-            final bool supportsBatchTracking =
-                entry.item.hasBatchNo ||
-                entry.item.createNewBatch ||
-                entry.item.hasExpiryDate;
             return PurchaseInvoiceLineInput(
               itemId: entry.item.id.trim(),
               itemCode: entry.item.itemCode.trim(),
@@ -207,11 +198,9 @@ class PopCheckoutFlowController {
               conversionFactor: entry.conversionFactor,
               rate: entry.rate,
               warehouse: normalizedWarehouse,
-              batchNo: supportsBatchTracking ? entry.batchNo.trim() : '',
+              batchNo: '',
               serialNo: entry.serialNo.trim(),
-              expiryDate: supportsBatchTracking && entry.expiryDate.trim().isNotEmpty
-                  ? entry.expiryDate.trim()
-                  : null,
+              expiryDate: null,
             );
           },
         )

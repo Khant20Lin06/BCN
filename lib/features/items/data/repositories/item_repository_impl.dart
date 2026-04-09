@@ -172,6 +172,16 @@ class ItemRepositoryImpl implements ItemRepository {
   }
 
   @override
+  Future<Either<Failure, List<String>>> getBrands() async {
+    try {
+      final List<String> brands = await _remoteDataSource.fetchBrands();
+      return Right<Failure, List<String>>(brands);
+    } catch (error) {
+      return Left<Failure, List<String>>(mapExceptionToFailure(error));
+    }
+  }
+
+  @override
   Future<Either<Failure, List<String>>> getUoms() async {
     try {
       final List<String> uoms = await _remoteDataSource.fetchUoms();

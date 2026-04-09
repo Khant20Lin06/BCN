@@ -10,6 +10,10 @@ class RoleNavigationPolicy {
   }
 
   static String firstAllowedHome(SessionEntity? session) {
+    if (_canRead(session, AppModule.items)) {
+      return AppNavigationConfig.itemsRoute;
+    }
+
     if (canOpenPos(session)) {
       return AppNavigationConfig.posRoute;
     }

@@ -24,7 +24,8 @@ class PosInformationSheet extends ConsumerStatefulWidget {
   final String submitLabel;
 
   @override
-  ConsumerState<PosInformationSheet> createState() => _PosInformationSheetState();
+  ConsumerState<PosInformationSheet> createState() =>
+      _PosInformationSheetState();
 }
 
 class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
@@ -44,6 +45,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
   bool _loadingWarehouses = true;
   bool _loadingPriceLists = true;
   bool _loadingCustomerDetails = false;
+  bool _submitting = false;
   bool _priceListSeededFromPosProfile = false;
   String _posProfilePriceList = '';
   int _customerPrefillRequestId = 0;
@@ -138,7 +140,9 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
                   onSelected: (String? value) {
                     setState(() {
                       final String normalized = (value ?? '').trim();
-                      _selectedCustomer = normalized.isEmpty ? null : normalized;
+                      _selectedCustomer = normalized.isEmpty
+                          ? null
+                          : normalized;
                     });
                     final String normalized = (value ?? '').trim();
                     if (normalized.isEmpty) {
@@ -251,18 +255,21 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: (_loadingCustomers || _loadingWarehouses)
-                          || _loadingPriceLists
-                          || _loadingCustomerDetails
-                      ? null
-                      : _submit,
+                  key: const ValueKey<String>('pos-info-submit-button'),
+                  onPressed: (_formBusy || _submitting) ? null : _submit,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  child: Text(widget.submitLabel),
+                  child: _submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2.2),
+                        )
+                      : Text(widget.submitLabel),
                 ),
               ),
             ],
@@ -327,18 +334,19 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
           results[2] as List<String>? ?? const <String>[];
       final List<String> priceListOptions =
           results[3] as List<String>? ?? const <String>[];
-      final String seededCustomer =
-          (posProfile?.customer as String? ?? '').trim();
-      final String seededPriceList =
-          (posProfile?.priceList as String? ?? '').trim();
+      final String seededCustomer = (posProfile?.customer as String? ?? '')
+          .trim();
+      final String seededPriceList = (posProfile?.priceList as String? ?? '')
+          .trim();
       setState(() {
-        if ((_selectedCustomer ?? '').trim().isEmpty && seededCustomer.isNotEmpty) {
+        if ((_selectedCustomer ?? '').trim().isEmpty &&
+            seededCustomer.isNotEmpty) {
           _selectedCustomer = seededCustomer;
         }
         _posProfilePriceList = seededPriceList;
         if (_warehouseController.text.trim().isEmpty) {
-          _warehouseController.text =
-              (posProfile?.warehouse as String? ?? '').trim();
+          _warehouseController.text = (posProfile?.warehouse as String? ?? '')
+              .trim();
         }
         if (_priceListController.text.trim().isEmpty) {
           _priceListController.text = seededPriceList;
@@ -420,10 +428,8 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
     }
     return options
         .map(
-          (SalesInvoiceCustomerOption option) => AppMenuEntry(
-            value: option.value,
-            label: option.label,
-          ),
+          (SalesInvoiceCustomerOption option) =>
+              AppMenuEntry(value: option.value, label: option.label),
         )
         .toList(growable: false);
   }
@@ -565,6 +571,9 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) {
+      return;
+    }
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -576,18 +585,27 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
       phoneNumber: _phoneNumberController.text.trim(),
       date: _dateController.text.trim(),
     );
-    await ref.read(posCheckoutDraftProvider.notifier).saveInfo(
-      customer: updatedDraft.customer,
-      warehouse: updatedDraft.warehouse,
-      priceList: updatedDraft.priceList,
-      email: updatedDraft.email,
-      phoneNumber: updatedDraft.phoneNumber,
-      date: updatedDraft.date,
-    );
-    if (!mounted) {
-      return;
+    setState(() => _submitting = true);
+    try {
+      await ref
+          .read(posCheckoutDraftProvider.notifier)
+          .saveInfo(
+            customer: updatedDraft.customer,
+            warehouse: updatedDraft.warehouse,
+            priceList: updatedDraft.priceList,
+            email: updatedDraft.email,
+            phoneNumber: updatedDraft.phoneNumber,
+            date: updatedDraft.date,
+          );
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop(updatedDraft);
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
     }
-    Navigator.of(context).pop(updatedDraft);
   }
 
   String? _validateEmail(String? value) {
@@ -595,9 +613,9 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
     if (normalized.isEmpty) {
       return null;
     }
-    final bool isValid = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(
-      normalized,
-    );
+    final bool isValid = RegExp(
+      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+    ).hasMatch(normalized);
     if (!isValid) {
       return 'Enter a valid email address';
     }
@@ -610,4 +628,10 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
     final String day = value.day.toString().padLeft(2, '0');
     return '$year-$month-$day';
   }
+
+  bool get _formBusy =>
+      _loadingCustomers ||
+      _loadingWarehouses ||
+      _loadingPriceLists ||
+      _loadingCustomerDetails;
 }

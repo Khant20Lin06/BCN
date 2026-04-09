@@ -26,7 +26,7 @@ class PopCartLineTile extends StatelessWidget {
     final String imageUrl = _resolveImageUrl(entry.item.image);
     final String priceText = NumberDisplay.amount(entry.rate);
     final String subtotalText = NumberDisplay.amount(entry.total);
-    final String expiryDisplay = AppDateFormat.formatDisplayDate(
+    final String expiryDisplay = AppDateFormat.formatServerDate(
       AppDateFormat.parseFlexibleDate(entry.expiryDate),
     );
     final List<String> meta = <String>[

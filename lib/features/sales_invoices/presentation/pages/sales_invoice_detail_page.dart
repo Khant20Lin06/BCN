@@ -343,7 +343,7 @@ class _SalesInvoiceDetailPageState
                         width: double.infinity,
                         child: FilledButton.tonalIcon(
                           onPressed: () => context.push(
-                            AppNavigationConfig.posRoute,
+                            AppNavigationConfig.posCartRoute,
                             extra: <String, String>{
                               'returnAgainstInvoiceId': invoice.id,
                             },

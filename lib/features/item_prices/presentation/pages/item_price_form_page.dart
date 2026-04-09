@@ -95,7 +95,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     String? errorMessage;
 
     try {
-      itemOptions = await controller.fetchItemOptions();
+      itemOptions = await controller.fetchInitialItemOptions();
     } catch (_) {
       itemOptions = const <ItemPriceItemOption>[];
     }
@@ -352,6 +352,36 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     }
   }
 
+  Future<List<AppMenuEntry>> _searchItemEntries(String query) async {
+    final ItemPricesController controller = ref.read(
+      itemPricesControllerProvider.notifier,
+    );
+    try {
+      final List<ItemPriceItemOption> options = query.trim().isEmpty
+          ? await controller.fetchInitialItemOptions()
+          : await controller.fetchItemOptions(query: query);
+      if (!mounted) {
+        return const <AppMenuEntry>[];
+      }
+      setState(() {
+        _itemOptions = _mergeItemOptions(
+          options,
+          _itemCodeController.text.trim(),
+          _nameController.text.trim(),
+          _uomController.text.trim(),
+        );
+      });
+      return options
+          .map(
+            (ItemPriceItemOption option) =>
+                AppMenuEntry(value: option.value, label: option.label),
+          )
+          .toList(growable: false);
+    } catch (_) {
+      return const <AppMenuEntry>[];
+    }
+  }
+
   Future<void> _pickValidFromDate() async {
     final DateTime now = DateTime.now();
     final DateTime initial =
@@ -486,13 +516,14 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                 hintText: 'Item code',
                               ),
                             )
-                          else if (_itemOptions.isNotEmpty)
+                          else
                             AppSearchableValueField(
                               key: ValueKey<String>(
                                 'item-${_selectedItemCode ?? ''}-${_itemOptions.length}',
                               ),
                               value: _selectedItemCode,
                               hintText: 'Select item',
+                              search: _searchItemEntries,
                               entries: _itemOptions
                                   .map(
                                     (ItemPriceItemOption option) => AppMenuEntry(
@@ -547,19 +578,6 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                         );
                                       }
                                     },
-                              validator: (String? value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Item code is required';
-                                }
-                                return null;
-                              },
-                            )
-                          else
-                            AppHoverClearTextFormField(
-                              controller: _itemCodeController,
-                              decoration: const InputDecoration(
-                                hintText: 'Item code',
-                              ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
                                   return 'Item code is required';

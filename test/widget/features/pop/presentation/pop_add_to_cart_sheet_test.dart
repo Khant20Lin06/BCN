@@ -5,7 +5,6 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:frappe_mobile_item_app/core/utils/app_date_format.dart';
 import 'package:frappe_mobile_item_app/features/items/domain/entities/item_transaction_meta.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_batch_option.dart';
 import 'package:frappe_mobile_item_app/features/items/domain/entities/item_uom_row.dart';
 import 'package:frappe_mobile_item_app/features/pop/data/datasources/pop_local_ds.dart';
 import 'package:frappe_mobile_item_app/features/pop/domain/entities/pop_models.dart';
@@ -52,9 +51,7 @@ void main() {
       ],
       child: MaterialApp(
         home: Scaffold(
-          body: PopAddToCartSheet(
-            item: item,
-          ),
+          body: PopAddToCartSheet(item: item),
         ),
       ),
     );
@@ -87,21 +84,12 @@ void main() {
         hasBatchNo: true,
         createNewBatch: true,
         hasSerialNo: false,
-        hasExpiryDate: false,
+        hasExpiryDate: true,
       ),
     );
     when(
       () => purchaseInvoicesController.fetchSuggestedRate('IT-677'),
     ).thenAnswer((_) async => 3500);
-    when(
-      () => purchaseInvoicesController.fetchValidBatchOptions(
-        itemCode: 'IT-677',
-        itemId: 'ITEM-001',
-        warehouse: 'Stores - BT',
-        postingDate: '2026-04-03',
-        qty: any(named: 'qty'),
-      ),
-    ).thenAnswer((_) async => const <ItemBatchOption>[]);
   });
 
   tearDown(() {
@@ -109,7 +97,7 @@ void main() {
   });
 
   testWidgets(
-    'shows batch and expiry fields immediately when enriched item flags are already known',
+    'hides batch and expiry fields even when item is batch tracked',
     (WidgetTester tester) async {
       final PopCartController cartController = buildCartController();
 
@@ -127,15 +115,15 @@ void main() {
           ),
         ),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
 
-      expect(find.text('Batch *'), findsOneWidget);
-      expect(find.text('Expiry Date'), findsOneWidget);
+      expect(find.text('Batch *'), findsNothing);
+      expect(find.text('Expiry Date'), findsNothing);
     },
   );
 
   testWidgets(
-    'still shows batch and expiry fields when item meta flags are missing',
+    'hides batch expiry and serial fields when item is not tracked',
     (WidgetTester tester) async {
       final PopCartController cartController = buildCartController();
       when(
@@ -156,151 +144,14 @@ void main() {
       await tester.pumpWidget(buildSheet(cartController));
       await tester.pumpAndSettle();
 
-      expect(find.text('Batch *'), findsOneWidget);
-      expect(find.text('Expiry Date'), findsOneWidget);
-      expect(
-        find.text(
-          'This item is not configured for batch tracking on the server, so New Batch is unavailable.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Batch *'), findsNothing);
+      expect(find.text('Expiry Date'), findsNothing);
+      expect(find.text('Serial *'), findsNothing);
     },
   );
 
   testWidgets(
-    'auto-fills a new batch number when no batch options exist and item is set to create new batch',
-    (WidgetTester tester) async {
-      final PopCartController cartController = buildCartController();
-
-      await tester.pumpWidget(buildSheet(cartController));
-      await tester.pumpAndSettle();
-
-      final Iterable<TextFormField> batchFields = tester
-          .widgetList<TextFormField>(find.byType(TextFormField))
-          .where(
-            (TextFormField field) =>
-                (field.controller?.text ?? '').startsWith('BATCH-IT-677-'),
-          );
-
-      expect(batchFields, isNotEmpty);
-      expect(
-        batchFields.first.controller?.text ?? '',
-        startsWith('BATCH-IT-677-'),
-      );
-      expect(
-        find.text(
-          'No existing batch found. A new batch will be created automatically.',
-        ),
-        findsOneWidget,
-      );
-    },
-  );
-
-  testWidgets(
-    'shows old batch and new batch options when cart already contains a created batch',
-    (WidgetTester tester) async {
-      final PopCartController cartController = buildCartController();
-      await cartController.hydrated;
-      await cartController.replaceEntries(
-        const <PopCartEntry>[
-          PopCartEntry(
-            id: 'ENTRY-1',
-            item: PopCatalogItem(
-              id: 'ITEM-001',
-              label: 'Wireless mouse',
-              itemCode: 'IT-677',
-              stockUom: 'Unit',
-            ),
-            uom: 'Unit',
-            conversionFactor: 1,
-            batchNo: 'BATCH-IT-677-20260403120000',
-            serialNo: '',
-            expiryDate: '2026-05-01',
-            qty: 1,
-            rate: 3500,
-          ),
-        ],
-      );
-
-      await tester.pumpWidget(buildSheet(cartController));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('Choose an old batch or create a new batch.'),
-        findsOneWidget,
-      );
-      expect(find.text('Batch *'), findsOneWidget);
-      expect(
-        find.textContaining('Old Batch - BATCH-IT-677-20260403120000'),
-        findsWidgets,
-      );
-    },
-  );
-
-  testWidgets(
-    'still auto-creates a batch when batch lookup fails',
-    (WidgetTester tester) async {
-      final PopCartController cartController = buildCartController();
-      when(
-        () => purchaseInvoicesController.fetchValidBatchOptions(
-          itemCode: 'IT-677',
-          itemId: 'ITEM-001',
-          warehouse: 'Stores - BT',
-          postingDate: '2026-04-03',
-          qty: any(named: 'qty'),
-        ),
-      ).thenThrow(Exception('lookup failed'));
-
-      await tester.pumpWidget(buildSheet(cartController));
-      await tester.pumpAndSettle();
-
-      final Iterable<TextFormField> batchFields = tester
-          .widgetList<TextFormField>(find.byType(TextFormField))
-          .where(
-            (TextFormField field) =>
-                (field.controller?.text ?? '').startsWith('BATCH-IT-677-'),
-          );
-
-      expect(batchFields, isNotEmpty);
-      expect(
-        find.text(
-          'No existing batch found. A new batch will be created automatically.',
-        ),
-        findsOneWidget,
-      );
-    },
-  );
-
-  testWidgets(
-    'shows expiry dates using the configured display format',
-    (WidgetTester tester) async {
-      final PopCartController cartController = buildCartController();
-      when(
-        () => purchaseInvoicesController.fetchValidBatchOptions(
-          itemCode: 'IT-677',
-          itemId: 'ITEM-001',
-          warehouse: 'Stores - BT',
-          postingDate: '2026-04-03',
-          qty: any(named: 'qty'),
-        ),
-      ).thenAnswer(
-        (_) async => <ItemBatchOption>[
-          ItemBatchOption(
-            batchNo: 'BATCH-IT-677-20260403120000',
-            expiryDate: DateTime(2026, 5, 1),
-          ),
-        ],
-      );
-
-      await tester.pumpWidget(buildSheet(cartController));
-      await tester.pumpAndSettle();
-
-      expect(find.text('01-05-2026'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'shows new batch option even when createNewBatch is false for a batch-tracked item',
+    'keeps serial field visible for serial tracked items',
     (WidgetTester tester) async {
       final PopCartController cartController = buildCartController();
       when(
@@ -311,9 +162,9 @@ void main() {
           uomRows: <ItemUomRow>[
             ItemUomRow(uom: 'Unit', conversionFactor: 1),
           ],
-          hasBatchNo: true,
+          hasBatchNo: false,
           createNewBatch: false,
-          hasSerialNo: false,
+          hasSerialNo: true,
           hasExpiryDate: false,
         ),
       );
@@ -321,14 +172,9 @@ void main() {
       await tester.pumpWidget(buildSheet(cartController));
       await tester.pumpAndSettle();
 
-      expect(find.text('Batch *'), findsOneWidget);
-      expect(find.textContaining('BATCH-IT-677-'), findsWidgets);
-      expect(
-        find.text(
-          'No existing batch found. A new batch will be created automatically.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Batch *'), findsNothing);
+      expect(find.text('Expiry Date'), findsNothing);
+      expect(find.text('Serial *'), findsOneWidget);
     },
   );
 

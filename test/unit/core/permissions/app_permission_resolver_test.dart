@@ -120,6 +120,24 @@ void main() {
       );
     });
 
+    test('administrator is not treated as admin anymore', () {
+      final session = buildSession(
+        roles: const <String>['Administrator'],
+      );
+
+      expect(AppPermissionResolver.isAdmin(session), isFalse);
+      expect(AppPermissionResolver.isCashier(session), isFalse);
+    });
+
+    test('account manager is not treated as admin', () {
+      final session = buildSession(
+        roles: const <String>['Account Manager'],
+      );
+
+      expect(AppPermissionResolver.isAdmin(session), isFalse);
+      expect(AppPermissionResolver.isCashier(session), isFalse);
+    });
+
     test('POP routes require purchase invoice create permission', () {
       final readOnlySession = buildSession(
         roles: const <String>['Purchase Viewer'],

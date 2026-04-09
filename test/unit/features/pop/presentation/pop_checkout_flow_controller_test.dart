@@ -29,10 +29,6 @@ void main() {
     purchaseInvoicesController = _MockPurchaseInvoicesController();
     popCartController = _MockPopCartController();
     checkoutDraftController = _MockPopCheckoutDraftController();
-
-    when(
-      () => purchaseInvoicesController.ensureBatchesExistForLines(any()),
-    ).thenAnswer((_) async => null);
     when(() => popCartController.clear()).thenAnswer((_) async {});
     when(() => checkoutDraftController.clear()).thenAnswer((_) async {});
     when(
@@ -79,33 +75,10 @@ void main() {
       );
     });
 
-    test('submit stops before invoice creation when batch creation fails', () async {
+    test('submit does not run batch creation pre-step in website-style flow', () async {
       final PopCheckoutFlowController controller = buildController();
 
       when(
-        () => purchaseInvoicesController.ensureBatchesExistForLines(any()),
-      ).thenAnswer(
-        (_) async => const ValidationFailure(
-          message: 'ERPNext could not create Batch No BATCH-NEW-01 before checkout.',
-        ),
-      );
-
-      final PopCheckoutFlowResult result = await controller.submit(
-        cartEntries: <PopCartEntry>[
-          buildPopCartEntry(batchNo: 'BATCH-NEW-01'),
-        ],
-        checkoutDraft: buildCheckoutDraft(),
-      );
-
-      expect(result.type, PopCheckoutFlowResultType.failure);
-      expect(
-        result.failure?.message,
-        'ERPNext could not create Batch No BATCH-NEW-01 before checkout.',
-      );
-      verify(
-        () => purchaseInvoicesController.ensureBatchesExistForLines(any()),
-      ).called(1);
-      verifyNever(
         () => purchaseInvoicesController.createPurchaseInvoiceAndReturnId(
           supplier: any(named: 'supplier'),
           company: any(named: 'company'),
@@ -119,6 +92,27 @@ void main() {
           warehouse: any(named: 'warehouse'),
           lines: any(named: 'lines'),
         ),
+      ).thenAnswer(
+        (_) async => const PurchaseInvoiceCreateResult(
+          invoiceId: 'ACC-PINV-2026-0001',
+        ),
+      );
+      when(
+        () => purchaseInvoicesController.submitPurchaseInvoice(
+          'ACC-PINV-2026-0001',
+        ),
+      ).thenAnswer((_) async => null);
+
+      final PopCheckoutFlowResult result = await controller.submit(
+        cartEntries: <PopCartEntry>[
+          buildPopCartEntry(batchNo: 'BATCH-NEW-01'),
+        ],
+        checkoutDraft: buildCheckoutDraft(),
+      );
+
+      expect(result.type, PopCheckoutFlowResultType.success);
+      verifyNever(
+        () => purchaseInvoicesController.ensureBatchesExistForLines(any()),
       );
     });
 
@@ -245,9 +239,12 @@ void main() {
       expect(capturedLines!.single.uom, 'Box');
       expect(capturedLines!.single.conversionFactor, 6);
       expect(capturedLines!.single.warehouse, 'Stores - BT');
-      expect(capturedLines!.single.batchNo, 'BATCH-01');
+      expect(capturedLines!.single.batchNo, isEmpty);
       expect(capturedLines!.single.serialNo, 'SN-01');
-      expect(capturedLines!.single.expiryDate, '2028-03-23');
+      expect(capturedLines!.single.expiryDate, isNull);
+      verifyNever(
+        () => purchaseInvoicesController.ensureBatchesExistForLines(any()),
+      );
       verify(
         () => checkoutDraftController.markCreatedNotSubmitted(
           'ACC-PINV-2026-0002',
@@ -257,7 +254,7 @@ void main() {
       verify(() => checkoutDraftController.clear()).called(1);
     });
 
-    test('submit strips batch data for items that do not support batch tracking', () async {
+    test('submit strips batch and expiry data for all POP items in website-style flow', () async {
       final PopCheckoutFlowController controller = buildController();
       List<PurchaseInvoiceLineInput>? capturedLines;
 
@@ -302,6 +299,9 @@ void main() {
       expect(capturedLines, isNotNull);
       expect(capturedLines!.single.batchNo, isEmpty);
       expect(capturedLines!.single.expiryDate, isNull);
+      verifyNever(
+        () => purchaseInvoicesController.ensureBatchesExistForLines(any()),
+      );
     });
   });
 }

@@ -324,6 +324,7 @@ void main() {
       when(
         () => salesInvoicesController.createSalesInvoiceWithResult(
           isReturn: any(named: 'isReturn'),
+          returnAgainst: any(named: 'returnAgainst'),
           customer: any(named: 'customer'),
           postingDate: any(named: 'postingDate'),
           currency: any(named: 'currency'),
@@ -551,6 +552,7 @@ void main() {
       verifyNever(
         () => salesInvoicesController.createSalesInvoiceWithResult(
           isReturn: any(named: 'isReturn'),
+          returnAgainst: any(named: 'returnAgainst'),
           customer: any(named: 'customer'),
           postingDate: any(named: 'postingDate'),
           currency: any(named: 'currency'),
@@ -562,6 +564,120 @@ void main() {
           paymentAmount: any(named: 'paymentAmount'),
           customerEmail: any(named: 'customerEmail'),
           customerPhoneNumber: any(named: 'customerPhoneNumber'),
+          lines: any(named: 'lines'),
+        ),
+      );
+    });
+
+    test('submits return checkout with negative lines and skips stock validation', () async {
+      final controller = buildController();
+      bool? capturedIsReturn;
+      String? capturedReturnAgainst;
+      double? capturedPaymentAmount;
+      List<SalesInvoiceLineInput>? capturedLines;
+
+      when(
+        () => posProfilesController.getDefaultPosProfileForUser(testPosUserKey),
+      ).thenAnswer(
+        (_) async => const PosProfileEntity(
+          id: 'POS-RETURN',
+          company: 'BCN Trading',
+          warehouse: 'Stores - BT',
+          priceList: 'Standard Selling',
+          currency: 'MMK',
+          customer: 'Walk In',
+          defaultUsers: <String>[testPosUserKey],
+          modeOfPayment: 'Cash',
+          writeOffAccount: '',
+          writeOffCostCenter: '',
+          writeOffLimit: 0,
+          disabled: false,
+        ),
+      );
+      when(
+        () => salesInvoicesController.createSalesInvoiceWithResult(
+          isReturn: any(named: 'isReturn'),
+          returnAgainst: any(named: 'returnAgainst'),
+          customer: any(named: 'customer'),
+          postingDate: any(named: 'postingDate'),
+          currency: any(named: 'currency'),
+          priceList: any(named: 'priceList'),
+          sourceWarehouse: any(named: 'sourceWarehouse'),
+          updateStock: any(named: 'updateStock'),
+          isPos: any(named: 'isPos'),
+          paymentMode: any(named: 'paymentMode'),
+          paymentAmount: any(named: 'paymentAmount'),
+          customerEmail: any(named: 'customerEmail'),
+          customerPhoneNumber: any(named: 'customerPhoneNumber'),
+          lines: any(named: 'lines'),
+        ),
+      ).thenAnswer((Invocation invocation) async {
+        capturedIsReturn = invocation.namedArguments[#isReturn] as bool;
+        capturedReturnAgainst =
+            invocation.namedArguments[#returnAgainst] as String?;
+        capturedPaymentAmount =
+            invocation.namedArguments[#paymentAmount] as double?;
+        capturedLines =
+            invocation.namedArguments[#lines] as List<SalesInvoiceLineInput>;
+        return const SalesInvoiceCreateResult(
+          invoiceId: 'ACC-SINV-RET-0001',
+        );
+      });
+      when(
+        () => salesInvoicesController.submitSalesInvoice('ACC-SINV-RET-0001'),
+      ).thenAnswer((_) async => null);
+
+      final PosCheckoutFlowResult result = await controller.confirmPayment(
+        cartEntries: <PosCartEntry>[
+          buildPosCartEntry(
+            item: buildTestItem(
+              id: 'RET-ITEM-001',
+              itemCode: 'RET-ITEM-001',
+              hasBatchNo: false,
+            ),
+            uom: 'Nos',
+            conversionFactor: 1,
+            batchNo: '',
+            expiryDate: '',
+            qty: 2,
+            price: 4500,
+          ),
+        ],
+        checkoutDraft: buildCheckoutDraft(
+          customer: 'Walk In',
+          warehouse: 'Stores - BT',
+          priceList: 'Standard Selling',
+          status: PosCheckoutStatus.returnOpen,
+          returnAgainstInvoiceId: 'ACC-SINV-2026-0042',
+        ),
+        paymentMode: 'Cash',
+      );
+
+      expect(result.type, PosCheckoutFlowResultType.success);
+      expect(capturedIsReturn, isTrue);
+      expect(capturedReturnAgainst, 'ACC-SINV-2026-0042');
+      expect(capturedPaymentAmount, -9000);
+      expect(capturedLines, isNotNull);
+      expect(capturedLines, hasLength(1));
+      expect(capturedLines!.single.qty, -2);
+      expect(capturedLines!.single.itemCode, 'RET-ITEM-001');
+      verifyNever(
+        () => salesInvoicesController.fetchItemRateMap(
+          priceList: any(named: 'priceList'),
+          itemCodes: any(named: 'itemCodes'),
+        ),
+      );
+      verifyNever(
+        () => salesInvoicesController.fetchValidBatchOptions(
+          itemCode: any(named: 'itemCode'),
+          warehouse: any(named: 'warehouse'),
+          postingDate: any(named: 'postingDate'),
+          qty: any(named: 'qty'),
+        ),
+      );
+      verifyNever(
+        () => salesInvoicesController.validateStockAvailability(
+          warehouse: any(named: 'warehouse'),
           lines: any(named: 'lines'),
         ),
       );
@@ -599,6 +715,7 @@ void main() {
       when(
         () => salesInvoicesController.createSalesInvoiceWithResult(
           isReturn: any(named: 'isReturn'),
+          returnAgainst: any(named: 'returnAgainst'),
           customer: any(named: 'customer'),
           postingDate: any(named: 'postingDate'),
           currency: any(named: 'currency'),
@@ -659,6 +776,7 @@ void main() {
       when(
         () => salesInvoicesController.createSalesInvoiceWithResult(
           isReturn: any(named: 'isReturn'),
+          returnAgainst: any(named: 'returnAgainst'),
           customer: any(named: 'customer'),
           postingDate: any(named: 'postingDate'),
           currency: any(named: 'currency'),
@@ -738,6 +856,7 @@ void main() {
       when(
         () => salesInvoicesController.createSalesInvoiceWithResult(
           isReturn: any(named: 'isReturn'),
+          returnAgainst: any(named: 'returnAgainst'),
           customer: any(named: 'customer'),
           postingDate: any(named: 'postingDate'),
           currency: any(named: 'currency'),

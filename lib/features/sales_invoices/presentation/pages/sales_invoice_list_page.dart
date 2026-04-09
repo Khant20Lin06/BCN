@@ -389,7 +389,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
       case 'return':
         if (canCreate && canReturn) {
           context.push(
-            AppNavigationConfig.posRoute,
+            AppNavigationConfig.posCartRoute,
             extra: <String, String>{'returnAgainstInvoiceId': invoice.id},
           );
         }

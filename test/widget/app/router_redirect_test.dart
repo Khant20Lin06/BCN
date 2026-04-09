@@ -79,6 +79,27 @@ void main() {
       expect(redirect, '/pos');
     });
 
+    test('redirects authenticated users with item access away from login to items', () async {
+      final session = buildSession(
+        roles: const <String>['BCN Eazy POS Admin'],
+      );
+
+      final redirect = await resolveAppRedirect(
+        authState: AuthState(
+          status: AuthStatus.authenticated,
+          session: session,
+        ),
+        location: '/login',
+        getPreferredBaseUrl: () async => session.baseUrl,
+        getStoredSession: () async => session,
+        firstAllowedHome: RoleNavigationPolicy.firstAllowedHome,
+        canAccessLocation: AppPermissionResolver.canAccessLocation,
+        setUnauthenticated: ({String? message}) {},
+      );
+
+      expect(redirect, '/items');
+    });
+
     test('allows unauthenticated access to login with email link screen', () async {
       final redirect = await resolveAppRedirect(
         authState: const AuthState(status: AuthStatus.unauthenticated),

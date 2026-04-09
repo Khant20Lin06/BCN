@@ -6,6 +6,7 @@ class ItemEntity {
     required this.itemCode,
     required this.itemName,
     required this.itemGroup,
+    this.brand,
     required this.stockUom,
     this.barcode,
     this.image,
@@ -31,6 +32,7 @@ class ItemEntity {
   final String? itemCode;
   final String itemName;
   final String itemGroup;
+  final String? brand;
   final String stockUom;
   final String? barcode;
   final String? image;
@@ -56,6 +58,7 @@ class ItemEntity {
     String? itemCode,
     String? itemName,
     String? itemGroup,
+    String? brand,
     String? stockUom,
     String? barcode,
     String? image,
@@ -82,6 +85,7 @@ class ItemEntity {
       itemCode: itemCode ?? this.itemCode,
       itemName: itemName ?? this.itemName,
       itemGroup: itemGroup ?? this.itemGroup,
+      brand: brand ?? this.brand,
       stockUom: stockUom ?? this.stockUom,
       barcode: barcode ?? this.barcode,
       image: image ?? this.image,

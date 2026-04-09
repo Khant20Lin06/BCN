@@ -196,7 +196,9 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2.2),
                         )
-                      : Text(isReturnMode ? 'Confirm Return' : 'Confirm Payment'),
+                      : Text(
+                          isReturnMode ? 'Confirm Return' : 'Confirm Payment',
+                        ),
                 ),
               ),
             ],
@@ -240,9 +242,9 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
   }
 
   double _subtotal(List<PosCartEntry> entries) => entries.fold<double>(
-        0,
-        (double sum, PosCartEntry entry) => sum + entry.total,
-      );
+    0,
+    (double sum, PosCartEntry entry) => sum + entry.total,
+  );
 
   void _updateTotal() {
     _totalController.text = NumberDisplay.amount(_subtotal(widget.cartEntries));
@@ -252,18 +254,22 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
   }
 
   Future<void> _persistPaymentDraft() async {
-    await ref.read(posCheckoutDraftProvider.notifier).savePaymentDraft(
-      paymentMode: _selectedPayMethod,
-      taxAmount: 0,
-    );
+    await ref
+        .read(posCheckoutDraftProvider.notifier)
+        .savePaymentDraft(paymentMode: _selectedPayMethod, taxAmount: 0);
   }
 
   Future<void> _confirmPayment(List<PosCartEntry> cartEntries) async {
+    if (_submitting) {
+      return;
+    }
     if (!_formKey.currentState!.validate()) {
       return;
     }
     if (cartEntries.isEmpty) {
-      context.showAppError('Cart is empty. Add items before confirming payment.');
+      context.showAppError(
+        'Cart is empty. Add items before confirming payment.',
+      );
       return;
     }
     final String paymentMode = _selectedPayMethod.trim();
@@ -297,11 +303,13 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
         context.showAppError(result.message ?? 'Unable to continue checkout.');
       case PosCheckoutFlowResultType.failure:
         context.showAppFailure(
-          result.failure ?? const ValidationFailure(message: 'Checkout failed.'),
+          result.failure ??
+              const ValidationFailure(message: 'Checkout failed.'),
         );
       case PosCheckoutFlowResultType.draftCreatedPendingSubmit:
         context.showAppError(
-          result.message ?? 'Sales invoice was created as draft, but submit failed.',
+          result.message ??
+              'Sales invoice was created as draft, but submit failed.',
         );
         Navigator.of(context).pop();
     }
@@ -326,10 +334,7 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
 }
 
 class _PaymentSummaryRow extends StatelessWidget {
-  const _PaymentSummaryRow({
-    required this.label,
-    required this.value,
-  });
+  const _PaymentSummaryRow({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -337,10 +342,10 @@ class _PaymentSummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextStyle baseStyle =
-        Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ) ??
-            const TextStyle(fontSize: 18, fontWeight: FontWeight.w800);
+        Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800) ??
+        const TextStyle(fontSize: 18, fontWeight: FontWeight.w800);
     return Row(
       children: <Widget>[
         Expanded(child: Text('$label:', style: baseStyle)),
@@ -389,7 +394,9 @@ class _PayMethodChip extends StatelessWidget {
             Icon(
               icon,
               size: 18,
-              color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+              color: selected
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 8),
             Text(

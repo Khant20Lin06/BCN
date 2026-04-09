@@ -27,7 +27,8 @@ class PopInformationSheet extends ConsumerStatefulWidget {
   final String submitLabel;
 
   @override
-  ConsumerState<PopInformationSheet> createState() => _PopInformationSheetState();
+  ConsumerState<PopInformationSheet> createState() =>
+      _PopInformationSheetState();
 }
 
 class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
@@ -46,6 +47,7 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
   bool _loadingCompanies = true;
   bool _loadingWarehouses = true;
   bool _loadingCurrencies = true;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -54,11 +56,15 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
         ? null
         : widget.initialDraft.supplier.trim();
     _selectedSupplierLabel = _selectedSupplier ?? '';
-    _companyController = TextEditingController(text: widget.initialDraft.company);
+    _companyController = TextEditingController(
+      text: widget.initialDraft.company,
+    );
     _warehouseController = TextEditingController(
       text: widget.initialDraft.warehouse,
     );
-    _currencyController = TextEditingController(text: widget.initialDraft.currency);
+    _currencyController = TextEditingController(
+      text: widget.initialDraft.currency,
+    );
     _postingDateController = TextEditingController(
       text: _displayDate(widget.initialDraft.postingDate),
     );
@@ -224,6 +230,7 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
+                  key: const ValueKey<String>('pop-info-submit-button'),
                   onPressed: _isBusy ? null : _submit,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
@@ -231,7 +238,13 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  child: Text(widget.submitLabel),
+                  child: _submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2.2),
+                        )
+                      : Text(widget.submitLabel),
                 ),
               ),
             ],
@@ -242,7 +255,10 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
   }
 
   bool get _isBusy =>
-      _loadingCompanies || _loadingWarehouses || _loadingCurrencies;
+      _loadingCompanies ||
+      _loadingWarehouses ||
+      _loadingCurrencies ||
+      _submitting;
 
   Future<void> _bootstrapLookups() async {
     final PurchaseInvoicesController controller = ref.read(
@@ -335,7 +351,8 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
 
   Future<void> _pickDate(TextEditingController controller) async {
     final DateTime initialDate =
-        AppDateFormat.parseFlexibleDate(controller.text.trim()) ?? DateTime.now();
+        AppDateFormat.parseFlexibleDate(controller.text.trim()) ??
+        DateTime.now();
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
@@ -345,10 +362,13 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
     if (!mounted || picked == null) {
       return;
     }
-    controller.text = AppDateFormat.formatDisplayDate(picked);
+    controller.text = AppDateFormat.formatServerDate(picked);
   }
 
   Future<void> _submit() async {
+    if (_submitting) {
+      return;
+    }
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -368,19 +388,27 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
       status: PopCheckoutStatus.open,
       serverInvoiceId: '',
     );
-
-    await ref.read(popCheckoutDraftProvider.notifier).saveUserInfo(
-          supplier: draft.supplier,
-          company: draft.company,
-          warehouse: draft.warehouse,
-          postingDate: draft.postingDate,
-          dueDate: draft.dueDate,
-          currency: draft.currency,
-        );
-    if (!mounted) {
-      return;
+    setState(() => _submitting = true);
+    try {
+      await ref
+          .read(popCheckoutDraftProvider.notifier)
+          .saveUserInfo(
+            supplier: draft.supplier,
+            company: draft.company,
+            warehouse: draft.warehouse,
+            postingDate: draft.postingDate,
+            dueDate: draft.dueDate,
+            currency: draft.currency,
+          );
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop(draft);
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
     }
-    Navigator.of(context).pop(draft);
   }
 
   String _displayDate(String raw) {
@@ -388,19 +416,23 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
     if (parsed == null) {
       return raw.trim();
     }
-    return AppDateFormat.formatDisplayDate(parsed);
+    return AppDateFormat.formatServerDate(parsed);
   }
 
   List<String> _mergeStringOptions(List<String> source, String current) {
     final Set<String> merged = <String>{
-      ...source.map((String value) => value.trim()).where((String value) => value.isNotEmpty),
+      ...source
+          .map((String value) => value.trim())
+          .where((String value) => value.isNotEmpty),
     };
     final String normalizedCurrent = current.trim();
     if (normalizedCurrent.isNotEmpty) {
       merged.add(normalizedCurrent);
     }
     final List<String> sorted = merged.toList(growable: false);
-    sorted.sort((String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    sorted.sort(
+      (String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()),
+    );
     return sorted;
   }
 }

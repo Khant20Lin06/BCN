@@ -6,6 +6,7 @@ class ItemDto {
     this.itemCode,
     required this.itemName,
     required this.itemGroup,
+    this.brand,
     required this.stockUom,
     this.barcode,
     this.image,
@@ -34,6 +35,7 @@ class ItemDto {
   final String itemName;
 
   final String itemGroup;
+  final String? brand;
 
   final String stockUom;
 
@@ -79,6 +81,7 @@ class ItemDto {
       itemCode: json['item_code'] as String?,
       itemName: json['item_name'] as String? ?? '',
       itemGroup: json['item_group'] as String? ?? '',
+      brand: json['brand'] as String?,
       stockUom: json['stock_uom'] as String? ?? '',
       barcode: json['barcode'] as String?,
       image: json['image'] as String?,
@@ -109,6 +112,7 @@ class ItemDto {
       'item_code': itemCode,
       'item_name': itemName,
       'item_group': itemGroup,
+      'brand': brand,
       'stock_uom': stockUom,
       'barcode': barcode,
       'image': image,

@@ -42,6 +42,8 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
     : _itemUomRemoteDataSource = ItemUomRemoteDataSource(_apiClient),
       super(const ItemPricesState.initial());
 
+  static const String _searchLinkPath =
+      '/api/method/frappe.desk.search.search_link';
   final FrappeApiClient _apiClient;
   final ItemUomRemoteDataSource _itemUomRemoteDataSource;
   Timer? _searchDebounce;
@@ -102,64 +104,63 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
     return _mapItemPrice(data);
   }
 
-  Future<List<ItemPriceItemOption>> fetchItemOptions() async {
-    const int pageSize = 200;
-    int offset = 0;
-    final Map<String, ItemPriceItemOption> byCode =
-        <String, ItemPriceItemOption>{};
-
-    while (true) {
-      final Map<String, dynamic> json = await _getWithFieldFallback(
-        path: ApiConstants.itemPath,
-        fields: const <String>['name', 'item_code', 'item_name', 'stock_uom'],
-        queryParameters: <String, dynamic>{
-          'order_by': 'item_name asc',
-          'limit_start': offset,
-          'limit_page_length': pageSize,
-        },
-      );
-
-      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
-      final List<Map<String, dynamic>> rows = raw
-          .whereType<Map<String, dynamic>>()
-          .toList(growable: false);
-
-      for (final Map<String, dynamic> row in rows) {
-        final String itemCode = (row['item_code'] as String? ?? '').trim();
-        final String itemName = (row['item_name'] as String? ?? '').trim();
-        final String stockUom = (row['stock_uom'] as String? ?? '').trim();
-        final String fallbackName = (row['name'] as String? ?? '').trim();
-        final String value = itemCode.isNotEmpty ? itemCode : fallbackName;
-        if (value.isEmpty) {
-          continue;
-        }
-
-        final String lead = itemCode.isNotEmpty ? itemCode : fallbackName;
-        final String label = itemName.isNotEmpty && itemName != lead
-            ? '$lead - $itemName'
-            : lead;
-        byCode[value] = ItemPriceItemOption(
-          value: value,
-          label: label,
-          itemName: itemName.isNotEmpty ? itemName : lead,
-          stockUom: stockUom,
-        );
-      }
-
-      if (rows.length < pageSize) {
-        break;
-      }
-      offset += pageSize;
+  Future<List<ItemPriceItemOption>> fetchItemOptions({
+    String query = '',
+    int limit = 20,
+  }) async {
+    final String normalizedQuery = query.trim();
+    if (normalizedQuery.isEmpty) {
+      return fetchInitialItemOptions(limit: limit);
     }
 
-    final List<ItemPriceItemOption> options = byCode.values.toList(
-      growable: false,
+    final Map<String, dynamic> json = await _apiClient.get(
+      _searchLinkPath,
+      queryParameters: <String, dynamic>{
+        'doctype': 'Item',
+        'txt': normalizedQuery,
+        'page_length': limit.clamp(1, 100),
+        'reference_doctype': 'Item Price',
+        'ignore_user_permissions': 0,
+        'query': 'erpnext.controllers.queries.item_query',
+        'filters': jsonEncode(<String, dynamic>{
+          'disabled': 0,
+        }),
+      },
     );
-    options.sort(
-      (ItemPriceItemOption a, ItemPriceItemOption b) =>
-          a.label.toLowerCase().compareTo(b.label.toLowerCase()),
+
+    final List<_SearchLinkCandidate> candidates = _parseSearchLinkCandidates(
+      json,
     );
-    return options;
+    if (candidates.isEmpty) {
+      return const <ItemPriceItemOption>[];
+    }
+
+    final List<String> identifiers = candidates
+        .map((_SearchLinkCandidate candidate) => candidate.value.trim())
+        .where((String value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+
+    return _fetchItemOptionsByIds(identifiers);
+  }
+
+  Future<List<ItemPriceItemOption>> fetchInitialItemOptions({
+    int limit = 20,
+  }) async {
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.itemPath,
+      fields: const <String>['name', 'item_code', 'item_name', 'stock_uom'],
+      queryParameters: <String, dynamic>{
+        'order_by': 'item_name asc',
+        'limit_page_length': limit.clamp(1, 100),
+        'filters': jsonEncode(<List<dynamic>>[
+          <dynamic>['Item', 'disabled', '=', 0],
+        ]),
+      },
+    );
+    return _mapItemOptionsFromRows(
+      (json['data'] as List<dynamic>?) ?? const <dynamic>[],
+    );
   }
 
   Future<List<String>> fetchPriceListOptions() async {
@@ -188,6 +189,119 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
 
   Future<List<ItemUomRow>> fetchItemUomRows(String itemCode) {
     return _itemUomRemoteDataSource.fetchItemUomRows(itemCode);
+  }
+
+  Future<List<ItemPriceItemOption>> _fetchItemOptionsByIds(
+    List<String> ids,
+  ) async {
+    if (ids.isEmpty) {
+      return const <ItemPriceItemOption>[];
+    }
+
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.itemPath,
+      fields: const <String>['name', 'item_code', 'item_name', 'stock_uom'],
+      queryParameters: <String, dynamic>{
+        'filters': jsonEncode(<List<dynamic>>[
+          <dynamic>['Item', 'disabled', '=', 0],
+        ]),
+        'or_filters': jsonEncode(<List<dynamic>>[
+          <dynamic>['Item', 'name', 'in', ids],
+          <dynamic>['Item', 'item_code', 'in', ids],
+        ]),
+        'limit_page_length': ids.length * 2,
+        'order_by': 'modified desc',
+      },
+    );
+
+    final List<ItemPriceItemOption> resolved = _mapItemOptionsFromRows(
+      (json['data'] as List<dynamic>?) ?? const <dynamic>[],
+    );
+    return resolved;
+  }
+
+  List<ItemPriceItemOption> _mapItemOptionsFromRows(List<dynamic> raw) {
+    final Map<String, ItemPriceItemOption> byCode =
+        <String, ItemPriceItemOption>{};
+    for (final Map<String, dynamic> row in raw.whereType<Map<String, dynamic>>()) {
+      final String itemCode = (row['item_code'] as String? ?? '').trim();
+      final String itemName = (row['item_name'] as String? ?? '').trim();
+      final String stockUom = (row['stock_uom'] as String? ?? '').trim();
+      final String fallbackName = (row['name'] as String? ?? '').trim();
+      final String value = itemCode.isNotEmpty ? itemCode : fallbackName;
+      if (value.isEmpty) {
+        continue;
+      }
+
+      final String lead = itemCode.isNotEmpty ? itemCode : fallbackName;
+      final String label = itemName.isNotEmpty && itemName != lead
+          ? '$lead - $itemName'
+          : lead;
+      byCode[value] = ItemPriceItemOption(
+        value: value,
+        label: label,
+        itemName: itemName.isNotEmpty ? itemName : lead,
+        stockUom: stockUom,
+      );
+    }
+
+    final List<ItemPriceItemOption> options = byCode.values.toList(
+      growable: false,
+    );
+    options.sort(
+      (ItemPriceItemOption a, ItemPriceItemOption b) =>
+          a.label.toLowerCase().compareTo(b.label.toLowerCase()),
+    );
+    return options;
+  }
+
+  List<_SearchLinkCandidate> _parseSearchLinkCandidates(
+    Map<String, dynamic> json,
+  ) {
+    final dynamic root =
+        json['message'] ?? json['results'] ?? json['data'] ?? <dynamic>[];
+    final List<dynamic> raw = root is List ? root : <dynamic>[];
+    final Set<String> seen = <String>{};
+    final List<_SearchLinkCandidate> candidates = <_SearchLinkCandidate>[];
+
+    for (final dynamic row in raw) {
+      String value = '';
+      String label = '';
+
+      if (row is Map<String, dynamic>) {
+        value = (row['value'] as String? ?? row['name'] as String? ?? '').trim();
+        label = _stripHtml(
+          (row['label'] as String? ??
+                  row['description'] as String? ??
+                  row['value'] as String? ??
+                  row['name'] as String? ??
+                  '')
+              .trim(),
+        );
+      } else if (row is List && row.isNotEmpty) {
+        value = '${row.first}'.trim();
+        if (row.length > 1) {
+          label = _stripHtml('${row[1]}'.trim());
+        }
+      }
+
+      if (value.isEmpty || !seen.add(value.toLowerCase())) {
+        continue;
+      }
+
+      candidates.add(
+        _SearchLinkCandidate(
+          value: value,
+          label: label.isEmpty ? value : label,
+        ),
+      );
+    }
+
+    return candidates;
+  }
+
+  String _stripHtml(String value) {
+    return value.replaceAll(RegExp(r'<[^>]*>'), '').trim();
   }
 
   Future<Failure?> createItemPrice({
@@ -451,4 +565,11 @@ class ItemPriceItemOption {
   final String label;
   final String itemName;
   final String stockUom;
+}
+
+class _SearchLinkCandidate {
+  const _SearchLinkCandidate({required this.value, required this.label});
+
+  final String value;
+  final String label;
 }

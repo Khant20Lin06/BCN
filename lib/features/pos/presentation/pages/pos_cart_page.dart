@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +8,11 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../items/domain/entities/item_entity.dart';
+import '../../../sales_invoices/domain/entities/sales_invoice_entity.dart';
+import '../../../sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 import '../../domain/entities/pos_cart_models.dart';
+import '../controllers/pos_catalog_controller.dart';
 import '../controllers/pos_cart_controller.dart';
 import '../controllers/pos_checkout_draft_controller.dart';
 import '../controllers/pos_checkout_flow_controller.dart';
@@ -16,7 +22,9 @@ import '../widgets/pos_information_sheet.dart';
 import '../widgets/pos_payment_sheet.dart';
 
 class PosCartPage extends ConsumerStatefulWidget {
-  const PosCartPage({super.key});
+  const PosCartPage({super.key, this.returnAgainstInvoiceId});
+
+  final String? returnAgainstInvoiceId;
 
   @override
   ConsumerState<PosCartPage> createState() => _PosCartPageState();
@@ -25,6 +33,194 @@ class PosCartPage extends ConsumerStatefulWidget {
 class _PosCartPageState extends ConsumerState<PosCartPage> {
   String _lastStockPreviewSignature = '';
   bool _stockPreviewScheduled = false;
+  bool _returnInitializationInProgress = false;
+  _PosCartFooterAction? _busyFooterAction;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_bootstrapReturnCart());
+    });
+  }
+
+  Future<void> _bootstrapReturnCart() async {
+    final String returnAgainstInvoiceId =
+        widget.returnAgainstInvoiceId?.trim() ?? '';
+    if (returnAgainstInvoiceId.isEmpty) {
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _returnInitializationInProgress = true;
+      });
+    }
+    await _initializeReturnMode(returnAgainstInvoiceId);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _returnInitializationInProgress = false;
+    });
+  }
+
+  Future<void> _initializeReturnMode(String returnAgainstInvoiceId) async {
+    final String normalizedReturnAgainst = returnAgainstInvoiceId.trim();
+    if (normalizedReturnAgainst.isEmpty) {
+      return;
+    }
+
+    final PosCheckoutDraftController draftController = ref.read(
+      posCheckoutDraftProvider.notifier,
+    );
+    final PosCartController cartController = ref.read(
+      posCartControllerProvider.notifier,
+    );
+    await draftController.ensureReady();
+    await cartController.ensureReady();
+    if (!mounted) {
+      return;
+    }
+
+    final PosCheckoutDraft currentDraft = ref.read(posCheckoutDraftProvider);
+    final List<PosCartEntry> currentEntries = ref.read(
+      posCartControllerProvider,
+    );
+    if (currentDraft.isReturnMode &&
+        currentDraft.returnAgainstInvoiceId.trim() == normalizedReturnAgainst &&
+        currentEntries.isNotEmpty) {
+      return;
+    }
+
+    SalesInvoiceEntity invoice;
+    try {
+      invoice = await ref
+          .read(salesInvoicesControllerProvider.notifier)
+          .getSalesInvoiceDetail(normalizedReturnAgainst);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      context.showAppError('Unable to load sales invoice for return.');
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    if (!invoice.canCreateReturn) {
+      context.showAppError(
+        'Return is not allowed for this Sales Invoice because a credit note has already been issued.',
+      );
+      return;
+    }
+
+    final List<PosCartEntry> returnEntries = await _buildReturnCartEntries(
+      invoice,
+    );
+    if (!mounted) {
+      return;
+    }
+    if (returnEntries.isEmpty) {
+      context.showAppError('This Sales Invoice has no returnable items.');
+      return;
+    }
+
+    await cartController.replaceEntries(returnEntries, markOpen: false);
+    await draftController.beginReturnMode(
+      returnAgainstInvoiceId: invoice.id,
+      customer: invoice.customer,
+      warehouse: invoice.sourceWarehouse,
+      priceList: invoice.priceList,
+      date: invoice.postingDate == null
+          ? PosCheckoutDraft.initial().date
+          : _formatServerDate(invoice.postingDate!),
+      paymentMode: invoice.paymentMode,
+    );
+  }
+
+  Future<List<PosCartEntry>> _buildReturnCartEntries(
+    SalesInvoiceEntity invoice,
+  ) async {
+    final PosCatalogController catalogController = ref.read(
+      posCatalogControllerProvider.notifier,
+    );
+    final List<PosCartEntry> entries = <PosCartEntry>[];
+    int index = 0;
+    for (final SalesInvoiceLineEntity line in invoice.items) {
+      final String itemCode = line.itemCode.trim();
+      if (itemCode.isEmpty || line.qty == 0) {
+        continue;
+      }
+      final ItemEntity item = await _resolveReturnItem(catalogController, line);
+      entries.add(
+        PosCartEntry(
+          id: 'return-${invoice.id}-${index++}-${DateTime.now().microsecondsSinceEpoch}',
+          item: item,
+          uom: line.uom.trim().isEmpty ? item.stockUom : line.uom.trim(),
+          conversionFactor: line.conversionFactor <= 0
+              ? 1
+              : line.conversionFactor,
+          batchNo: line.batchNo.trim(),
+          serialNo: line.serialNo.trim(),
+          expiryDate: line.expiryDate == null
+              ? ''
+              : _formatServerDate(line.expiryDate!),
+          qty: line.qty.abs(),
+          price: line.rate ?? item.standardRate ?? item.valuationRate ?? 0,
+        ),
+      );
+    }
+    return entries;
+  }
+
+  Future<ItemEntity> _resolveReturnItem(
+    PosCatalogController controller,
+    SalesInvoiceLineEntity line,
+  ) async {
+    final String itemCode = line.itemCode.trim();
+    final String? itemId = await controller.findExactItemIdForBarcodeOrCode(
+      itemCode,
+    );
+    final ItemEntity? detail = itemId == null
+        ? null
+        : await controller.getItemDetail(itemId);
+    if (detail != null) {
+      return detail.copyWith(
+        hasBatchNo: detail.hasBatchNo || line.batchNo.trim().isNotEmpty,
+        hasSerialNo: detail.hasSerialNo || line.serialNo.trim().isNotEmpty,
+        hasExpiryDate: detail.hasExpiryDate || line.expiryDate != null,
+      );
+    }
+    final String normalizedUom = line.uom.trim().isEmpty
+        ? 'Unit'
+        : line.uom.trim();
+    return ItemEntity(
+      id: itemCode,
+      itemCode: itemCode,
+      itemName: itemCode,
+      itemGroup: '',
+      stockUom: normalizedUom,
+      description: null,
+      stockQty: null,
+      openingStock: null,
+      disabled: false,
+      hasVariants: false,
+      maintainStock: true,
+      hasBatchNo: line.batchNo.trim().isNotEmpty,
+      hasSerialNo: line.serialNo.trim().isNotEmpty,
+      hasExpiryDate: line.expiryDate != null,
+      valuationRate: line.rate,
+      standardRate: line.rate,
+      modified: null,
+    );
+  }
+
+  String _formatServerDate(DateTime value) {
+    final String year = value.year.toString().padLeft(4, '0');
+    final String month = value.month.toString().padLeft(2, '0');
+    final String day = value.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
 
   Future<void> _removeEntry(
     PosCartController controller,
@@ -35,6 +231,31 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
       return;
     }
     context.showAppSuccess('${entry.item.itemName} removed from cart.');
+  }
+
+  bool get _footerActionInProgress => _busyFooterAction != null;
+
+  Future<void> _runFooterAction(
+    _PosCartFooterAction action,
+    Future<void> Function() operation,
+  ) async {
+    if (_busyFooterAction != null) {
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _busyFooterAction = action;
+      });
+    }
+    try {
+      await operation();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyFooterAction = null;
+        });
+      }
+    }
   }
 
   bool _hasRequiredCheckoutInfo(PosCheckoutDraft draft) {
@@ -68,16 +289,13 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (BuildContext context) =>
-          PosInformationSheet(
-            initialDraft: initialDraft,
-            title: initialDraft.isReturnMode
-                ? 'Return Information'
-                : 'Check Out',
-            submitLabel: initialDraft.isReturnMode
-                ? 'Process Return'
-                : 'Process To Payment',
-          ),
+      builder: (BuildContext context) => PosInformationSheet(
+        initialDraft: initialDraft,
+        title: initialDraft.isReturnMode ? 'Return Information' : 'Check Out',
+        submitLabel: initialDraft.isReturnMode
+            ? 'Process Return'
+            : 'Process To Payment',
+      ),
     );
     if (info == null || !context.mounted) {
       return;
@@ -104,7 +322,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
           invoiceId: result.invoiceId,
         );
       case PosCheckoutFlowResultType.validationError:
-        context.showAppError(result.message ?? 'No draft invoice found to retry.');
+        context.showAppError(
+          result.message ?? 'No draft invoice found to retry.',
+        );
       case PosCheckoutFlowResultType.failure:
         context.showAppRetryFailure(
           result.failure ?? const ValidationFailure(message: 'Submit failed.'),
@@ -150,7 +370,10 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
           _lastStockPreviewSignature = '';
         });
       }
-      return const PosCartStockPreview(entries: <PosCartEntry>[], hasIssues: false);
+      return const PosCartStockPreview(
+        entries: <PosCartEntry>[],
+        hasIssues: false,
+      );
     }
 
     _lastStockPreviewSignature = _stockPreviewSignature(
@@ -166,10 +389,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
         );
 
     if (preview.hasStateChanges) {
-      await ref.read(posCartControllerProvider.notifier).replaceEntries(
-            preview.entries,
-            markOpen: false,
-          );
+      await ref
+          .read(posCartControllerProvider.notifier)
+          .replaceEntries(preview.entries, markOpen: false);
     }
 
     if (!mounted) {
@@ -203,7 +425,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
         return;
       }
     }
-    final List<PosCartEntry> effectiveEntries = ref.read(posCartControllerProvider);
+    final List<PosCartEntry> effectiveEntries = ref.read(
+      posCartControllerProvider,
+    );
     if (_hasRequiredCheckoutInfo(checkoutDraft)) {
       await _openPaymentSheet(this.context, checkoutDraft, effectiveEntries);
       return;
@@ -237,8 +461,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
   Widget build(BuildContext context) {
     final List<PosCartEntry> cartEntries = ref.watch(posCartControllerProvider);
     final PosCheckoutDraft checkoutDraft = ref.watch(posCheckoutDraftProvider);
-    final PosCartController controller =
-        ref.read(posCartControllerProvider.notifier);
+    final PosCartController controller = ref.read(
+      posCartControllerProvider.notifier,
+    );
     final session = ref.watch(authControllerProvider).session;
     final String baseUrl = session?.baseUrl.trim() ?? '';
     final double total = cartEntries.fold<double>(
@@ -253,6 +478,19 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     final String displayTotal = currencyCode.isEmpty
         ? totalText
         : '$currencyCode $totalText';
+
+    if (_returnInitializationInProgress) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            CircularProgressIndicator(),
+            SizedBox(height: 12),
+            Text('Loading return cart...'),
+          ],
+        ),
+      );
+    }
 
     if (cartEntries.isNotEmpty &&
         !checkoutDraft.hasPendingSubmit &&
@@ -292,38 +530,49 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                         : 'Cart is empty. Add items from POS.',
                   ),
                 )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  children: <Widget>[
-                    ...cartEntries.map(
-                      (PosCartEntry entry) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Dismissible(
-                          key: ValueKey<String>('pos-cart-entry-${entry.id}'),
-                          direction: DismissDirection.endToStart,
-                          background: Container(
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.errorContainer,
-                              borderRadius: BorderRadius.circular(16),
+              : IgnorePointer(
+                  ignoring: _footerActionInProgress,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    children: <Widget>[
+                      ...cartEntries.map(
+                        (PosCartEntry entry) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Dismissible(
+                            key: ValueKey<String>('pos-cart-entry-${entry.id}'),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.errorContainer,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Icon(
+                                Icons.delete_outline_rounded,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onErrorContainer,
+                              ),
                             ),
-                            child: Icon(
-                              Icons.delete_outline_rounded,
-                              color: Theme.of(context).colorScheme.onErrorContainer,
+                            onDismissed: (_) => _removeEntry(controller, entry),
+                            child: PosCartLineTile(
+                              entry: entry,
+                              baseUrl: baseUrl,
+                              onIncrease: () =>
+                                  controller.changeQty(entry.id, 1),
+                              onDecrease: () =>
+                                  controller.changeQty(entry.id, -1),
                             ),
-                          ),
-                          onDismissed: (_) => _removeEntry(controller, entry),
-                          child: PosCartLineTile(
-                            entry: entry,
-                            baseUrl: baseUrl,
-                            onIncrease: () => controller.changeQty(entry.id, 1),
-                            onDecrease: () => controller.changeQty(entry.id, -1),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
         ),
         if (cartEntries.isNotEmpty)
@@ -354,10 +603,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primaryContainer
-                            .withValues(alpha: 0.5),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer.withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: Theme.of(
@@ -369,12 +617,12 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            checkoutDraft.status == PosCheckoutStatus.submitFailed
+                            checkoutDraft.status ==
+                                    PosCheckoutStatus.submitFailed
                                 ? 'Invoice submit did not finish.'
                                 : 'Draft invoice is waiting to submit.',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                ),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -385,12 +633,27 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton.tonal(
-                              onPressed: () => _retrySubmit(
-                                context,
-                                ref,
-                                checkoutDraft,
-                              ),
-                              child: const Text('Retry Submit'),
+                              onPressed: _footerActionInProgress
+                                  ? null
+                                  : () => _runFooterAction(
+                                      _PosCartFooterAction.retry,
+                                      () => _retrySubmit(
+                                        context,
+                                        ref,
+                                        checkoutDraft,
+                                      ),
+                                    ),
+                              child:
+                                  _busyFooterAction ==
+                                      _PosCartFooterAction.retry
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                      ),
+                                    )
+                                  : const Text('Retry Submit'),
                             ),
                           ),
                         ],
@@ -404,47 +667,75 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                         : 'Total: $displayTotal',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
-                    onPressed: () async {
-                      await controller.clear();
-                      await ref.read(posCheckoutDraftProvider.notifier).clear();
-                      if (!mounted) {
-                        return;
-                      }
-                      setState(() {
-                        _lastStockPreviewSignature = '';
-                      });
-                    },
+                    onPressed: _footerActionInProgress
+                        ? null
+                        : () => _runFooterAction(
+                            _PosCartFooterAction.clear,
+                            () async {
+                              await controller.clear();
+                              await ref
+                                  .read(posCheckoutDraftProvider.notifier)
+                                  .clear();
+                              if (!mounted) {
+                                return;
+                              }
+                              setState(() {
+                                _lastStockPreviewSignature = '';
+                              });
+                            },
+                          ),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(46),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: Text(
-                      checkoutDraft.isReturnMode ? 'Cancel Return' : 'Clear Cart',
-                    ),
+                    child: _busyFooterAction == _PosCartFooterAction.clear
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.2),
+                          )
+                        : Text(
+                            checkoutDraft.isReturnMode
+                                ? 'Cancel Return'
+                                : 'Clear Cart',
+                          ),
                   ),
                   const SizedBox(height: 10),
                   FilledButton(
-                    onPressed: () => _startCheckout(
-                      context,
-                      checkoutDraft,
-                      cartEntries,
-                    ),
+                    onPressed: _footerActionInProgress
+                        ? null
+                        : () => _runFooterAction(
+                            _PosCartFooterAction.checkout,
+                            () => _startCheckout(
+                              context,
+                              checkoutDraft,
+                              cartEntries,
+                            ),
+                          ),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: Text(
-                      checkoutDraft.isReturnMode ? 'Process Return' : 'Check Out',
-                    ),
+                    child: _busyFooterAction == _PosCartFooterAction.checkout
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.2),
+                          )
+                        : Text(
+                            checkoutDraft.isReturnMode
+                                ? 'Process Return'
+                                : 'Check Out',
+                          ),
                   ),
                 ],
               ),
@@ -454,3 +745,5 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     );
   }
 }
+
+enum _PosCartFooterAction { clear, checkout, retry }

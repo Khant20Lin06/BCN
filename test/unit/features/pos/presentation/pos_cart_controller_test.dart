@@ -216,5 +216,40 @@ void main() {
       expect(checkoutDraftController.state.status, PosCheckoutStatus.open);
       expect(checkoutDraftController.state.serverInvoiceId, isEmpty);
     });
+
+    test('cart mutations preserve return mode metadata while return cart is open', () async {
+      await createControllers();
+      await checkoutDraftController.beginReturnMode(
+        returnAgainstInvoiceId: 'ACC-SINV-2026-0042',
+        customer: 'Walk In',
+        warehouse: 'Stores - BT',
+        priceList: 'Standard Selling',
+        date: '2026-04-07',
+      );
+      await cartController.addFromDraft(
+        buildTestItem(hasBatchNo: false),
+        buildPosCartDraft(batchNo: '', expiryDate: ''),
+      );
+
+      expect(checkoutDraftController.state.status, PosCheckoutStatus.returnOpen);
+      expect(
+        checkoutDraftController.state.returnAgainstInvoiceId,
+        'ACC-SINV-2026-0042',
+      );
+
+      await cartController.changeQty(cartController.state.single.id, 1);
+
+      expect(checkoutDraftController.state.status, PosCheckoutStatus.returnOpen);
+      expect(
+        checkoutDraftController.state.returnAgainstInvoiceId,
+        'ACC-SINV-2026-0042',
+      );
+
+      final PosCheckoutDraft persisted = await dataSource.loadOpenCartDraft(
+        userKey: testPosUserKey,
+      );
+      expect(persisted.status, PosCheckoutStatus.returnOpen);
+      expect(persisted.returnAgainstInvoiceId, 'ACC-SINV-2026-0042');
+    });
   });
 }

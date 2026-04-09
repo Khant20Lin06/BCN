@@ -20,6 +20,7 @@ import '../../domain/entities/update_item_input.dart';
 import '../../domain/repositories/item_repository.dart';
 import '../../domain/usecases/get_item_groups_usecase.dart';
 import '../../domain/usecases/get_items_usecase.dart';
+import '../../domain/usecases/get_brands_usecase.dart';
 import '../../domain/usecases/get_uoms_usecase.dart';
 import '../../domain/usecases/can_hard_delete_item_usecase.dart';
 import '../../domain/usecases/hard_delete_item_usecase.dart';
@@ -84,6 +85,10 @@ final canHardDeleteItemUseCaseProvider = Provider<CanHardDeleteItemUseCase>((
 
 final getItemGroupsUseCaseProvider = Provider<GetItemGroupsUseCase>((Ref ref) {
   return GetItemGroupsUseCase(ref.watch(itemRepositoryProvider));
+});
+
+final getBrandsUseCaseProvider = Provider<GetBrandsUseCase>((Ref ref) {
+  return GetBrandsUseCase(ref.watch(itemRepositoryProvider));
 });
 
 final getUomsUseCaseProvider = Provider<GetUomsUseCase>((Ref ref) {
@@ -640,6 +645,7 @@ class ItemsController extends StateNotifier<ItemsState> {
       UpdateItemInput(
         itemName: item.itemName,
         itemGroup: item.itemGroup,
+        brand: item.brand,
         stockUom: item.stockUom,
         description: item.description,
         disabled: nextValue,

@@ -4,6 +4,7 @@ class UpdateItemInput {
   const UpdateItemInput({
     required this.itemName,
     required this.itemGroup,
+    this.brand,
     required this.stockUom,
     this.barcode,
     this.image,
@@ -24,6 +25,7 @@ class UpdateItemInput {
 
   final String itemName;
   final String itemGroup;
+  final String? brand;
   final String stockUom;
   final String? barcode;
   final String? image;

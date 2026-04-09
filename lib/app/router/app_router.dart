@@ -306,8 +306,15 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
           ),
           GoRoute(
             path: posCartPath,
-            builder: (BuildContext context, GoRouterState state) =>
-                const PosCartPage(),
+            builder: (BuildContext context, GoRouterState state) {
+              final Object? extra = state.extra;
+              final String? returnAgainstInvoiceId = extra is Map
+                  ? extra['returnAgainstInvoiceId']?.toString()
+                  : null;
+              return PosCartPage(
+                returnAgainstInvoiceId: returnAgainstInvoiceId,
+              );
+            },
           ),
           GoRoute(
             path: popPath,

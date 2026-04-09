@@ -16,6 +16,7 @@ import '../../domain/definitions/available_batch_report_definition.dart';
 import '../../domain/entities/frappe_report_filter_seed.dart';
 import '../../domain/entities/frappe_report_result.dart';
 import '../controllers/available_batch_report_controller.dart';
+import '../services/report_excel_export_service.dart';
 import '../state/frappe_report_state.dart';
 import '../widgets/report_empty_state.dart';
 import '../widgets/report_filter_panel.dart';
@@ -40,6 +41,7 @@ class _AvailableBatchReportPageState
   late final ScrollController _rowsScrollController;
   bool _filtersLoading = true;
   bool _isLoadingMoreRows = false;
+  bool _exporting = false;
   int _visibleRowCount = _pageSize;
   int _currentRowCount = 0;
   List<String> _companyOptions = const <String>[];
@@ -116,6 +118,18 @@ class _AvailableBatchReportPageState
     };
   }
 
+  Map<String, dynamic> _buildExportFilters() {
+    return <String, dynamic>{
+      if (_companyController.text.trim().isNotEmpty)
+        'company': _companyController.text.trim(),
+      if (_dateController.text.trim().isNotEmpty)
+        'date': AppDateFormat.toServerDateString(
+          _dateController.text.trim(),
+          fallback: _dateController.text.trim(),
+        ),
+    };
+  }
+
   Future<void> _loadReport({
     bool forceRefresh = false,
     bool resetVisibleRows = true,
@@ -154,6 +168,46 @@ class _AvailableBatchReportPageState
     _dateController.text = AppDateFormat.formatDisplayDate(picked);
     setState(() {});
     await _loadReport(forceRefresh: true);
+  }
+
+  Future<void> _exportReport(FrappeReportResult result) async {
+    final List<List<dynamic>> rows = _filteredRows(result);
+    if (rows.isEmpty || _exporting) {
+      return;
+    }
+    setState(() => _exporting = true);
+    try {
+      final exportResult = await ref
+          .read(reportExcelExportServiceProvider)
+          .export(
+            title: availableBatchReportDefinition.title,
+            reportName: availableBatchReportDefinition.reportName,
+            filters: _buildExportFilters(),
+            preferServerExport: _searchController.text.trim().isEmpty,
+            columns: result.columns,
+            rows: rows,
+            summary: result.summary,
+          );
+      if (!mounted) {
+        return;
+      }
+      if (exportResult.opened) {
+        context.showAppSuccess('Excel exported successfully.');
+      } else {
+        context.showAppSuccess(
+          'Excel exported to ${exportResult.filePath}.',
+        );
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      context.showAppError('Unable to export this report to Excel.');
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      }
+    }
   }
 
   Future<void> _attachLiveRefreshBindings() async {
@@ -271,6 +325,7 @@ class _AvailableBatchReportPageState
   Widget _buildHeader(FrappeReportState state) {
     final bool showSpinner =
         _filtersLoading || state.status == FrappeReportStatus.loading;
+    final bool canExport = (state.result?.rows.isNotEmpty ?? false) && !_exporting;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
@@ -293,6 +348,17 @@ class _AvailableBatchReportPageState
                 fontWeight: FontWeight.w800,
               ),
             ),
+          ),
+          IconButton(
+            tooltip: 'Export to Excel',
+            onPressed: canExport ? () => _exportReport(state.result!) : null,
+            icon: _exporting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2.2),
+                  )
+                : const Icon(Icons.table_view_rounded),
           ),
           IconButton(
             tooltip: 'Refresh',

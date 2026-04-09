@@ -194,6 +194,34 @@ class ItemRemoteDataSource {
     return _fetchAllNameOptions(ApiConstants.itemGroupPath);
   }
 
+  Future<List<String>> fetchBrands() async {
+    final Map<String, dynamic> json = await _apiClient.get(
+      ApiConstants.brandPath,
+      queryParameters: <String, dynamic>{
+        'fields': jsonEncode(<String>['name', 'brand']),
+        'order_by': 'brand asc',
+        'limit_page_length': 20,
+      },
+    );
+
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    final Set<String> values = <String>{};
+    for (final Map<String, dynamic> row in raw.whereType<Map<String, dynamic>>()) {
+      final String name = (row['name'] as String? ?? '').trim();
+      final String brand = (row['brand'] as String? ?? '').trim();
+      final String value = brand.isNotEmpty ? brand : name;
+      if (value.isNotEmpty) {
+        values.add(value);
+      }
+    }
+
+    final List<String> sorted = values.toList(growable: false);
+    sorted.sort(
+      (String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()),
+    );
+    return sorted;
+  }
+
   Future<List<String>> fetchUoms() async {
     return _fetchAllNameOptions(ApiConstants.uomPath);
   }
@@ -498,6 +526,9 @@ class ItemRemoteDataSource {
       }
       if (!blockedSearchFields.contains('item_code')) {
         orFilters.add(<dynamic>['Item', 'item_code', 'like', '%$search%']);
+      }
+      if (!blockedSearchFields.contains('brand')) {
+        orFilters.add(<dynamic>['Item', 'brand', 'like', '%$search%']);
       }
       if (!blockedSearchFields.contains('barcode')) {
         orFilters.add(<dynamic>['Item', 'barcode', 'like', '%$search%']);
@@ -925,6 +956,7 @@ class ItemRemoteDataSource {
             itemCode: item.itemCode,
             itemName: item.itemName,
             itemGroup: item.itemGroup,
+            brand: item.brand,
             stockUom: item.stockUom,
             barcode: item.barcode,
             image: item.image,
@@ -977,6 +1009,7 @@ class ItemRemoteDataSource {
             itemCode: item.itemCode,
             itemName: item.itemName,
             itemGroup: item.itemGroup,
+            brand: item.brand,
             stockUom: item.stockUom,
             barcode: item.barcode,
             image: item.image,

@@ -259,7 +259,9 @@ class PosLocalDataSource {
         id: _cartIdForUser(normalizedUserKey),
         userId: normalizedUserKey,
         status: Value<String>(_statusToStorage(draft.status)),
-        serverInvoiceId: Value<String?>(_nullIfBlank(draft.serverInvoiceId)),
+        serverInvoiceId: Value<String?>(
+          _nullIfBlank(_storedServerInvoiceId(draft)),
+        ),
         updatedAt: Value<DateTime>(DateTime.now()),
       ),
     );

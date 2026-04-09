@@ -22,6 +22,8 @@ class PopCartPage extends ConsumerStatefulWidget {
 }
 
 class _PopCartPageState extends ConsumerState<PopCartPage> {
+  _PopCartFooterAction? _busyFooterAction;
+
   Future<void> _removeEntry(
     PopCartController controller,
     PopCartEntry entry,
@@ -31,6 +33,31 @@ class _PopCartPageState extends ConsumerState<PopCartPage> {
       return;
     }
     context.showAppSuccess('${entry.item.displayName} removed from cart.');
+  }
+
+  bool get _footerActionInProgress => _busyFooterAction != null;
+
+  Future<void> _runFooterAction(
+    _PopCartFooterAction action,
+    Future<void> Function() operation,
+  ) async {
+    if (_busyFooterAction != null) {
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _busyFooterAction = action;
+      });
+    }
+    try {
+      await operation();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyFooterAction = null;
+        });
+      }
+    }
   }
 
   bool _hasRequiredCheckoutInfo(PopCheckoutDraft draft) {
@@ -95,7 +122,9 @@ class _PopCartPageState extends ConsumerState<PopCartPage> {
         );
         context.go('/pop');
       case PopCheckoutFlowResultType.validationError:
-        context.showAppError(result.message ?? 'No draft purchase invoice found.');
+        context.showAppError(
+          result.message ?? 'No draft purchase invoice found.',
+        );
       case PopCheckoutFlowResultType.failure:
         context.showAppRetryFailure(
           result.failure ?? const ValidationFailure(message: 'Submit failed.'),
@@ -134,8 +163,9 @@ class _PopCartPageState extends ConsumerState<PopCartPage> {
   Widget build(BuildContext context) {
     final List<PopCartEntry> cartEntries = ref.watch(popCartControllerProvider);
     final PopCheckoutDraft checkoutDraft = ref.watch(popCheckoutDraftProvider);
-    final PopCartController controller =
-        ref.read(popCartControllerProvider.notifier);
+    final PopCartController controller = ref.read(
+      popCartControllerProvider.notifier,
+    );
     final session = ref.watch(authControllerProvider).session;
     final String baseUrl = session?.baseUrl.trim() ?? '';
     final double total = _totalAmount(cartEntries);
@@ -167,39 +197,50 @@ class _PopCartPageState extends ConsumerState<PopCartPage> {
         Expanded(
           child: cartEntries.isEmpty
               ? const Center(child: Text('Cart is empty. Add items from POP.'))
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  children: <Widget>[
-                    ...cartEntries.map(
-                      (PopCartEntry entry) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Dismissible(
-                          key: ValueKey<String>('pop-cart-entry-${entry.id}'),
-                          direction: DismissDirection.endToStart,
-                          background: Container(
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.errorContainer,
-                              borderRadius: BorderRadius.circular(16),
+              : IgnorePointer(
+                  ignoring: _footerActionInProgress,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    children: <Widget>[
+                      ...cartEntries.map(
+                        (PopCartEntry entry) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Dismissible(
+                            key: ValueKey<String>('pop-cart-entry-${entry.id}'),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.errorContainer,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Icon(
+                                Icons.delete_outline_rounded,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onErrorContainer,
+                              ),
                             ),
-                            child: Icon(
-                              Icons.delete_outline_rounded,
-                              color: Theme.of(context).colorScheme.onErrorContainer,
+                            onDismissed: (_) => _removeEntry(controller, entry),
+                            child: PopCartLineTile(
+                              entry: entry,
+                              currencyCode: checkoutDraft.currency.trim(),
+                              baseUrl: baseUrl,
+                              onIncrease: () =>
+                                  controller.changeQty(entry.id, 1),
+                              onDecrease: () =>
+                                  controller.changeQty(entry.id, -1),
                             ),
-                          ),
-                          onDismissed: (_) => _removeEntry(controller, entry),
-                          child: PopCartLineTile(
-                            entry: entry,
-                            currencyCode: checkoutDraft.currency.trim(),
-                            baseUrl: baseUrl,
-                            onIncrease: () => controller.changeQty(entry.id, 1),
-                            onDecrease: () => controller.changeQty(entry.id, -1),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
         ),
         if (cartEntries.isNotEmpty)
@@ -229,10 +270,9 @@ class _PopCartPageState extends ConsumerState<PopCartPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primaryContainer
-                            .withValues(alpha: 0.5),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer.withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: Theme.of(
@@ -244,12 +284,12 @@ class _PopCartPageState extends ConsumerState<PopCartPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            checkoutDraft.status == PopCheckoutStatus.submitFailed
+                            checkoutDraft.status ==
+                                    PopCheckoutStatus.submitFailed
                                 ? 'Purchase Invoice submit did not finish.'
                                 : 'Draft Purchase Invoice is waiting to submit.',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                ),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -260,8 +300,23 @@ class _PopCartPageState extends ConsumerState<PopCartPage> {
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton.tonal(
-                              onPressed: () => _retrySubmit(checkoutDraft),
-                              child: const Text('Retry Submit'),
+                              onPressed: _footerActionInProgress
+                                  ? null
+                                  : () => _runFooterAction(
+                                      _PopCartFooterAction.retry,
+                                      () => _retrySubmit(checkoutDraft),
+                                    ),
+                              child:
+                                  _busyFooterAction ==
+                                      _PopCartFooterAction.retry
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                      ),
+                                    )
+                                  : const Text('Retry Submit'),
                             ),
                           ),
                         ],
@@ -273,37 +328,68 @@ class _PopCartPageState extends ConsumerState<PopCartPage> {
                     'Total: $displayTotal',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
-                    onPressed: () async {
-                      await controller.clear();
-                      await ref.read(popCheckoutDraftProvider.notifier).clear();
-                    },
+                    onPressed: _footerActionInProgress
+                        ? null
+                        : () => _runFooterAction(
+                            _PopCartFooterAction.clear,
+                            () async {
+                              await controller.clear();
+                              await ref
+                                  .read(popCheckoutDraftProvider.notifier)
+                                  .clear();
+                            },
+                          ),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(46),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: const Text('Clear Cart'),
+                    child: _busyFooterAction == _PopCartFooterAction.clear
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.2),
+                          )
+                        : const Text('Clear Cart'),
                   ),
                   const SizedBox(height: 10),
                   FilledButton(
-                    onPressed: checkoutDraft.hasPendingSubmit
-                        ? () => _retrySubmit(checkoutDraft)
-                        : () => _startCheckout(checkoutDraft, cartEntries),
+                    onPressed: _footerActionInProgress
+                        ? null
+                        : checkoutDraft.hasPendingSubmit
+                        ? () => _runFooterAction(
+                            _PopCartFooterAction.retry,
+                            () => _retrySubmit(checkoutDraft),
+                          )
+                        : () => _runFooterAction(
+                            _PopCartFooterAction.checkout,
+                            () => _startCheckout(checkoutDraft, cartEntries),
+                          ),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: Text(
-                      checkoutDraft.hasPendingSubmit ? 'Retry Submit' : 'Check Out',
-                    ),
+                    child:
+                        (_busyFooterAction == _PopCartFooterAction.checkout ||
+                            _busyFooterAction == _PopCartFooterAction.retry)
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.2),
+                          )
+                        : Text(
+                            checkoutDraft.hasPendingSubmit
+                                ? 'Retry Submit'
+                                : 'Check Out',
+                          ),
                   ),
                 ],
               ),
@@ -313,3 +399,5 @@ class _PopCartPageState extends ConsumerState<PopCartPage> {
     );
   }
 }
+
+enum _PopCartFooterAction { clear, checkout, retry }

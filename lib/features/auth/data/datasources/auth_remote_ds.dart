@@ -551,6 +551,41 @@ class AuthRemoteDataSource {
     required String username,
   }) async {
     final Set<String> roles = <String>{};
+    try {
+      final List<String> customMethodRoles = await _fetchUserRolesViaCustomMethod(
+        session: session,
+      );
+      if (customMethodRoles.isNotEmpty) {
+        _traceAuth('role_fetch_source', <String, dynamic>{
+          'username': username,
+          'source': 'bcn_get_user_roles',
+          'count': customMethodRoles.length,
+          'roles': customMethodRoles,
+        });
+        return customMethodRoles;
+      }
+    } on DioException catch (error) {
+      if (_isTimeoutError(error)) {
+        _traceAuth('role_fetch_primary_failed', <String, dynamic>{
+          'username': username,
+          'source': 'bcn_get_user_roles',
+          'error': error.type.name,
+          'statusCode': error.response?.statusCode,
+        });
+      } else {
+        _traceAuth('role_fetch_primary_failed', <String, dynamic>{
+          'username': username,
+          'source': 'bcn_get_user_roles',
+          'error': error.type.name,
+          'statusCode': error.response?.statusCode,
+          'message': error.message,
+          'response': error.response?.data,
+        });
+      }
+    } catch (_) {
+      // Fall through to legacy role lookup paths.
+    }
+
     final List<String> identifiers = await _resolveUserIdentifiers(
       session: session,
       username: username,
@@ -577,13 +612,10 @@ class AuthRemoteDataSource {
         );
         final List<dynamic> rows =
             (response['data'] as List<dynamic>?) ?? const <dynamic>[];
-        for (final Map<String, dynamic> row
-            in rows.whereType<Map<String, dynamic>>()) {
-          final String role = (row['role'] as String? ?? '').trim();
-          if (role.isNotEmpty) {
-            roles.add(role);
-          }
-        }
+        _addRolesFromHasRoleRows(
+          rows.whereType<Map<String, dynamic>>(),
+          roles,
+        );
         if (roles.isNotEmpty) {
           break;
         }
@@ -621,12 +653,7 @@ class AuthRemoteDataSource {
           },
         );
         final List<Map<String, dynamic>> rows = _extractListRows(response);
-        for (final Map<String, dynamic> row in rows) {
-          final String role = (row['role'] as String? ?? '').trim();
-          if (role.isNotEmpty) {
-            roles.add(role);
-          }
-        }
+        _addRolesFromHasRoleRows(rows, roles);
         if (roles.isNotEmpty) {
           break;
         }
@@ -656,15 +683,7 @@ class AuthRemoteDataSource {
         final Map<String, dynamic> data =
             (response['data'] as Map<String, dynamic>?) ??
             const <String, dynamic>{};
-        final List<dynamic> rows =
-            (data['roles'] as List<dynamic>?) ?? const <dynamic>[];
-        for (final Map<String, dynamic> row
-            in rows.whereType<Map<String, dynamic>>()) {
-          final String role = (row['role'] as String? ?? '').trim();
-          if (role.isNotEmpty) {
-            roles.add(role);
-          }
-        }
+        _addRolesFromUserPayload(data, roles);
         if (roles.isNotEmpty) {
           break;
         }
@@ -699,15 +718,7 @@ class AuthRemoteDataSource {
         );
         final dynamic message = response['message'];
         if (message is Map<String, dynamic>) {
-          final List<dynamic> rows =
-              (message['roles'] as List<dynamic>?) ?? const <dynamic>[];
-          for (final Map<String, dynamic> row
-              in rows.whereType<Map<String, dynamic>>()) {
-            final String role = (row['role'] as String? ?? '').trim();
-            if (role.isNotEmpty) {
-              roles.add(role);
-            }
-          }
+          _addRolesFromUserPayload(message, roles);
         }
         if (roles.isNotEmpty) {
           break;
@@ -746,15 +757,7 @@ class AuthRemoteDataSource {
             (response['data'] as List<dynamic>?) ?? const <dynamic>[];
         for (final Map<String, dynamic> row
             in rows.whereType<Map<String, dynamic>>()) {
-          final List<dynamic> userRoles =
-              (row['roles'] as List<dynamic>?) ?? const <dynamic>[];
-          for (final Map<String, dynamic> roleRow
-              in userRoles.whereType<Map<String, dynamic>>()) {
-            final String role = (roleRow['role'] as String? ?? '').trim();
-            if (role.isNotEmpty) {
-              roles.add(role);
-            }
-          }
+          _addRolesFromUserPayload(row, roles);
         }
         if (roles.isNotEmpty) {
           break;
@@ -767,6 +770,66 @@ class AuthRemoteDataSource {
       // Keep empty if all role endpoints are unavailable.
     } catch (_) {
       // Keep empty if all role endpoints are unavailable.
+    }
+
+    final List<String> sorted = roles.toList(growable: false);
+    sorted.sort(_compareCaseInsensitive);
+    return sorted;
+  }
+
+  Future<List<String>> _fetchUserRolesViaCustomMethod({
+    required SessionEntity session,
+  }) async {
+    final Map<String, dynamic> response = await _apiClient.get(
+      ApiConstants.bcnGetUserRolesPath,
+      requireAuth: true,
+      sessionOverride: session,
+    );
+    _traceAuth('bcn_get_user_roles_response', <String, dynamic>{
+      'username': session.username,
+      'response': response,
+    });
+    return _extractRoleNamesFromCustomResponse(response);
+  }
+
+  List<String> _extractRoleNamesFromCustomResponse(Map<String, dynamic> response) {
+    final Set<String> roles = <String>{};
+
+    void addRole(dynamic raw) {
+      final String value = (raw ?? '').toString().trim();
+      if (value.isNotEmpty) {
+        roles.add(value);
+      }
+    }
+
+    void visit(dynamic node) {
+      if (node == null) {
+        return;
+      }
+      if (node is String) {
+        addRole(node);
+        return;
+      }
+      if (node is List<dynamic>) {
+        for (final dynamic item in node) {
+          visit(item);
+        }
+        return;
+      }
+      if (node is Map<String, dynamic>) {
+        addRole(node['role']);
+        addRole(node['name']);
+        addRole(node['value']);
+        visit(node['roles']);
+        visit(node['message']);
+        visit(node['data']);
+      }
+    }
+
+    visit(response['message']);
+    visit(response['data']);
+    if (roles.isEmpty) {
+      visit(response);
     }
 
     final List<String> sorted = roles.toList(growable: false);
@@ -970,6 +1033,60 @@ class AuthRemoteDataSource {
       return data.whereType<Map<String, dynamic>>().toList(growable: false);
     }
     return const <Map<String, dynamic>>[];
+  }
+
+  void _addRolesFromHasRoleRows(
+    Iterable<Map<String, dynamic>> rows,
+    Set<String> roles,
+  ) {
+    for (final Map<String, dynamic> row in rows) {
+      final String role = (row['role'] as String? ?? '').trim();
+      if (role.isNotEmpty) {
+        roles.add(role);
+      }
+    }
+  }
+
+  void _addRolesFromUserPayload(dynamic payload, Set<String> roles) {
+    void addRole(dynamic raw) {
+      final String value = (raw ?? '').toString().trim();
+      if (value.isNotEmpty) {
+        roles.add(value);
+      }
+    }
+
+    void visit(dynamic node) {
+      if (node == null) {
+        return;
+      }
+      if (node is String) {
+        final String trimmed = node.trim();
+        if (trimmed.isEmpty) {
+          return;
+        }
+        try {
+          visit(jsonDecode(trimmed));
+        } catch (_) {
+          addRole(trimmed);
+        }
+        return;
+      }
+      if (node is List<dynamic>) {
+        for (final dynamic item in node) {
+          visit(item);
+        }
+        return;
+      }
+      if (node is Map<String, dynamic>) {
+        addRole(node['role']);
+        addRole(node['name']);
+        addRole(node['value']);
+        visit(node['roles']);
+        visit(node['user_roles']);
+      }
+    }
+
+    visit(payload);
   }
 
   List<String> _extractApplicableUsers(dynamic value) {

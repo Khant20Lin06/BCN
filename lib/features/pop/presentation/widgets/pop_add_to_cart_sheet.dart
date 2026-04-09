@@ -13,7 +13,6 @@ import '../../../items/domain/utils/item_uom_support.dart';
 import '../../../purchase_invoices/presentation/controllers/purchase_invoices_controller.dart';
 import '../../domain/entities/pop_models.dart';
 import '../controllers/pop_cart_controller.dart';
-import '../controllers/pop_checkout_draft_controller.dart';
 
 class PopAddToCartSheet extends ConsumerStatefulWidget {
   const PopAddToCartSheet({super.key, required this.item});
@@ -52,8 +51,6 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
   late final TextEditingController _qtyController;
   late final TextEditingController _rateController;
   late final TextEditingController _totalController;
-  Timer? _batchRefreshDebounce;
-
   List<ItemUomRow> _uomRows = const <ItemUomRow>[];
   List<ItemBatchOption> _batchOptions = const <ItemBatchOption>[];
   List<_PopBatchChoice> _batchChoices = const <_PopBatchChoice>[];
@@ -64,11 +61,9 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
   bool _hasSerialNo = false;
   bool _hasExpiryDate = false;
   bool _hydratingMeta = true;
-  bool _hydratingBatches = false;
+  final bool _hydratingBatches = false;
   bool _hydratingRate = false;
   bool _suppressRateListener = false;
-  String _effectiveWarehouse = '';
-  String _effectivePostingDate = '';
   String _generatedBatchNo = '';
 
   @override
@@ -83,13 +78,13 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     _seedFallbackState();
     _qtyController.addListener(_handleQtyChanged);
     _rateController.addListener(_handleRateChanged);
+    _expiryController.addListener(_handleExpiryChanged);
     _updateTotal();
     unawaited(_bootstrap());
   }
 
   @override
   void dispose() {
-    _batchRefreshDebounce?.cancel();
     _batchController.dispose();
     _serialController.dispose();
     _expiryController.dispose();
@@ -103,9 +98,8 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final EdgeInsets insets = MediaQuery.viewInsetsOf(context);
-    final bool showBatchField = _shouldShowBatchField;
-    final bool showExpiryField =
-        _shouldShowExpiryField || _expiryController.text.trim().isNotEmpty;
+    final bool showBatchField = _showBatchField;
+    final bool showExpiryField = _showExpiryField;
     final bool expiryReadOnly =
         showBatchField &&
         (_hydratingBatches ||
@@ -305,12 +299,12 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
                 AppHoverClearTextFormField(
                   controller: _expiryController,
                   readOnly: expiryReadOnly,
-                  decoration: InputDecoration(
+                    decoration: InputDecoration(
                     labelText: 'Expiry Date',
                     border: const OutlineInputBorder(),
                     hintText: expiryReadOnly
                         ? 'Auto-filled from batch'
-                        : AppDateFormat.currentFrappeDateFormat,
+                        : 'yyyy-mm-dd',
                     suffixIcon: Icon(
                       expiryReadOnly
                           ? Icons.event_available_outlined
@@ -383,10 +377,8 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
   }
 
   Future<void> _bootstrap() async {
-    await _resolveLookupContext();
     await _hydrateItemMeta();
     await _hydrateSuggestedRate();
-    await _hydrateBatchOptions();
   }
 
   void _seedFallbackState() {
@@ -407,18 +399,6 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
       ),
     );
     _setRateText(widget.item.suggestedRate ?? 0);
-  }
-
-  Future<void> _resolveLookupContext() async {
-    await ref.read(popCheckoutDraftProvider.notifier).ensureReady();
-    final PopCheckoutDraft draft = ref.read(popCheckoutDraftProvider);
-    _effectiveWarehouse = draft.warehouse.trim();
-    _effectivePostingDate = draft.postingDate.trim().isEmpty
-        ? AppDateFormat.formatServerDate(DateTime.now())
-        : AppDateFormat.toServerDateString(
-            draft.postingDate.trim(),
-            fallback: draft.postingDate.trim(),
-          );
   }
 
   Future<void> _hydrateItemMeta() async {
@@ -467,52 +447,6 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     }
   }
 
-  Future<void> _hydrateBatchOptions() async {
-    _batchRefreshDebounce?.cancel();
-    setState(() => _hydratingBatches = true);
-    await ref.read(popCartControllerProvider.notifier).ensureReady();
-    final PurchaseInvoicesController controller = ref.read(
-      purchaseInvoicesControllerProvider.notifier,
-    );
-    if (_effectiveWarehouse.isEmpty) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _batchOptions = _mergeBatchOptions(const <ItemBatchOption>[]);
-        _syncBatchChoices();
-        _hydratingBatches = false;
-      });
-      return;
-    }
-      try {
-        final List<ItemBatchOption> options = await controller.fetchValidBatchOptions(
-          itemCode: widget.item.itemCode,
-          itemId: widget.item.id,
-          warehouse: _effectiveWarehouse,
-          postingDate: _effectivePostingDate,
-          qty: _parseNumber(_qtyController.text) ?? 1,
-        );
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _batchOptions = _mergeBatchOptions(options);
-        _syncBatchChoices();
-        _hydratingBatches = false;
-      });
-    } catch (_) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _batchOptions = _mergeBatchOptions(const <ItemBatchOption>[]);
-        _syncBatchChoices();
-        _hydratingBatches = false;
-      });
-    }
-  }
-
   void _applyFetchedItemMeta(ItemTransactionMeta meta) {
     final List<ItemUomRow> mergedRows = mergeItemUomRows(
       meta.uomRows,
@@ -534,11 +468,13 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     _hasSerialNo = meta.hasSerialNo || widget.item.hasSerialNo;
     _hasExpiryDate = meta.hasExpiryDate || widget.item.hasExpiryDate;
     _primeNewBatchDraft();
+    _batchOptions = _mergeBatchOptions(const <ItemBatchOption>[]);
+    _syncBatchChoices();
   }
 
-  bool get _shouldShowBatchField => true;
+  bool get _showBatchField => false;
 
-  bool get _shouldShowExpiryField => true;
+  bool get _showExpiryField => false;
 
   bool get _supportsBatchTracking =>
       _hasBatchNo || widget.item.hasBatchNo || _batchOptions.isNotEmpty;
@@ -581,7 +517,7 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     }
     final DateTime? expiry = choice.expiryDate;
     if (expiry != null) {
-      _expiryController.text = AppDateFormat.formatDisplayDate(expiry);
+      _expiryController.text = AppDateFormat.formatServerDate(expiry);
     } else {
       _expiryController.clear();
     }
@@ -652,7 +588,7 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
         .map(
           (ItemBatchOption option) => _PopBatchChoice(
             batchNo: option.batchNo,
-            label: 'Old Batch - ${option.batchNo}',
+            label: 'Existing Batch - ${option.batchNo}',
             isNew: false,
             expiryDate: option.expiryDate,
           ),
@@ -766,20 +702,13 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
       return 'No existing batch found. A new batch will be created automatically.';
     }
     if (hasNewBatch && hasExistingBatch) {
-      return 'Choose an old batch or create a new batch.';
+      return 'Choose an existing batch or create a new batch.';
     }
     return null;
   }
 
   void _handleQtyChanged() {
     _updateTotal();
-    if (_hasBatchNo) {
-      _batchRefreshDebounce?.cancel();
-      _batchRefreshDebounce = Timer(
-        const Duration(milliseconds: 250),
-        _hydrateBatchOptions,
-      );
-    }
   }
 
   void _handleRateChanged() {
@@ -787,6 +716,13 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
       return;
     }
     _updateTotal();
+  }
+
+  void _handleExpiryChanged() {
+    if (!_selectedBatchIsNew) {
+      return;
+    }
+    _refreshGeneratedBatchFromExpiry();
   }
 
   Widget _buildQtyField() {
@@ -867,7 +803,7 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     if (!mounted || picked == null) {
       return;
     }
-    _expiryController.text = AppDateFormat.formatDisplayDate(picked);
+    _expiryController.text = AppDateFormat.formatServerDate(picked);
   }
 
   String? _validateBatch() {
@@ -877,39 +813,59 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     return null;
   }
 
-  void _ensureAutoCreatedBatchNumber() {
-    if (!_canCreateNewBatch || !_selectedBatchIsNew) {
-      return;
+  String _buildAutoCreatedBatchNumber() {
+    final String base = _buildDateBasedBatchNumber();
+    final Set<String> reserved = <String>{
+      ..._batchOptions
+          .map((ItemBatchOption option) => option.batchNo.trim().toLowerCase())
+          .where((String value) => value.isNotEmpty),
+      ..._cartBatchOptionsForItem()
+          .map((ItemBatchOption option) => option.batchNo.trim().toLowerCase())
+          .where((String value) => value.isNotEmpty),
+    };
+
+    if (!reserved.contains(base.toLowerCase())) {
+      return base;
     }
-    if (_batchController.text.trim().isNotEmpty) {
-      _generatedBatchNo = _batchController.text.trim();
-      return;
+
+    for (int suffix = 1; suffix < 100; suffix++) {
+      final String candidate = '$base-${suffix.toString().padLeft(2, '0')}';
+      if (!reserved.contains(candidate.toLowerCase())) {
+        return candidate;
+      }
     }
-    final String batchNo = _resolveGeneratedBatchNo(
-      preferredBatchNo: '',
-      preferredNew: true,
-    );
-    _batchController.text = batchNo;
+
+    final String timestampSuffix =
+        (DateTime.now().millisecondsSinceEpoch % 1000).toString().padLeft(
+          3,
+          '0',
+        );
+    return '$base-$timestampSuffix';
   }
 
-  String _buildAutoCreatedBatchNumber() {
-    final String seed = widget.item.itemCode.trim().isNotEmpty
-        ? widget.item.itemCode.trim()
-        : widget.item.id.trim();
-    final String normalizedSeed = seed
-        .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')
-        .replaceAll(RegExp(r'-{2,}'), '-')
-        .replaceAll(RegExp(r'^-|-$'), '');
-    final DateTime now = DateTime.now();
-    final String timestamp =
-        '${now.year.toString().padLeft(4, '0')}'
-        '${now.month.toString().padLeft(2, '0')}'
-        '${now.day.toString().padLeft(2, '0')}'
-        '${now.hour.toString().padLeft(2, '0')}'
-        '${now.minute.toString().padLeft(2, '0')}'
-        '${now.second.toString().padLeft(2, '0')}';
-    final String prefix = normalizedSeed.isEmpty ? 'ITEM' : normalizedSeed;
-    return 'BATCH-$prefix-$timestamp';
+  String _buildDateBasedBatchNumber() {
+    final DateTime date =
+        AppDateFormat.parseFlexibleDate(_expiryController.text.trim()) ??
+        DateTime.now();
+    return '${date.year.toString().padLeft(4, '0')}'
+        '${date.month.toString().padLeft(2, '0')}'
+        '${date.day.toString().padLeft(2, '0')}';
+  }
+
+  void _refreshGeneratedBatchFromExpiry() {
+    final String previousGenerated = _generatedBatchNo.trim();
+    final String currentBatch = _batchController.text.trim();
+    if (currentBatch.isNotEmpty &&
+        previousGenerated.isNotEmpty &&
+        currentBatch != previousGenerated) {
+      return;
+    }
+
+    final String nextGenerated = _buildAutoCreatedBatchNumber();
+    _generatedBatchNo = nextGenerated;
+    if (currentBatch != nextGenerated) {
+      _batchController.text = nextGenerated;
+    }
   }
 
   String? _validateExpiryDate(String? value) {
@@ -939,7 +895,6 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
   }
 
   Future<void> _submit() async {
-    _ensureAutoCreatedBatchNumber();
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -952,20 +907,13 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     if (selectedUom.isEmpty) {
       return;
     }
-    final String batchNo = _supportsBatchTracking
-        ? _batchController.text.trim()
-        : '';
-    final String expiryDate =
-        _supportsBatchTracking && _expiryController.text.trim().isNotEmpty
-        ? AppDateFormat.toServerDateString(_expiryController.text.trim())
-        : '';
     Navigator.of(context).pop(
       PopCartDraft(
         uom: selectedUom,
         conversionFactor: _conversionFactor,
-        batchNo: batchNo,
+        batchNo: '',
         serialNo: _serialController.text.trim(),
-        expiryDate: expiryDate,
+        expiryDate: '',
         qty: qty,
         rate: rate,
       ),

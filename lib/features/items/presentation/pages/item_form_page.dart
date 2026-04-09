@@ -63,6 +63,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   late final TextEditingController _itemCodeController;
   late final TextEditingController _itemNameController;
   late final TextEditingController _itemGroupController;
+  late final TextEditingController _brandController;
   late final TextEditingController _uomController;
   late final TextEditingController _barcodeController;
   late final TextEditingController _warehouseController;
@@ -93,6 +94,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   bool _suspendDirtyTracking = false;
   bool _seededCreateDefaults = false;
   String _lastSyncedStockUom = '';
+  List<String> _brandOptions = const <String>[];
   List<_ItemUomRowDraft> _uomRows = <_ItemUomRowDraft>[];
 
   @override
@@ -101,6 +103,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _itemCodeController = TextEditingController();
     _itemNameController = TextEditingController();
     _itemGroupController = TextEditingController();
+    _brandController = TextEditingController();
     _uomController = TextEditingController();
     _barcodeController = TextEditingController();
     _warehouseController = TextEditingController();
@@ -134,6 +137,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _itemCodeController.dispose();
     _itemNameController.dispose();
     _itemGroupController.dispose();
+    _brandController.dispose();
     _uomController.dispose();
     _barcodeController.dispose();
     _warehouseController.dispose();
@@ -172,6 +176,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     for (final TextEditingController controller in <TextEditingController>[
       _itemNameController,
       _itemGroupController,
+      _brandController,
       _uomController,
       _barcodeController,
       _openingStockController,
@@ -315,6 +320,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
 
     final String itemName = _itemNameController.text.trim();
     final String itemGroup = _itemGroupController.text.trim();
+    final String? brand = _normalizedOrNull(_brandController.text);
     final String stockUom = _uomController.text.trim();
     final String? barcode = _normalizedOrNull(_barcodeController.text);
     final bool showOpeningStockField = shouldShowOpeningStockField(
@@ -397,6 +403,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
             id: widget.itemId!,
             itemName: itemName,
             itemGroup: itemGroup,
+            brand: brand,
             stockUom: stockUom,
             barcode: barcode ?? '',
             image: imageValue,
@@ -418,6 +425,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
             itemCode: null,
             itemName: itemName,
             itemGroup: itemGroup,
+            brand: brand,
             stockUom: stockUom,
             barcode: barcode,
             image: imageValue,
@@ -463,6 +471,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     _itemCodeController.text = (item.itemCode ?? '').trim();
     _itemNameController.text = item.itemName;
     _itemGroupController.text = item.itemGroup;
+    _brandController.text = (item.brand ?? '').trim();
     _uomController.text = item.stockUom;
     _barcodeController.text = (item.barcode ?? '').trim();
     _warehouseController.text = '-';
@@ -779,6 +788,45 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       ..sort((String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()));
   }
 
+  List<String> _preferredTextOptions(
+    List<String> options, {
+    required String selectedValue,
+  }) {
+    final Set<String> values = options
+        .map((String option) => option.trim())
+        .where((String option) => option.isNotEmpty)
+        .toSet();
+    final String current = selectedValue.trim();
+    if (current.isNotEmpty) {
+      values.add(current);
+    }
+    return values.toList(growable: false)
+      ..sort((String a, String b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  }
+
+  Future<List<AppMenuEntry>> _searchBrandEntries(String query) async {
+    try {
+      final List<String> options = query.trim().isEmpty
+          ? await ref
+                .read(itemFormControllerProvider.notifier)
+                .fetchInitialBrandOptions()
+          : await ref
+                .read(itemFormControllerProvider.notifier)
+                .fetchBrandOptions(query: query);
+      if (!mounted) {
+        return const <AppMenuEntry>[];
+      }
+      setState(() {
+        _brandOptions = options;
+      });
+      return options
+          .map((String option) => AppMenuEntry(value: option, label: option))
+          .toList(growable: false);
+    } catch (_) {
+      return const <AppMenuEntry>[];
+    }
+  }
+
   double? _parseNullableNumber(String value) {
     final String normalized = value.replaceAll(',', '').trim();
     if (normalized.isEmpty) {
@@ -898,6 +946,10 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
         ],
       );
     }
+    final List<String> brandOptions = _preferredTextOptions(
+      _brandOptions.isEmpty ? formState.brands : _brandOptions,
+      selectedValue: _brandController.text,
+    );
     final List<String> uomOptions = _preferredUomOptions(
       formState.uoms,
       selectedValue: _uomController.text,
@@ -1026,6 +1078,30 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                 return 'Item Group is required.';
                               }
                               return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          const _FieldLabel(label: 'Brand'),
+                          AppSearchableValueField(
+                            value: _brandController.text.trim().isEmpty
+                                ? null
+                                : _brandController.text.trim(),
+                            displayText: _brandController.text.trim(),
+                            hintText: 'Search brand',
+                            entries: brandOptions
+                                .map(
+                                  (String option) => AppMenuEntry(
+                                    value: option,
+                                    label: option,
+                                  ),
+                                )
+                                .toList(growable: false),
+                            search: _searchBrandEntries,
+                            onSelected: (String? value) {
+                              setState(() {
+                                _brandController.text = (value ?? '').trim();
+                              });
+                              _markDirty();
                             },
                           ),
                           const SizedBox(height: 14),

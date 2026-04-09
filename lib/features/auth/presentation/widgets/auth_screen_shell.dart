@@ -5,10 +5,16 @@ import '../../../../core/widgets/hover_clear_suffix.dart';
 import 'bcn_logo_mark.dart';
 
 class AuthScreenShell extends StatelessWidget {
-  const AuthScreenShell({super.key, required this.title, required this.child});
+  const AuthScreenShell({
+    super.key,
+    required this.title,
+    required this.child,
+    this.logoSize,
+  });
 
   final String title;
   final Widget child;
+  final double? logoSize;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +32,9 @@ class AuthScreenShell extends StatelessWidget {
               child: Column(
                 children: <Widget>[
                   const SizedBox(height: 8),
-                  BcnLogoMark(size: compact ? 74 : 82),
+                  BcnLogoMark(
+                    size: logoSize ?? (compact ? 64 : 70),
+                  ),
                   const SizedBox(height: 14),
                   Text(
                     title,

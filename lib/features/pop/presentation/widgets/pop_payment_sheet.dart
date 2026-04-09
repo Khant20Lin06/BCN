@@ -81,7 +81,8 @@ class _PopPaymentSheetState extends ConsumerState<PopPaymentSheet> {
       AppModule.purchaseInvoices,
       PermissionAction.create,
     );
-    final bool canSubmit = AppPermissionResolver.can(
+    final bool canSubmit =
+        AppPermissionResolver.can(
           session,
           AppModule.purchaseInvoices,
           PermissionAction.submit,
@@ -184,14 +185,17 @@ class _PopPaymentSheetState extends ConsumerState<PopPaymentSheet> {
                   ),
                 ],
               ),
-              if (_loadingPaymentModes && _paymentModeOptions.isEmpty) ...<Widget>[
+              if (_loadingPaymentModes &&
+                  _paymentModeOptions.isEmpty) ...<Widget>[
                 const SizedBox(height: 10),
                 const AppLoadingValueField(label: 'Loading payment methods...'),
               ],
               if (_isPaid) ...<Widget>[
                 const SizedBox(height: 12),
                 if (_loadingCashBankAccounts && _cashBankAccountOptions.isEmpty)
-                  const AppLoadingValueField(label: 'Loading cash/bank accounts...')
+                  const AppLoadingValueField(
+                    label: 'Loading cash/bank accounts...',
+                  )
                 else
                   AppSearchableMenuField(
                     controller: _cashBankAccountController,
@@ -389,20 +393,19 @@ class _PopPaymentSheetState extends ConsumerState<PopPaymentSheet> {
       );
     }
 
-    match ??= options.cast<String?>().firstWhere(
-      (String? option) {
-        final String normalized = (option ?? '').toLowerCase();
-        return normalized.contains('cash') || normalized.contains('bank');
-      },
-      orElse: () => options.first,
-    );
+    match ??= options.cast<String?>().firstWhere((String? option) {
+      final String normalized = (option ?? '').toLowerCase();
+      return normalized.contains('cash') || normalized.contains('bank');
+    }, orElse: () => options.first);
 
     final String resolved = (match ?? '').trim();
     return resolved.isEmpty ? null : resolved;
   }
 
   Future<void> _persistPaymentDraft(double grandTotal) async {
-    await ref.read(popCheckoutDraftProvider.notifier).savePaymentDraft(
+    await ref
+        .read(popCheckoutDraftProvider.notifier)
+        .savePaymentDraft(
           isPaid: _isPaid,
           paymentMode: _selectedPayMethod,
           cashBankAccount: _cashBankAccountController.text.trim(),
@@ -422,6 +425,9 @@ class _PopPaymentSheetState extends ConsumerState<PopPaymentSheet> {
   }
 
   Future<void> _submit({required bool saveOnly}) async {
+    if (_submitting) {
+      return;
+    }
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -436,14 +442,18 @@ class _PopPaymentSheetState extends ConsumerState<PopPaymentSheet> {
     setState(() => _submitting = true);
     await _persistPaymentDraft(grandTotal);
     final PopCheckoutFlowResult result = saveOnly
-        ? await ref.read(popCheckoutFlowControllerProvider).saveDraft(
-              cartEntries: widget.cartEntries,
-              checkoutDraft: effectiveDraft,
-            )
-        : await ref.read(popCheckoutFlowControllerProvider).submit(
-              cartEntries: widget.cartEntries,
-              checkoutDraft: effectiveDraft,
-            );
+        ? await ref
+              .read(popCheckoutFlowControllerProvider)
+              .saveDraft(
+                cartEntries: widget.cartEntries,
+                checkoutDraft: effectiveDraft,
+              )
+        : await ref
+              .read(popCheckoutFlowControllerProvider)
+              .submit(
+                cartEntries: widget.cartEntries,
+                checkoutDraft: effectiveDraft,
+              );
     if (!mounted) {
       return;
     }
@@ -461,7 +471,8 @@ class _PopPaymentSheetState extends ConsumerState<PopPaymentSheet> {
         context.showAppError(result.message ?? 'Unable to continue checkout.');
       case PopCheckoutFlowResultType.failure:
         context.showAppFailure(
-          result.failure ?? const ValidationFailure(message: 'Checkout failed.'),
+          result.failure ??
+              const ValidationFailure(message: 'Checkout failed.'),
         );
       case PopCheckoutFlowResultType.draftCreatedPendingSubmit:
         context.showAppError(
@@ -490,10 +501,7 @@ class _PopPaymentSheetState extends ConsumerState<PopPaymentSheet> {
 }
 
 class _PaymentSummaryRow extends StatelessWidget {
-  const _PaymentSummaryRow({
-    required this.label,
-    required this.value,
-  });
+  const _PaymentSummaryRow({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -501,10 +509,10 @@ class _PaymentSummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextStyle baseStyle =
-        Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ) ??
-            const TextStyle(fontSize: 18, fontWeight: FontWeight.w800);
+        Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800) ??
+        const TextStyle(fontSize: 18, fontWeight: FontWeight.w800);
     return Row(
       children: <Widget>[
         Expanded(child: Text('$label:', style: baseStyle)),
@@ -553,7 +561,9 @@ class _PayMethodChip extends StatelessWidget {
             Icon(
               icon,
               size: 18,
-              color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+              color: selected
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 8),
             Text(

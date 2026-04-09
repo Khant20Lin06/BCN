@@ -11,6 +11,7 @@ import '../../domain/entities/app_report_definition.dart';
 import '../../domain/entities/frappe_report_filter_seed.dart';
 import '../../domain/entities/frappe_report_result.dart';
 import '../controllers/frappe_report_controller.dart';
+import '../services/report_excel_export_service.dart';
 import '../state/frappe_report_state.dart';
 import '../widgets/report_empty_state.dart';
 import '../widgets/report_filter_panel.dart';
@@ -32,6 +33,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   late final TextEditingController _fromDateController;
   late final TextEditingController _toDateController;
   bool _filtersLoading = true;
+  bool _exporting = false;
   FrappeReportFilterSeed? _filterSeed;
   List<String> _companyOptions = const <String>[];
 
@@ -136,6 +138,46 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     await _loadReport(forceRefresh: true);
   }
 
+  Future<void> _exportReport(FrappeReportResult result) async {
+    final List<List<dynamic>> rows = _filteredRows(result);
+    if (rows.isEmpty || _exporting) {
+      return;
+    }
+    setState(() => _exporting = true);
+    try {
+      final exportResult = await ref
+          .read(reportExcelExportServiceProvider)
+          .export(
+            title: widget.definition.title,
+            reportName: widget.definition.reportName,
+            filters: _buildFilters(),
+            preferServerExport: _searchController.text.trim().isEmpty,
+            columns: result.columns,
+            rows: rows,
+            summary: result.summary,
+          );
+      if (!mounted) {
+        return;
+      }
+      if (exportResult.opened) {
+        context.showAppSuccess('Excel exported successfully.');
+      } else {
+        context.showAppSuccess(
+          'Excel exported to ${exportResult.filePath}.',
+        );
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      context.showAppError('Unable to export this report to Excel.');
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      }
+    }
+  }
+
   List<List<dynamic>> _filteredRows(FrappeReportResult result) {
     final String query = _searchController.text.trim().toLowerCase();
     if (query.isEmpty) {
@@ -204,6 +246,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   Widget _buildHeader(BuildContext context, FrappeReportState state) {
     final bool showSpinner =
         _filtersLoading || state.status == FrappeReportStatus.loading;
+    final bool canExport = (state.result?.rows.isNotEmpty ?? false) && !_exporting;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
@@ -226,6 +269,17 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
                 fontWeight: FontWeight.w800,
               ),
             ),
+          ),
+          IconButton(
+            tooltip: 'Export to Excel',
+            onPressed: canExport ? () => _exportReport(state.result!) : null,
+            icon: _exporting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2.2),
+                  )
+                : const Icon(Icons.table_view_rounded),
           ),
           IconButton(
             tooltip: 'Refresh',

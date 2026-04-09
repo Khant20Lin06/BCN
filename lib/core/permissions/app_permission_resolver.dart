@@ -925,9 +925,7 @@ class AppPermissionResolver {
 
   static bool _isAdminRole(String role) {
     final String normalized = role.trim().toLowerCase();
-    return normalized == 'administrator' ||
-        normalized == 'system manager' ||
-        normalized == 'bcn eazy pos admin';
+    return normalized == 'bcn eazy pos admin';
   }
 
   static bool _isPosCashierRole(String role) {

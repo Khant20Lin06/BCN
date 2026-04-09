@@ -178,6 +178,13 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
               const SizedBox(height: 14),
               _ReadOnlyField(label: 'Item Group', value: item.itemGroup),
               const SizedBox(height: 14),
+              _ReadOnlyField(
+                label: 'Brand',
+                value: (item.brand ?? '').trim().isEmpty
+                    ? '-'
+                    : item.brand!.trim(),
+              ),
+              const SizedBox(height: 14),
               _ReadOnlyField(label: 'UOM', value: item.stockUom),
               const SizedBox(height: 14),
               _ReadOnlySwitchField(

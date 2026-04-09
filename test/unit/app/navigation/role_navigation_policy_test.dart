@@ -7,6 +7,14 @@ import '../../../test_helpers/session_test_fixtures.dart';
 
 void main() {
   group('RoleNavigationPolicy', () {
+    test('users with item access land on items first', () {
+      final session = buildSession(
+        roles: const <String>['BCN Eazy POS Admin'],
+      );
+
+      expect(RoleNavigationPolicy.firstAllowedHome(session), '/items');
+    });
+
     test('cashier first allowed home is POS', () {
       final session = buildSession(
         roles: const <String>['BCN Eazy POS Cashier'],

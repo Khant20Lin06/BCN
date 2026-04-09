@@ -148,8 +148,6 @@ class AuthRepositoryImpl implements AuthRepository {
 
   bool _hasSupportedRole(Set<String> normalizedRoles) {
     return normalizedRoles.contains('bcn eazy pos admin') ||
-        normalizedRoles.contains('bcn eazy pos cashier') ||
-        normalizedRoles.contains('administrator') ||
-        normalizedRoles.contains('system manager');
+        normalizedRoles.contains('bcn eazy pos cashier');
   }
 }

@@ -283,6 +283,7 @@ void main() {
     required _TestSalesInvoicesController salesController,
     _TestPrintActionCoordinator? printCoordinator,
     SessionEntity? session,
+    void Function(String? returnAgainstInvoiceId)? onPosRouteBuild,
   }) async {
     final GoRouter router = GoRouter(
       initialLocation: '/sales-invoices/ACC-SINV-2026-0001',
@@ -302,6 +303,17 @@ void main() {
             );
           },
         ),
+        if (onPosRouteBuild != null)
+          GoRoute(
+            path: '/pos/cart',
+            builder: (BuildContext context, GoRouterState state) {
+              final String? returnAgainstInvoiceId = state.extra is Map
+                  ? (state.extra as Map)['returnAgainstInvoiceId']?.toString()
+                  : null;
+              onPosRouteBuild(returnAgainstInvoiceId);
+              return const Scaffold(body: Text('POS Route'));
+            },
+          ),
       ],
     );
 
@@ -456,6 +468,31 @@ void main() {
       expect(find.text('Cancel Sales Invoice'), findsOneWidget);
       expect(find.text('Amend Sales Invoice'), findsNothing);
       expect(controller.detailLoads, 1);
+    });
+
+    testWidgets('create return action opens POS route with source invoice id', (
+      WidgetTester tester,
+    ) async {
+      final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
+        invoice: buildInvoice(docstatus: 1, status: 'Submitted'),
+      );
+      String? capturedReturnAgainstInvoiceId;
+
+      await pumpDetail(
+        tester,
+        salesController: controller,
+        onPosRouteBuild: (String? returnAgainstInvoiceId) {
+          capturedReturnAgainstInvoiceId = returnAgainstInvoiceId;
+        },
+      );
+
+      await tester.ensureVisible(find.text('Create Return Invoice'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create Return Invoice'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('POS Route'), findsOneWidget);
+      expect(capturedReturnAgainstInvoiceId, 'ACC-SINV-2026-0001');
     });
   });
 }

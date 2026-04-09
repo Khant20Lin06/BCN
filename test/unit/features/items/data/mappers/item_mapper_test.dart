@@ -14,6 +14,7 @@ void main() {
         itemCode: null,
         itemName: 'Galaxy Earbuds Pro',
         itemGroup: 'Electronics',
+        brand: 'Samsung',
         stockUom: 'Nos',
         description: 'desc',
         disabled: 1,
@@ -46,6 +47,7 @@ void main() {
       expect(entity.uomRows.first.conversionFactor, 1);
       expect(entity.uomRows.last.uom, 'Box');
       expect(entity.uomRows.last.conversionFactor, 12);
+      expect(entity.brand, 'Samsung');
       expect(entity.valuationRate, 199.0);
       expect(entity.currency, 'USD');
     });
@@ -58,6 +60,7 @@ void main() {
           itemCode: 'ITEM-001',
           itemName: 'Tea',
           itemGroup: 'Beverages',
+          brand: 'Brand A',
           stockUom: 'Nos',
           barcode: '111',
           disabled: false,
@@ -75,6 +78,7 @@ void main() {
       );
 
       expect(payload['has_batch_no'], 1);
+      expect(payload['brand'], 'Brand A');
       expect(payload['has_serial_no'], 0);
       expect(payload['has_expiry_date'], 1);
       expect(payload['shelf_life_in_days'], 45);
@@ -94,6 +98,7 @@ void main() {
         UpdateItemInput(
           itemName: 'Tea',
           itemGroup: 'Beverages',
+          brand: null,
           stockUom: 'Nos',
           disabled: false,
           hasVariants: false,
@@ -110,6 +115,7 @@ void main() {
       );
 
       expect(payload['has_batch_no'], 0);
+      expect(payload['brand'], isNull);
       expect(payload['has_serial_no'], 1);
       expect(payload['has_expiry_date'], 0);
       expect(payload['shelf_life_in_days'], isNull);

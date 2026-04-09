@@ -5,6 +5,8 @@ class ApiConstants {
 
   static const String loggedUserPath =
       '/api/method/frappe.auth.get_logged_user';
+  static const String bcnGetUserRolesPath = '/api/method/bcn_get_user_roles';
+  static const String bcnIsUserInRolePath = '/api/method/bcn_is_user_in_role';
   static const String forgotPasswordPath =
       '/api/method/frappe.core.doctype.user.user.reset_password';
   static const String itemPath = '/api/resource/Item';
@@ -71,6 +73,7 @@ class ApiConstants {
     'item_code',
     'item_name',
     'item_group',
+    'brand',
     'stock_uom',
     'barcode',
     'barcodes',
