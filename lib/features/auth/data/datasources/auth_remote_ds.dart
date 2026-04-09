@@ -29,7 +29,12 @@ class AuthRemoteDataSource {
   final SystemSettingsRemoteDataSource _systemSettingsRemoteDataSource;
   final Talker _logger;
   static const Duration _authConnectTimeout = Duration(seconds: 30);
-  static const Duration _authReceiveTimeout = Duration(seconds: 45);
+  static const Duration _authReceiveTimeout = Duration(seconds: 120);
+  static const List<String> _supportedRoleChecks = <String>[
+    'BCN Eazy POS Admin',
+    'System Manager',
+    'BCN Eazy POS Cashier',
+  ];
 
   static void clearRuntimeCache() {}
 
@@ -154,13 +159,12 @@ class AuthRemoteDataSource {
     try {
       final (List<String> fetchedRoles, bool hasDeskAccess) =
           await _fetchAuthBootstrapContext(baseSession);
-      final List<String> inferredRoles = await _enrichRolesFromPosProfile(
-        session: baseSession,
-        roles: fetchedRoles,
-      );
-      final List<String> roles = await _validateSupportedRoleRecords(
-        session: baseSession,
-        roles: inferredRoles,
+      final List<String> inferredRoles = fetchedRoles;
+      final List<String> roles = _prioritizeResolvedRoles(
+        await _validateSupportedRoleRecords(
+          session: baseSession,
+          roles: inferredRoles,
+        ),
       );
       _traceAuth('resolved_roles', <String, dynamic>{
         'username': baseSession.username,
@@ -191,122 +195,6 @@ class AuthRemoteDataSource {
       _fetchDeskAccess(session: session, username: session.username),
     ]);
     return (results[0] as List<String>, results[1] as bool);
-  }
-
-  Future<List<String>> _enrichRolesFromPosProfile({
-    required SessionEntity session,
-    required List<String> roles,
-  }) async {
-    final Set<String> resolvedRoles = roles
-        .map((String role) => role.trim())
-        .where((String role) => role.isNotEmpty)
-        .toSet();
-    final bool alreadyCashier = resolvedRoles.any(
-      (String role) => role.trim().toLowerCase() == 'bcn eazy pos cashier',
-    );
-    if (alreadyCashier) {
-      final List<String> sorted = resolvedRoles.toList(growable: false);
-      sorted.sort(_compareCaseInsensitive);
-      return sorted;
-    }
-
-    final List<String> identifiers = await _resolveUserIdentifiers(
-      session: session,
-      username: session.username,
-    );
-    if (identifiers.isEmpty) {
-      final List<String> sorted = resolvedRoles.toList(growable: false);
-      sorted.sort(_compareCaseInsensitive);
-      return sorted;
-    }
-    final Set<String> normalizedIdentifiers = identifiers
-        .map((String identifier) => identifier.trim().toLowerCase())
-        .where((String identifier) => identifier.isNotEmpty)
-        .toSet();
-
-    try {
-      const int pageSize = 200;
-      int offset = 0;
-
-      while (true) {
-        final Map<String, dynamic> response = await _apiClient.get(
-          ApiConstants.posProfilePath,
-          requireAuth: true,
-          sessionOverride: session,
-          queryParameters: <String, dynamic>{
-            'fields': jsonEncode(<String>[
-              'name',
-              'applicable_for_users',
-            ]),
-            'order_by': 'modified desc',
-            'limit_start': offset,
-            'limit_page_length': pageSize,
-          },
-        );
-
-        final List<dynamic> rows =
-            (response['data'] as List<dynamic>?) ?? const <dynamic>[];
-        bool foundCashierProfile = false;
-        final List<String> profileNames = <String>[];
-
-        for (final Map<String, dynamic> row
-            in rows.whereType<Map<String, dynamic>>()) {
-          final String profileName = (row['name'] as String? ?? '').trim();
-          if (profileName.isNotEmpty) {
-            profileNames.add(profileName);
-          }
-          final List<String> users = _extractApplicableUsers(
-            row['applicable_for_users'],
-          );
-          if (users.any(
-            (String user) =>
-                normalizedIdentifiers.contains(user.trim().toLowerCase()),
-          )) {
-            foundCashierProfile = true;
-            break;
-          }
-        }
-
-        if (!foundCashierProfile && profileNames.isNotEmpty) {
-          foundCashierProfile = await _matchesCashierPosProfile(
-            session: session,
-            profileNames: profileNames,
-            normalizedIdentifiers: normalizedIdentifiers,
-          );
-        }
-
-        if (!foundCashierProfile &&
-            profileNames.isNotEmpty &&
-            _looksLikeCashierIdentity(normalizedIdentifiers)) {
-          _traceAuth('cashier_identity_fallback', <String, dynamic>{
-            'identifiers': normalizedIdentifiers.toList(growable: false),
-            'profiles': profileNames,
-          });
-          foundCashierProfile = true;
-        }
-
-        if (foundCashierProfile) {
-          resolvedRoles.add('BCN Eazy POS Cashier');
-          break;
-        }
-
-        if (rows.length < pageSize) {
-          break;
-        }
-        offset += pageSize;
-      }
-    } on DioException catch (error) {
-      if (_isTimeoutError(error)) {
-        rethrow;
-      }
-      // Keep current role list when POS Profile lookup is unavailable.
-    } catch (_) {
-      // Keep current role list when POS Profile lookup is unavailable.
-    }
-
-    final List<String> sorted = resolvedRoles.toList(growable: false);
-    sorted.sort(_compareCaseInsensitive);
-    return sorted;
   }
 
   Future<List<String>> _validateSupportedRoleRecords({
@@ -498,52 +386,55 @@ class AuthRemoteDataSource {
         normalized == 'bcn eazy pos cashier';
   }
 
-  bool _looksLikeCashierIdentity(Set<String> normalizedIdentifiers) {
-    return normalizedIdentifiers.any(
-      (String value) => value.contains('cashier'),
-    );
-  }
+  List<String> _prioritizeResolvedRoles(List<String> roles) {
+    if (roles.isEmpty) {
+      return const <String>[];
+    }
 
-  Future<bool> _matchesCashierPosProfile({
-    required SessionEntity session,
-    required List<String> profileNames,
-    required Set<String> normalizedIdentifiers,
-  }) async {
-    for (final String profileName in profileNames) {
-      try {
-        final Map<String, dynamic> response = await _apiClient.get(
-          '/api/method/frappe.client.get',
-          requireAuth: true,
-          sessionOverride: session,
-          queryParameters: <String, dynamic>{
-            'doctype': 'POS Profile',
-            'name': profileName,
-          },
-        );
-        final dynamic message = response['message'];
-        if (message is! Map<String, dynamic>) {
-          continue;
-        }
-        final List<String> users = _extractApplicableUsers(
-          message['applicable_for_users'],
-        );
-        final bool matched = users.any(
-          (String user) =>
-              normalizedIdentifiers.contains(user.trim().toLowerCase()),
-        );
-        if (matched) {
-          return true;
-        }
-      } on DioException catch (error) {
-        if (_isTimeoutError(error)) {
-          rethrow;
-        }
-        // Continue with the next POS Profile when one profile doc is blocked.
-      } catch (_) {
-        // Continue with the next POS Profile when one profile doc is blocked.
+    final List<String> trimmed = roles
+        .map((String role) => role.trim())
+        .where((String role) => role.isNotEmpty)
+        .toList(growable: false);
+    if (trimmed.isEmpty) {
+      return const <String>[];
+    }
+
+    String? prioritizedRole;
+    for (final String role in trimmed) {
+      if (_isAdminAppRole(role)) {
+        prioritizedRole = role;
+        break;
       }
     }
-    return false;
+    prioritizedRole ??= trimmed.cast<String?>().firstWhere(
+      (String? role) => role != null && _isCashierAppRole(role),
+      orElse: () => null,
+    );
+
+    if (prioritizedRole == null) {
+      final List<String> sorted = List<String>.from(trimmed, growable: false);
+      sorted.sort(_compareCaseInsensitive);
+      return sorted;
+    }
+
+    final List<String> prioritized = <String>[prioritizedRole];
+    final List<String> others = trimmed
+        .where((String role) => role != prioritizedRole)
+        .toList(growable: false);
+    others.sort(_compareCaseInsensitive);
+    prioritized.addAll(others);
+    return prioritized;
+  }
+
+  bool _isAdminAppRole(String role) {
+    final String normalized = role.trim().toLowerCase();
+    return normalized == 'bcn eazy pos admin' ||
+        normalized == 'system manager';
+  }
+
+  bool _isCashierAppRole(String role) {
+    final String normalized = role.trim().toLowerCase();
+    return normalized == 'bcn eazy pos cashier';
   }
 
   Future<List<String>> _fetchUserRoles({
@@ -584,6 +475,36 @@ class AuthRemoteDataSource {
       }
     } catch (_) {
       // Fall through to legacy role lookup paths.
+    }
+
+    try {
+      final List<String> supportedCheckRoles =
+          await _fetchUserRolesViaSpecificRoleChecks(session: session);
+      if (supportedCheckRoles.isNotEmpty) {
+        _traceAuth('role_fetch_source', <String, dynamic>{
+          'username': username,
+          'source': 'bcn_is_user_in_role',
+          'count': supportedCheckRoles.length,
+          'roles': supportedCheckRoles,
+        });
+        return supportedCheckRoles;
+      }
+    } on DioException catch (error) {
+      _traceAuth('role_fetch_supported_checks_failed', <String, dynamic>{
+        'username': username,
+        'source': 'bcn_is_user_in_role',
+        'error': error.type.name,
+        'statusCode': error.response?.statusCode,
+        'message': error.message,
+        'response': error.response?.data,
+      });
+    } catch (error) {
+      _traceAuth('role_fetch_supported_checks_failed', <String, dynamic>{
+        'username': username,
+        'source': 'bcn_is_user_in_role',
+        'error': error.runtimeType.toString(),
+        'message': error.toString(),
+      });
     }
 
     final List<String> identifiers = await _resolveUserIdentifiers(
@@ -679,11 +600,23 @@ class AuthRemoteDataSource {
           '${ApiConstants.userPath}/${Uri.encodeComponent(identifier)}',
           requireAuth: true,
           sessionOverride: session,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>['name', 'roles', 'user_roles']),
+          },
         );
         final Map<String, dynamic> data =
             (response['data'] as Map<String, dynamic>?) ??
             const <String, dynamic>{};
         _addRolesFromUserPayload(data, roles);
+        if (roles.isEmpty && data.isNotEmpty) {
+          _traceAuth('role_fetch_user_resource_response', <String, dynamic>{
+            'username': username,
+            'identifier': identifier,
+            'dataKeys': data.keys.toList(growable: false),
+            'roles': data['roles'],
+            'userRoles': data['user_roles'],
+          });
+        }
         if (roles.isNotEmpty) {
           break;
         }
@@ -759,6 +692,21 @@ class AuthRemoteDataSource {
             in rows.whereType<Map<String, dynamic>>()) {
           _addRolesFromUserPayload(row, roles);
         }
+        if (roles.isEmpty && rows.isNotEmpty) {
+          Map<String, dynamic>? firstRow;
+          for (final Map<String, dynamic> row
+              in rows.whereType<Map<String, dynamic>>()) {
+            firstRow = row;
+            break;
+          }
+          _traceAuth('role_fetch_user_list_response', <String, dynamic>{
+            'username': username,
+            'identifier': identifier,
+            'rowsCount': rows.length,
+            'firstRowKeys': firstRow?.keys.toList(growable: false),
+            'firstRow': firstRow,
+          });
+        }
         if (roles.isNotEmpty) {
           break;
         }
@@ -792,6 +740,36 @@ class AuthRemoteDataSource {
     return _extractRoleNamesFromCustomResponse(response);
   }
 
+  Future<List<String>> _fetchUserRolesViaSpecificRoleChecks({
+    required SessionEntity session,
+  }) async {
+    final List<String> matchedRoles = <String>[];
+    for (final String role in _supportedRoleChecks) {
+      final Map<String, dynamic> response = await _apiClient.get(
+        ApiConstants.bcnIsUserInRolePath,
+        requireAuth: true,
+        sessionOverride: session,
+        queryParameters: <String, dynamic>{'role': role},
+      );
+      _traceAuth('bcn_is_user_in_role_response', <String, dynamic>{
+        'username': session.username,
+        'role': role,
+        'response': response,
+      });
+      final List<String> resolved = _extractRoleNamesFromCustomResponse(
+        response,
+      );
+      final bool matched = resolved.any(
+        (String candidate) =>
+            candidate.trim().toLowerCase() == role.trim().toLowerCase(),
+      );
+      if (matched) {
+        matchedRoles.add(role);
+      }
+    }
+    return matchedRoles;
+  }
+
   List<String> _extractRoleNamesFromCustomResponse(Map<String, dynamic> response) {
     final Set<String> roles = <String>{};
 
@@ -818,9 +796,8 @@ class AuthRemoteDataSource {
       }
       if (node is Map<String, dynamic>) {
         addRole(node['role']);
-        addRole(node['name']);
-        addRole(node['value']);
         visit(node['roles']);
+        visit(node['user_roles']);
         visit(node['message']);
         visit(node['data']);
       }
@@ -841,6 +818,16 @@ class AuthRemoteDataSource {
     required SessionEntity session,
     required String username,
   }) async {
+    final Map<String, String> cookieMap = _cookieMap(session.cookieHeader);
+    final String systemUserCookie = _decodeCookie(cookieMap['system_user'])
+        .trim()
+        .toLowerCase();
+    if (systemUserCookie == 'yes' ||
+        systemUserCookie == '1' ||
+        systemUserCookie == 'true') {
+      return true;
+    }
+
     final List<String> identifiers = await _resolveUserIdentifiers(
       session: session,
       username: username,
@@ -1079,30 +1066,15 @@ class AuthRemoteDataSource {
       }
       if (node is Map<String, dynamic>) {
         addRole(node['role']);
-        addRole(node['name']);
-        addRole(node['value']);
+        addRole(node['role_name']);
         visit(node['roles']);
         visit(node['user_roles']);
+        visit(node['message']);
+        visit(node['data']);
       }
     }
 
     visit(payload);
-  }
-
-  List<String> _extractApplicableUsers(dynamic value) {
-    final List<Map<String, dynamic>> rows = _normalizeChildTableRows(value);
-    if (rows.isEmpty) {
-      return const <String>[];
-    }
-
-    final List<String> users = <String>[];
-    for (final Map<String, dynamic> row in rows) {
-      final String user = (row['user'] as String? ?? '').trim();
-      if (user.isNotEmpty) {
-        users.add(user);
-      }
-    }
-    return users.toSet().toList(growable: false);
   }
 
   Map<String, String> _cookieMap(String cookieHeader) {
@@ -1133,32 +1105,6 @@ class AuthRemoteDataSource {
     } catch (_) {
       return raw;
     }
-  }
-
-  List<Map<String, dynamic>> _normalizeChildTableRows(dynamic value) {
-    if (value is List<dynamic>) {
-      return value.whereType<Map<String, dynamic>>().toList(growable: false);
-    }
-
-    if (value is String) {
-      final String normalized = value.trim();
-      if (normalized.isEmpty) {
-        return const <Map<String, dynamic>>[];
-      }
-
-      try {
-        final dynamic decoded = jsonDecode(normalized);
-        if (decoded is List<dynamic>) {
-          return decoded
-              .whereType<Map<String, dynamic>>()
-              .toList(growable: false);
-        }
-      } catch (_) {
-        return const <Map<String, dynamic>>[];
-      }
-    }
-
-    return const <Map<String, dynamic>>[];
   }
 
   bool? _toBool(dynamic value) {

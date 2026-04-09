@@ -585,6 +585,100 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     return _mapLookupOption(option);
   }
 
+  Future<Map<String, Map<String, double>>> fetchItemRateMap({
+    required Iterable<String> itemCodes,
+  }) async {
+    final List<String> normalizedCodes = itemCodes
+        .map((String value) => value.trim())
+        .where((String value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+
+    if (normalizedCodes.isEmpty) {
+      return const <String, Map<String, double>>{};
+    }
+
+    final Map<String, Map<String, double>> result =
+        <String, Map<String, double>>{};
+
+    try {
+      Map<String, dynamic> json;
+      try {
+        json = await _apiClient.get(
+          ApiConstants.itemPricePath,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>[
+              'item_code',
+              'uom',
+              'price_list_rate',
+              'modified',
+            ]),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['Item Price', 'item_code', 'in', normalizedCodes],
+              <dynamic>['Item Price', 'buying', '=', 1],
+            ]),
+            'order_by': 'modified desc',
+            'limit_page_length': 500,
+          },
+        );
+      } catch (_) {
+        json = await _apiClient.get(
+          ApiConstants.itemPricePath,
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>[
+              'item_code',
+              'price_list_rate',
+              'modified',
+            ]),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['Item Price', 'item_code', 'in', normalizedCodes],
+              <dynamic>['Item Price', 'buying', '=', 1],
+            ]),
+            'order_by': 'modified desc',
+            'limit_page_length': 500,
+          },
+        );
+      }
+
+      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+      for (final Map<String, dynamic> row
+          in raw.whereType<Map<String, dynamic>>()) {
+        final String code = (row['item_code'] as String? ?? '').trim();
+        if (code.isEmpty) {
+          continue;
+        }
+        final double? rate = _toDouble(row['price_list_rate']);
+        if (rate == null) {
+          continue;
+        }
+        final String normalizedUom =
+            (row['uom'] as String? ?? '').trim().toLowerCase();
+        final Map<String, double> ratesByUom =
+            result.putIfAbsent(code, () => <String, double>{});
+        if (ratesByUom.containsKey(normalizedUom)) {
+          continue;
+        }
+        ratesByUom[normalizedUom] = rate;
+      }
+    } catch (_) {
+      // Fall through to item-level base rates.
+    }
+
+    for (final String code in normalizedCodes) {
+      final Map<String, double> ratesByUom =
+          result.putIfAbsent(code, () => <String, double>{});
+      if (ratesByUom.isNotEmpty) {
+        continue;
+      }
+      final double? fallbackRate = await _fetchFallbackItemBaseRate(code);
+      if (fallbackRate != null && fallbackRate > 0) {
+        ratesByUom[''] = fallbackRate;
+      }
+    }
+
+    return result;
+  }
+
   Future<double?> fetchSuggestedRate(String itemCode) async {
     final String normalizedItemCode = itemCode.trim();
     if (normalizedItemCode.isEmpty) {
@@ -635,6 +729,47 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
           'or_filters': jsonEncode(<List<dynamic>>[
             <dynamic>['Item', 'name', '=', normalizedItemCode],
             <dynamic>['Item', 'item_code', '=', normalizedItemCode],
+          ]),
+          'order_by': 'modified desc',
+          'limit_page_length': 1,
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          ((json['data'] as List<dynamic>?) ?? const <dynamic>[])
+              .whereType<Map<String, dynamic>>()
+              .toList(growable: false);
+      if (rows.isEmpty) {
+        return null;
+      }
+      final double? standardRate = _toDouble(rows.first['standard_rate']);
+      if (standardRate != null && standardRate > 0) {
+        return standardRate;
+      }
+      final double? valuationRate = _toDouble(rows.first['valuation_rate']);
+      if (valuationRate != null && valuationRate > 0) {
+        return valuationRate;
+      }
+    } catch (_) {
+      return null;
+    }
+
+    return null;
+  }
+
+  Future<double?> _fetchFallbackItemBaseRate(String itemCode) async {
+    try {
+      final Map<String, dynamic> json = await _apiClient.get(
+        ApiConstants.itemPath,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>[
+            'name',
+            'item_code',
+            'valuation_rate',
+            'standard_rate',
+          ]),
+          'or_filters': jsonEncode(<List<dynamic>>[
+            <dynamic>['Item', 'name', '=', itemCode],
+            <dynamic>['Item', 'item_code', '=', itemCode],
           ]),
           'order_by': 'modified desc',
           'limit_page_length': 1,

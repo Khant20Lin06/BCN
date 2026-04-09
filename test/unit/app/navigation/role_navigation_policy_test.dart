@@ -15,6 +15,14 @@ void main() {
       expect(RoleNavigationPolicy.firstAllowedHome(session), '/items');
     });
 
+    test('system manager lands on items first like admin', () {
+      final session = buildSession(
+        roles: const <String>['System Manager'],
+      );
+
+      expect(RoleNavigationPolicy.firstAllowedHome(session), '/items');
+    });
+
     test('cashier first allowed home is POS', () {
       final session = buildSession(
         roles: const <String>['BCN Eazy POS Cashier'],

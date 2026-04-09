@@ -138,6 +138,16 @@ void main() {
       expect(AppPermissionResolver.isCashier(session), isFalse);
     });
 
+    test('system manager is treated as admin', () {
+      final session = buildSession(
+        roles: const <String>['System Manager'],
+      );
+
+      expect(AppPermissionResolver.isAdmin(session), isTrue);
+      expect(AppPermissionResolver.isCashier(session), isFalse);
+      expect(AppPermissionResolver.canOpenPos(session), isTrue);
+    });
+
     test('POP routes require purchase invoice create permission', () {
       final readOnlySession = buildSession(
         roles: const <String>['Purchase Viewer'],

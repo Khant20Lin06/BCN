@@ -232,7 +232,7 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
               ),
               const SizedBox(height: 14),
               _ReadOnlySwitchField(
-                label: 'Soft Deleted',
+                label: 'Inactive',
                 value: item.disabled,
               ),
               const SizedBox(height: 20),
@@ -254,7 +254,7 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
                           onPressed: () =>
                               _confirmSoftDelete(context, ref, item.id),
                           icon: const Icon(Icons.block_outlined),
-                          label: const Text('Soft Delete'),
+                          label: const Text('Inactive'),
                         ),
                       ),
                   ],
@@ -351,8 +351,8 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Soft Delete Item'),
-          content: const Text('This will set the item to disabled. Continue?'),
+          title: const Text('Set Item Inactive'),
+          content: const Text('This will set the item to inactive. Continue?'),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),

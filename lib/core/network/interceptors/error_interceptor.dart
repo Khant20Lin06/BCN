@@ -290,7 +290,7 @@ class ErrorInterceptor extends Interceptor {
       final String source = linkedMatch.group(1)!.trim();
       final String linkedType = linkedMatch.group(2)!.trim();
       final String linkedId = linkedMatch.group(3)!.trim();
-      return '$source is linked with $linkedType $linkedId. Hard delete is blocked. Remove the linked record first or use Soft Delete.';
+      return '$source is linked with $linkedType $linkedId. Hard delete is blocked. Remove the linked record first or set it inactive.';
     }
 
     if (normalized.toLowerCase().contains('is linked with')) {

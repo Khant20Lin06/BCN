@@ -12,7 +12,6 @@ import '../mappers/session_mapper.dart';
 class AuthRepositoryImpl implements AuthRepository {
   static const String _missingRoleMessage =
       'This account is not assigned a supported BCN Eazy POS role. '
-      'Required role: BCN Eazy POS Admin or BCN Eazy POS Cashier. '
       'Please contact BCN at info@bcncl.com or Viber +95 9 977 160 671.';
 
   const AuthRepositoryImpl({
@@ -126,28 +125,29 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
-  bool _hasNoAssignedRole(SessionEntity session) {
-    final Set<String> normalizedRoles = session.roles
-        .map((String role) => role.trim().toLowerCase())
-        .where((String role) => role.isNotEmpty)
-        .toSet();
-    return normalizedRoles.isEmpty;
-  }
-
-  bool _hasUnsupportedRole(SessionEntity session) {
-    final Set<String> normalizedRoles = session.roles
-        .map((String role) => role.trim().toLowerCase())
-        .where((String role) => role.isNotEmpty)
-        .toSet();
-    return normalizedRoles.isNotEmpty && !_hasSupportedRole(normalizedRoles);
-  }
-
   bool _shouldRejectSession(SessionEntity session) {
-    return _hasNoAssignedRole(session) || _hasUnsupportedRole(session);
+    final Set<String> normalizedRoles = session.roles
+        .map((String role) => role.trim().toLowerCase())
+        .where((String role) => role.isNotEmpty)
+        .toSet();
+    if (normalizedRoles.isEmpty) {
+      return true;
+    }
+    if (_hasAdminRole(normalizedRoles)) {
+      return false;
+    }
+    if (_hasCashierRole(normalizedRoles)) {
+      return false;
+    }
+    return true;
   }
 
-  bool _hasSupportedRole(Set<String> normalizedRoles) {
+  bool _hasAdminRole(Set<String> normalizedRoles) {
     return normalizedRoles.contains('bcn eazy pos admin') ||
-        normalizedRoles.contains('bcn eazy pos cashier');
+        normalizedRoles.contains('system manager');
+  }
+
+  bool _hasCashierRole(Set<String> normalizedRoles) {
+    return normalizedRoles.contains('bcn eazy pos cashier');
   }
 }

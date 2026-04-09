@@ -16,8 +16,8 @@ class AppDateFormat {
   }
 
   static void updateDisplayFormat(String? rawFormat) {
-    final String normalized = _normalizeFrappeFormat(rawFormat);
-    _currentFrappeDateFormat = normalized;
+    // Keep the app on the POS/POP server-style date format everywhere.
+    _currentFrappeDateFormat = _defaultFrappeDateFormat;
   }
 
   static void reset() {
@@ -97,14 +97,6 @@ class AppDateFormat {
       return fallback;
     }
     return formatServerDate(parsed, fallback: fallback);
-  }
-
-  static String _normalizeFrappeFormat(String? rawFormat) {
-    final String normalized = (rawFormat ?? '').trim().toLowerCase();
-    if (normalized.isEmpty) {
-      return _defaultFrappeDateFormat;
-    }
-    return normalized;
   }
 
   static String _toIntlDatePattern(String frappePattern) {

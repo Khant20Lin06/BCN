@@ -11,6 +11,7 @@ class ReportTableView extends StatelessWidget {
     required this.columns,
     required this.rows,
     required this.formatValue,
+    this.formatCell,
     this.rowsScrollController,
     this.footer,
     this.columnWidth = defaultColumnWidth,
@@ -24,6 +25,7 @@ class ReportTableView extends StatelessWidget {
   final List<FrappeReportColumn> columns;
   final List<List<dynamic>> rows;
   final String Function(dynamic) formatValue;
+  final String Function(FrappeReportColumn column, dynamic value)? formatCell;
   final ScrollController? rowsScrollController;
   final Widget? footer;
   final double columnWidth;
@@ -65,6 +67,7 @@ class ReportTableView extends StatelessWidget {
                         columns: columns,
                         row: rows[index],
                         formatValue: formatValue,
+                        formatCell: formatCell,
                         showDivider: index != rows.length - 1 || footer != null,
                         columnWidth: columnWidth,
                         horizontalPadding: horizontalPadding,
@@ -153,6 +156,7 @@ class _ReportTableRow extends StatelessWidget {
     required this.columns,
     required this.row,
     required this.formatValue,
+    required this.formatCell,
     required this.showDivider,
     required this.columnWidth,
     required this.horizontalPadding,
@@ -162,6 +166,7 @@ class _ReportTableRow extends StatelessWidget {
   final List<FrappeReportColumn> columns;
   final List<dynamic> row;
   final String Function(dynamic) formatValue;
+  final String Function(FrappeReportColumn column, dynamic value)? formatCell;
   final bool showDivider;
   final double columnWidth;
   final double horizontalPadding;
@@ -202,7 +207,7 @@ class _ReportTableRow extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Text(
-                formatValue(rawValue),
+                formatCell?.call(column, rawValue) ?? formatValue(rawValue),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(

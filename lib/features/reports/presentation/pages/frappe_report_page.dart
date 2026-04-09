@@ -410,7 +410,25 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
       columns: result.columns,
       rows: rows,
       formatValue: _formatValue,
+      formatCell: _formatCellValue,
     );
+  }
+
+  String _formatCellValue(FrappeReportColumn column, dynamic value) {
+    if (_looksLikeDateColumn(column)) {
+      if (value == null) {
+        return '-';
+      }
+      final String text = value.toString().trim();
+      if (text.isEmpty) {
+        return '-';
+      }
+      final DateTime? parsed = AppDateFormat.parseFlexibleDate(text);
+      if (parsed != null) {
+        return AppDateFormat.formatDisplayDate(parsed, fallback: text);
+      }
+    }
+    return _formatValue(value);
   }
 
   String _formatValue(dynamic value) {
@@ -425,5 +443,20 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
       return '-';
     }
     return text;
+  }
+
+  bool _looksLikeDateColumn(FrappeReportColumn column) {
+    final String fieldType = (column.fieldtype ?? '').trim().toLowerCase();
+    if (fieldType == 'date') {
+      return true;
+    }
+    final String fieldName = column.fieldname.trim().toLowerCase();
+    return fieldName == 'date' ||
+        fieldName.endsWith('_date') ||
+        fieldName.startsWith('date_') ||
+        fieldName == 'posting_date' ||
+        fieldName == 'from_date' ||
+        fieldName == 'to_date' ||
+        fieldName == 'as_on_date';
   }
 }

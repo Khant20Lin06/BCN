@@ -1279,9 +1279,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                             const SizedBox(height: 20),
                             const _SectionTitle(title: 'Status'),
                             AppFormSwitchTile(
-                              title: 'Soft Deleted',
+                              title: 'Inactive',
                               subtitle:
-                                  'Turn this on to disable the item without permanently deleting it.',
+                                  'Turn this on to set the item inactive without permanently deleting it.',
                               value: _disabled,
                               onChanged: (bool value) {
                                 setState(() {

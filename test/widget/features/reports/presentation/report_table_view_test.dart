@@ -78,4 +78,35 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Alpha'), findsOneWidget);
   });
+
+  testWidgets('uses column-aware cell formatter when provided', (
+    WidgetTester tester,
+  ) async {
+    const List<FrappeReportColumn> columns = <FrappeReportColumn>[
+      FrappeReportColumn(
+        label: 'Posting Date',
+        fieldname: 'posting_date',
+        fieldtype: 'Date',
+      ),
+    ];
+
+    final List<List<dynamic>> rows = <List<dynamic>>[
+      <dynamic>['2026-04-09'],
+    ];
+
+    await tester.pumpWidget(
+      buildHarness(
+        ReportTableView(
+          columns: columns,
+          rows: rows,
+          formatValue: (dynamic value) => 'raw:${value ?? '-'}',
+          formatCell: (FrappeReportColumn column, dynamic value) =>
+              'cell:${value ?? '-'}',
+        ),
+      ),
+    );
+
+    expect(find.text('cell:2026-04-09'), findsOneWidget);
+    expect(find.text('raw:2026-04-09'), findsNothing);
+  });
 }

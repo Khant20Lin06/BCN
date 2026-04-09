@@ -1671,17 +1671,100 @@ class _PurchaseInvoiceFormPageState
     final PurchaseInvoicesController controller = ref.read(
       purchaseInvoicesControllerProvider.notifier,
     );
-    final double? rate = await controller.fetchSuggestedRate(itemCode);
-    if (!mounted || !_lines.contains(line) || rate == null) {
+    final Map<String, Map<String, double>> rates = await controller
+        .fetchItemRateMap(itemCodes: <String>[itemCode]);
+    if (!mounted || !_lines.contains(line)) {
       return;
     }
     if (!force && line.rateController.text.trim().isNotEmpty) {
       return;
     }
 
+    final Map<String, double>? ratesByUom = rates[itemCode];
+    final double? rate = _resolveRateForUom(
+      ratesByUom,
+      line.selectedUom,
+      uomRows: line.uomRows,
+    );
+
     setState(() {
-      line.rateController.text = NumberDisplay.decimal(rate);
+      if (rate != null) {
+        line.rateController.text = NumberDisplay.decimal(rate);
+      } else if (force &&
+          ratesByUom != null &&
+          ratesByUom.isNotEmpty &&
+          line.rateController.text.trim().isNotEmpty) {
+        line.rateController.text = NumberDisplay.decimal(0);
+      }
     });
+  }
+
+  double? _resolveRateForUom(
+    Map<String, double>? ratesByUom,
+    String? uom, {
+    Iterable<ItemUomRow> uomRows = const <ItemUomRow>[],
+  }) {
+    if (ratesByUom == null || ratesByUom.isEmpty) {
+      return null;
+    }
+    final String normalizedUom = (uom ?? '').trim().toLowerCase();
+    final Map<String, double> normalizedRates = <String, double>{};
+    for (final MapEntry<String, double> entry in ratesByUom.entries) {
+      final String key = entry.key.trim().toLowerCase();
+      normalizedRates.putIfAbsent(key, () => entry.value);
+    }
+
+    final double? explicitRate = normalizedRates[normalizedUom];
+    if (normalizedUom.isNotEmpty && explicitRate != null) {
+      return explicitRate;
+    }
+    final double? selectedConversionFactor = _conversionFactorForUom(
+      uomRows,
+      normalizedUom,
+    );
+    if (selectedConversionFactor != null && selectedConversionFactor > 0) {
+      final double? defaultRate = normalizedRates[''];
+      if (defaultRate != null) {
+        return defaultRate * selectedConversionFactor;
+      }
+
+      for (final MapEntry<String, double> entry in normalizedRates.entries) {
+        final String sourceUom = entry.key.trim();
+        if (sourceUom.isEmpty) {
+          continue;
+        }
+        final double? sourceConversionFactor = _conversionFactorForUom(
+          uomRows,
+          sourceUom,
+        );
+        if (sourceConversionFactor == null || sourceConversionFactor <= 0) {
+          continue;
+        }
+        final double ratePerStockUom = entry.value / sourceConversionFactor;
+        return ratePerStockUom * selectedConversionFactor;
+      }
+    }
+
+    final double? defaultRate = normalizedRates[''];
+    if (defaultRate != null) {
+      return defaultRate;
+    }
+    return normalizedRates.values.first;
+  }
+
+  double? _conversionFactorForUom(
+    Iterable<ItemUomRow> uomRows,
+    String normalizedUom,
+  ) {
+    if (normalizedUom.isEmpty) {
+      return 1;
+    }
+    for (final ItemUomRow row in uomRows) {
+      if (row.uom.trim().toLowerCase() == normalizedUom) {
+        return row.conversionFactor > 0 ? row.conversionFactor : 1;
+      }
+    }
+    return null;
   }
 
   void _applyFetchedItemMeta(

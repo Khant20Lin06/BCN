@@ -90,6 +90,15 @@ void main() {
     when(
       () => purchaseInvoicesController.fetchSuggestedRate('IT-677'),
     ).thenAnswer((_) async => 3500);
+    when(
+      () => purchaseInvoicesController.fetchItemRateMap(
+        itemCodes: any(named: 'itemCodes'),
+      ),
+    ).thenAnswer(
+      (_) async => <String, Map<String, double>>{
+        'IT-677': <String, double>{'unit': 3500},
+      },
+    );
   });
 
   tearDown(() {
@@ -232,4 +241,105 @@ void main() {
 
     expect(qtyEditable.textAlign, TextAlign.center);
   });
+
+  Future<void> selectUom(
+    WidgetTester tester, {
+    required String currentUom,
+    required int uomCount,
+    required String nextUom,
+  }) async {
+    final Finder uomField = find.byKey(
+      ValueKey<String>('pop-uom-ITEM-001-$currentUom-$uomCount'),
+    );
+    await tester.ensureVisible(uomField);
+    await tester.tap(uomField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(nextUom).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('changing UOM uses an explicit item price for that UOM', (
+    WidgetTester tester,
+  ) async {
+    final PopCartController cartController = buildCartController();
+    when(
+      () => purchaseInvoicesController.fetchItemTransactionMeta('IT-677'),
+    ).thenAnswer(
+      (_) async => const ItemTransactionMeta(
+        itemCode: 'IT-677',
+        uomRows: <ItemUomRow>[
+          ItemUomRow(uom: 'Unit', conversionFactor: 1),
+          ItemUomRow(uom: 'Box', conversionFactor: 12),
+        ],
+        hasBatchNo: false,
+        createNewBatch: false,
+        hasSerialNo: false,
+        hasExpiryDate: false,
+      ),
+    );
+    when(
+      () => purchaseInvoicesController.fetchItemRateMap(
+        itemCodes: any(named: 'itemCodes'),
+      ),
+    ).thenAnswer(
+      (_) async => <String, Map<String, double>>{
+        'IT-677': <String, double>{'unit': 3500, 'box': 40000},
+      },
+    );
+
+    await tester.pumpWidget(buildSheet(cartController));
+    await tester.pumpAndSettle();
+
+    await selectUom(
+      tester,
+      currentUom: 'Unit',
+      uomCount: 2,
+      nextUom: 'Box',
+    );
+
+    expect(find.text('40,000.00'), findsWidgets);
+  });
+
+  testWidgets(
+    'changing UOM derives the price from conversion factor when only base UOM rate exists',
+    (WidgetTester tester) async {
+      final PopCartController cartController = buildCartController();
+      when(
+        () => purchaseInvoicesController.fetchItemTransactionMeta('IT-677'),
+      ).thenAnswer(
+        (_) async => const ItemTransactionMeta(
+          itemCode: 'IT-677',
+          uomRows: <ItemUomRow>[
+            ItemUomRow(uom: 'Unit', conversionFactor: 1),
+            ItemUomRow(uom: 'Box', conversionFactor: 12),
+          ],
+          hasBatchNo: false,
+          createNewBatch: false,
+          hasSerialNo: false,
+          hasExpiryDate: false,
+        ),
+      );
+      when(
+        () => purchaseInvoicesController.fetchItemRateMap(
+          itemCodes: any(named: 'itemCodes'),
+        ),
+      ).thenAnswer(
+        (_) async => <String, Map<String, double>>{
+          'IT-677': <String, double>{'unit': 3500},
+        },
+      );
+
+      await tester.pumpWidget(buildSheet(cartController));
+      await tester.pumpAndSettle();
+
+      await selectUom(
+        tester,
+        currentUom: 'Unit',
+        uomCount: 2,
+        nextUom: 'Box',
+      );
+
+      expect(find.text('42,000.00'), findsWidgets);
+    },
+  );
 }

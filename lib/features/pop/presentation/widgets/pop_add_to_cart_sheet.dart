@@ -426,17 +426,32 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
   }
 
   Future<void> _hydrateSuggestedRate() async {
+    final String itemCode = widget.item.itemCode.trim();
+    if (itemCode.isEmpty) {
+      return;
+    }
     setState(() => _hydratingRate = true);
     final PurchaseInvoicesController controller = ref.read(
       purchaseInvoicesControllerProvider.notifier,
     );
     try {
-      final double? rate = await controller.fetchSuggestedRate(widget.item.itemCode);
+      final Map<String, Map<String, double>> rates = await controller
+          .fetchItemRateMap(itemCodes: <String>[itemCode]);
       if (!mounted) {
         return;
       }
+      final Map<String, double>? ratesByUom = rates[itemCode];
+      final double? rate = _resolveRateForUom(
+        ratesByUom,
+        _selectedUom,
+        uomRows: _uomRows,
+      );
       if (rate != null && rate >= 0) {
         _setRateText(rate);
+      } else if (ratesByUom != null &&
+          ratesByUom.isNotEmpty &&
+          _rateController.text.trim().isNotEmpty) {
+        _setRateText(0);
       }
     } catch (_) {
       // Keep fallback rate.
@@ -762,6 +777,74 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     _rateController.text = NumberDisplay.amount(value);
     _suppressRateListener = false;
     _updateTotal();
+  }
+
+  double? _resolveRateForUom(
+    Map<String, double>? ratesByUom,
+    String? uom, {
+    Iterable<ItemUomRow> uomRows = const <ItemUomRow>[],
+  }) {
+    if (ratesByUom == null || ratesByUom.isEmpty) {
+      return null;
+    }
+    final String normalizedUom = (uom ?? '').trim().toLowerCase();
+    final Map<String, double> normalizedRates = <String, double>{};
+    for (final MapEntry<String, double> entry in ratesByUom.entries) {
+      final String key = entry.key.trim().toLowerCase();
+      normalizedRates.putIfAbsent(key, () => entry.value);
+    }
+
+    final double? explicitRate = normalizedRates[normalizedUom];
+    if (normalizedUom.isNotEmpty && explicitRate != null) {
+      return explicitRate;
+    }
+    final double? selectedConversionFactor = _conversionFactorForUom(
+      uomRows,
+      normalizedUom,
+    );
+    if (selectedConversionFactor != null && selectedConversionFactor > 0) {
+      final double? defaultRate = normalizedRates[''];
+      if (defaultRate != null) {
+        return defaultRate * selectedConversionFactor;
+      }
+
+      for (final MapEntry<String, double> entry in normalizedRates.entries) {
+        final String sourceUom = entry.key.trim();
+        if (sourceUom.isEmpty) {
+          continue;
+        }
+        final double? sourceConversionFactor = _conversionFactorForUom(
+          uomRows,
+          sourceUom,
+        );
+        if (sourceConversionFactor == null || sourceConversionFactor <= 0) {
+          continue;
+        }
+        final double ratePerStockUom = entry.value / sourceConversionFactor;
+        return ratePerStockUom * selectedConversionFactor;
+      }
+    }
+
+    final double? defaultRate = normalizedRates[''];
+    if (defaultRate != null) {
+      return defaultRate;
+    }
+    return normalizedRates.values.first;
+  }
+
+  double? _conversionFactorForUom(
+    Iterable<ItemUomRow> uomRows,
+    String normalizedUom,
+  ) {
+    if (normalizedUom.isEmpty) {
+      return 1;
+    }
+    for (final ItemUomRow row in uomRows) {
+      if (row.uom.trim().toLowerCase() == normalizedUom) {
+        return row.conversionFactor > 0 ? row.conversionFactor : 1;
+      }
+    }
+    return null;
   }
 
   double get _currentQtyValue {

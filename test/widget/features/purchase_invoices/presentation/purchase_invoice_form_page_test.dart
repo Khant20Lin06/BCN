@@ -92,16 +92,19 @@ class _TestAuthController extends AuthController {
 class _TestPurchaseInvoicesController extends PurchaseInvoicesController {
   _TestPurchaseInvoicesController({
     required this.invoice,
+    this.itemMeta = const ItemTransactionMeta(
+      itemCode: 'ITEM-001',
+      uomRows: <ItemUomRow>[ItemUomRow(uom: 'Nos', conversionFactor: 1)],
+      hasBatchNo: false,
+      hasSerialNo: false,
+      hasExpiryDate: false,
+    ),
+    this.itemRatesByUom = const <String, double>{'nos': 500},
   }) : super(_MockFrappeApiClient());
 
   final PurchaseInvoiceEntity invoice;
-  final ItemTransactionMeta itemMeta = const ItemTransactionMeta(
-    itemCode: 'ITEM-001',
-    uomRows: <ItemUomRow>[ItemUomRow(uom: 'Nos', conversionFactor: 1)],
-    hasBatchNo: false,
-    hasSerialNo: false,
-    hasExpiryDate: false,
-  );
+  final ItemTransactionMeta itemMeta;
+  final Map<String, double> itemRatesByUom;
   final List<ItemBatchOption> batchOptions = const <ItemBatchOption>[];
 
   @override
@@ -180,6 +183,15 @@ class _TestPurchaseInvoicesController extends PurchaseInvoicesController {
   }) async {
     return batchOptions;
   }
+
+  @override
+  Future<Map<String, Map<String, double>>> fetchItemRateMap({
+    required Iterable<String> itemCodes,
+  }) async {
+    return <String, Map<String, double>>{
+      for (final String code in itemCodes) code: itemRatesByUom,
+    };
+  }
 }
 
 void main() {
@@ -257,6 +269,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> selectUom(
+    WidgetTester tester, {
+    required int lineId,
+    required String currentUom,
+    required int uomCount,
+    required String nextUom,
+  }) async {
+    final Finder uomField = find.byKey(
+      ValueKey<String>('purchase-uom-$lineId-$currentUom-$uomCount'),
+    );
+    await tester.ensureVisible(uomField);
+    await tester.tap(uomField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(nextUom).last);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('qty plus and minus buttons update purchase line total', (
     WidgetTester tester,
   ) async {
@@ -293,4 +322,69 @@ void main() {
 
     expect(find.text('Line Total 500.00'), findsOneWidget);
   });
+
+  testWidgets('changing UOM uses an explicit item price for that UOM', (
+    WidgetTester tester,
+  ) async {
+    final _TestPurchaseInvoicesController controller =
+        _TestPurchaseInvoicesController(
+      invoice: buildInvoice(),
+      itemMeta: const ItemTransactionMeta(
+        itemCode: 'ITEM-001',
+        uomRows: <ItemUomRow>[
+          ItemUomRow(uom: 'Nos', conversionFactor: 1),
+          ItemUomRow(uom: 'Box', conversionFactor: 12),
+        ],
+        hasBatchNo: false,
+        hasSerialNo: false,
+        hasExpiryDate: false,
+      ),
+      itemRatesByUom: const <String, double>{'nos': 500, 'box': 6000},
+    );
+
+    await pumpForm(tester, controller: controller);
+
+    await selectUom(
+      tester,
+      lineId: 1,
+      currentUom: 'Nos',
+      uomCount: 2,
+      nextUom: 'Box',
+    );
+
+    expect(find.text('Line Total 6,000.00'), findsOneWidget);
+  });
+
+  testWidgets(
+    'changing UOM derives the price from conversion factor when only base UOM rate exists',
+    (WidgetTester tester) async {
+      final _TestPurchaseInvoicesController controller =
+          _TestPurchaseInvoicesController(
+        invoice: buildInvoice(),
+        itemMeta: const ItemTransactionMeta(
+          itemCode: 'ITEM-001',
+          uomRows: <ItemUomRow>[
+            ItemUomRow(uom: 'Nos', conversionFactor: 1),
+            ItemUomRow(uom: 'Box', conversionFactor: 12),
+          ],
+          hasBatchNo: false,
+          hasSerialNo: false,
+          hasExpiryDate: false,
+        ),
+        itemRatesByUom: const <String, double>{'nos': 500},
+      );
+
+      await pumpForm(tester, controller: controller);
+
+      await selectUom(
+        tester,
+        lineId: 1,
+        currentUom: 'Nos',
+        uomCount: 2,
+        nextUom: 'Box',
+      );
+
+      expect(find.text('Line Total 6,000.00'), findsOneWidget);
+    },
+  );
 }
