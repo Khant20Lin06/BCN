@@ -3,14 +3,18 @@ class SalesInvoiceEntity {
     required this.id,
     required this.docstatus,
     required this.customer,
+    this.company = '',
     this.postingDate,
+    this.dueDate,
     required this.currency,
     required this.priceList,
     required this.sourceWarehouse,
     required this.updateStock,
     required this.isPos,
     required this.paymentMode,
+    this.cashBankAccount = '',
     required this.paymentAmount,
+    this.outstandingAmount,
     required this.grandTotal,
     required this.status,
     required this.isReturn,
@@ -24,14 +28,18 @@ class SalesInvoiceEntity {
   final String id;
   final int docstatus;
   final String customer;
+  final String company;
   final DateTime? postingDate;
+  final DateTime? dueDate;
   final String currency;
   final String priceList;
   final String sourceWarehouse;
   final bool updateStock;
   final bool isPos;
   final String paymentMode;
+  final String cashBankAccount;
   final double? paymentAmount;
+  final double? outstandingAmount;
   final double grandTotal;
   final String status;
   final bool isReturn;
@@ -44,10 +52,20 @@ class SalesInvoiceEntity {
   bool get isDraft => docstatus == 0;
   bool get isSubmitted => docstatus == 1;
   bool get isCancelled => docstatus == 2;
+  double get resolvedOutstandingAmount {
+    final double? explicitOutstanding = outstandingAmount;
+    if (explicitOutstanding != null) {
+      return explicitOutstanding < 0 ? 0 : explicitOutstanding;
+    }
+    final double inferredOutstanding = grandTotal - (paymentAmount ?? 0);
+    return inferredOutstanding > 0 ? inferredOutstanding : 0;
+  }
   bool get canDeleteDirectly => isDraft || isCancelled;
   bool get hasCreditNoteIssued =>
       status.trim().toLowerCase().contains('credit note issued');
   bool get canCreateReturn => isSubmitted && !isReturn && !hasCreditNoteIssued;
+  bool get canPayNow =>
+      isSubmitted && !isReturn && resolvedOutstandingAmount > 0;
 }
 
 class SalesInvoiceLineEntity {

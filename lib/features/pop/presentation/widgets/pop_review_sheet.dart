@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/domain/entities/session_entity.dart';
 import '../../domain/entities/pop_models.dart';
@@ -68,9 +69,12 @@ class PopReviewSheet extends StatelessWidget {
             _ReviewInfoTile(label: 'Warehouse', value: checkoutDraft.warehouse),
             _ReviewInfoTile(
               label: 'Posting Date',
-              value: checkoutDraft.postingDate,
+              value: _formatDate(checkoutDraft.postingDate),
             ),
-            _ReviewInfoTile(label: 'Due Date', value: checkoutDraft.dueDate),
+            _ReviewInfoTile(
+              label: 'Due Date',
+              value: _formatDate(checkoutDraft.dueDate),
+            ),
             _ReviewInfoTile(label: 'Currency', value: checkoutDraft.currency),
             if (checkoutDraft.isPaid) ...<Widget>[
               _ReviewInfoTile(label: 'Is Paid', value: 'Yes'),
@@ -130,7 +134,7 @@ class PopReviewSheet extends StatelessWidget {
                       ),
                     if (entry.expiryDate.trim().isNotEmpty)
                       Text(
-                        'Expiry: ${entry.expiryDate}',
+                        'Expiry: ${_formatDate(entry.expiryDate)}',
                         style: theme.textTheme.bodySmall,
                       ),
                     const SizedBox(height: 6),
@@ -189,6 +193,14 @@ class PopReviewSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _formatDate(String raw) {
+    final DateTime? parsed = AppDateFormat.parseFlexibleDate(raw.trim());
+    if (parsed == null) {
+      return raw.trim();
+    }
+    return AppDateFormat.formatDisplayDate(parsed);
   }
 }
 

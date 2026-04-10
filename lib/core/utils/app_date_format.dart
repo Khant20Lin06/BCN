@@ -5,7 +5,17 @@ import '../storage/secure_storage_service.dart';
 class AppDateFormat {
   AppDateFormat._();
 
-  static const String _defaultFrappeDateFormat = 'yyyy-mm-dd';
+  static const String _defaultFrappeDateFormat = 'dd/mm/yyyy';
+  static const List<_DateToken> _dateTokens = <_DateToken>[
+    _DateToken('mmmm', 'MMMM'),
+    _DateToken('mmm', 'MMM'),
+    _DateToken('yyyy', 'yyyy'),
+    _DateToken('yy', 'yy'),
+    _DateToken('dd', 'dd'),
+    _DateToken('d', 'd'),
+    _DateToken('mm', 'MM'),
+    _DateToken('m', 'M'),
+  ];
   static String _currentFrappeDateFormat = _defaultFrappeDateFormat;
 
   static String get currentFrappeDateFormat => _currentFrappeDateFormat;
@@ -16,7 +26,6 @@ class AppDateFormat {
   }
 
   static void updateDisplayFormat(String? rawFormat) {
-    // Keep the app on the POS/POP server-style date format everywhere.
     _currentFrappeDateFormat = _defaultFrappeDateFormat;
   }
 
@@ -100,23 +109,12 @@ class AppDateFormat {
   }
 
   static String _toIntlDatePattern(String frappePattern) {
-    final List<_DateToken> tokens = <_DateToken>[
-      const _DateToken('mmmm', 'MMMM'),
-      const _DateToken('mmm', 'MMM'),
-      const _DateToken('yyyy', 'yyyy'),
-      const _DateToken('yy', 'yy'),
-      const _DateToken('dd', 'dd'),
-      const _DateToken('d', 'd'),
-      const _DateToken('mm', 'MM'),
-      const _DateToken('m', 'M'),
-    ];
-
     final StringBuffer buffer = StringBuffer();
     final String source = frappePattern.toLowerCase();
     int index = 0;
     while (index < source.length) {
       bool matched = false;
-      for (final _DateToken token in tokens) {
+      for (final _DateToken token in _dateTokens) {
         if (source.startsWith(token.frappe, index)) {
           buffer.write(token.intl);
           index += token.frappe.length;
@@ -131,6 +129,7 @@ class AppDateFormat {
     }
     return buffer.toString();
   }
+
 }
 
 class _DateToken {

@@ -79,6 +79,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   static _TimedCacheEntry<Map<String, String>>? _priceListCurrencyMapCache;
   static _TimedCacheEntry<List<String>>? _warehouseOptionsCache;
   static _TimedCacheEntry<List<String>>? _modeOfPaymentOptionsCache;
+  static _TimedCacheEntry<List<String>>? _cashBankAccountOptionsCache;
 
   static void clearRuntimeCache() {
     _customerOptionsCache = null;
@@ -87,6 +88,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     _priceListCurrencyMapCache = null;
     _warehouseOptionsCache = null;
     _modeOfPaymentOptionsCache = null;
+    _cashBankAccountOptionsCache = null;
     ItemBatchRemoteDataSource.clearRuntimeCache();
   }
 
@@ -253,7 +255,6 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     required bool includeServerSearch,
   }) async {
     final Map<String, dynamic> params = <String, dynamic>{
-      'fields': jsonEncode(ApiConstants.salesInvoiceFields),
       'order_by': 'modified desc',
       'limit_start': offset,
       'limit_page_length': limit,
@@ -267,8 +268,9 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       ]);
     }
 
-    final Map<String, dynamic> json = await _apiClient.get(
-      ApiConstants.salesInvoicePath,
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.salesInvoicePath,
+      fields: ApiConstants.salesInvoiceFields,
       queryParameters: params,
     );
 
@@ -528,6 +530,42 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       );
       return values;
     }
+  }
+
+  Future<List<String>> fetchCashBankAccountOptions() async {
+    final List<String>? cached = _freshStringCache(
+      _cashBankAccountOptionsCache,
+    );
+    if (cached != null) {
+      return cached;
+    }
+
+    List<String> values = const <String>[];
+    try {
+      values = await _fetchAllFieldOptions(
+        endpoint: ApiConstants.accountPath,
+        fieldName: 'name',
+        orderBy: 'name asc',
+        filters: const <List<dynamic>>[
+          <dynamic>['Account', 'is_group', '=', 0],
+          <dynamic>['Account', 'disabled', '=', 0],
+        ],
+      );
+    } catch (_) {
+      values = await _fetchAllFieldOptions(
+        endpoint: ApiConstants.accountPath,
+        fieldName: 'name',
+        orderBy: 'name asc',
+        filters: const <List<dynamic>>[
+          <dynamic>['Account', 'is_group', '=', 0],
+        ],
+      );
+    }
+
+    _cashBankAccountOptionsCache = _TimedCacheEntry<List<String>>(
+      List<String>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<List<SalesInvoiceItemOption>> fetchItemOptions({
@@ -958,6 +996,100 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         error,
         fallbackMessage:
             'ERPNext could not delete this Sales Invoice. Only draft or cancelled invoices can be deleted, and linked records must be removed first.',
+      );
+    }
+  }
+
+  Future<SalesInvoicePaymentResult> paySalesInvoice({
+    required String salesInvoiceId,
+    required String postingDate,
+    required String paymentMode,
+    required String cashBankAccount,
+    required double paidAmount,
+  }) async {
+    final String normalizedInvoiceId = salesInvoiceId.trim();
+    final String normalizedPostingDate = postingDate.trim();
+    final String normalizedPaymentMode = paymentMode.trim();
+    final String normalizedCashBankAccount = cashBankAccount.trim();
+
+    if (normalizedInvoiceId.isEmpty) {
+      return const SalesInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Sales Invoice is required.'),
+      );
+    }
+    if (normalizedPostingDate.isEmpty) {
+      return const SalesInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Payment date is required.'),
+      );
+    }
+    if (normalizedPaymentMode.isEmpty) {
+      return const SalesInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Mode of Payment is required.'),
+      );
+    }
+    if (normalizedCashBankAccount.isEmpty) {
+      return const SalesInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Cash/Bank Account is required.'),
+      );
+    }
+    if (paidAmount <= 0) {
+      return const SalesInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Paid amount must be greater than zero.'),
+      );
+    }
+
+    try {
+      final Map<String, dynamic> invoice = await _fetchSalesInvoiceDoc(
+        normalizedInvoiceId,
+      );
+      final Map<String, dynamic> payload = _buildPaymentEntryPayloadForSalesInvoice(
+        invoice: invoice,
+        postingDate: normalizedPostingDate,
+        paymentMode: normalizedPaymentMode,
+        cashBankAccount: normalizedCashBankAccount,
+        paidAmount: paidAmount,
+      );
+
+      final Map<String, dynamic> response = await _apiClient.post(
+        ApiConstants.paymentEntryPath,
+        data: payload,
+      );
+      final String paymentEntryId = _extractDocumentName(response);
+      if (paymentEntryId.isEmpty) {
+        throw const ValidationFailure(
+          message: 'ERPNext created Payment Entry without returning a document name.',
+        );
+      }
+
+      await _documentActionService.applyDocAction(
+        resourcePath: ApiConstants.paymentEntryPath,
+        id: paymentEntryId,
+        action: 'submit',
+        fetchDocument: _fetchPaymentEntryDoc,
+        isActionApplied: (Map<String, dynamic> document) {
+          return (_toInt(document['docstatus']) ?? 0) == 1;
+        },
+        verificationFailureMessage:
+            'ERPNext created the Payment Entry but it did not reach Submitted status.',
+      );
+
+      try {
+        await loadSalesInvoices();
+      } catch (_) {
+        // Keep the payment success even if the follow-up list refresh fails.
+      }
+
+      return SalesInvoicePaymentResult(
+        paymentEntryId: paymentEntryId,
+        message: 'Payment $paymentEntryId recorded successfully.',
+      );
+    } catch (error) {
+      return SalesInvoicePaymentResult(
+        failure: _toFailure(
+          error,
+          fallbackMessage:
+              'ERPNext could not record payment for this Sales Invoice. Please review the payment method, cash/bank account, and receivable setup.',
+        ),
       );
     }
   }
@@ -1462,6 +1594,77 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       return const <String, double>{};
     }
   }
+
+  Future<Map<String, dynamic>> _fetchPaymentEntryDoc(String id) async {
+    final Map<String, dynamic> json = await _apiClient.get(
+      '${ApiConstants.paymentEntryPath}/${Uri.encodeComponent(id)}',
+    );
+    return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+  }
+
+  Map<String, dynamic> _buildPaymentEntryPayloadForSalesInvoice({
+    required Map<String, dynamic> invoice,
+    required String postingDate,
+    required String paymentMode,
+    required String cashBankAccount,
+    required double paidAmount,
+  }) {
+    final String salesInvoiceId = (invoice['name'] as String? ?? '').trim();
+    final String customer = (invoice['customer'] as String? ?? '').trim();
+    final String customerName =
+        (invoice['customer_name'] as String? ?? '').trim();
+    final String company = (invoice['company'] as String? ?? '').trim();
+    final String receivableAccount =
+        (invoice['debit_to'] as String? ?? invoice['receivable_account'] as String? ?? '')
+            .trim();
+    final double grandTotal = _toDouble(invoice['grand_total']) ?? 0;
+    final double outstandingAmount =
+        _toDouble(invoice['outstanding_amount']) ?? grandTotal;
+    final double allocatedAmount =
+        paidAmount < outstandingAmount ? paidAmount : outstandingAmount;
+
+    if (salesInvoiceId.isEmpty || customer.isEmpty || company.isEmpty) {
+      throw const ValidationFailure(
+        message:
+            'Sales Invoice is missing customer or company data required for Payment Entry.',
+      );
+    }
+    if (receivableAccount.isEmpty) {
+      throw const ValidationFailure(
+        message:
+            'Sales Invoice is missing a receivable account. Please review the receivable account setup.',
+      );
+    }
+
+    return <String, dynamic>{
+      'doctype': 'Payment Entry',
+      'payment_type': 'Receive',
+      'company': company,
+      'posting_date': postingDate,
+      'mode_of_payment': paymentMode,
+      'party_type': 'Customer',
+      'party': customer,
+      'party_name': customerName.isNotEmpty ? customerName : customer,
+      'paid_from': receivableAccount,
+      'paid_to': cashBankAccount,
+      'paid_amount': paidAmount,
+      'received_amount': paidAmount,
+      'source_exchange_rate': 1,
+      'target_exchange_rate': 1,
+      'reference_no': 'APP-$salesInvoiceId',
+      'reference_date': postingDate,
+      'references': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'reference_doctype': 'Sales Invoice',
+          'reference_name': salesInvoiceId,
+          'due_date': invoice['due_date'],
+          'total_amount': grandTotal,
+          'outstanding_amount': outstandingAmount,
+          'allocated_amount': allocatedAmount,
+        },
+      ],
+    };
+  }
 }
 
 List<Map<String, dynamic>> _buildPaymentsPayload(
@@ -1506,6 +1709,20 @@ class SalesInvoiceCreateResult {
   final Failure? failure;
 
   bool get isSuccess => failure == null && invoiceId.trim().isNotEmpty;
+}
+
+class SalesInvoicePaymentResult {
+  const SalesInvoicePaymentResult({
+    this.failure,
+    this.paymentEntryId = '',
+    this.message = '',
+  });
+
+  final Failure? failure;
+  final String paymentEntryId;
+  final String message;
+
+  bool get isSuccess => failure == null;
 }
 
 class SalesInvoiceStockValidationResult {
@@ -1646,14 +1863,18 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
     id: (data['name'] as String?) ?? '',
     docstatus: docstatus,
     customer: (data['customer'] as String?) ?? '',
+    company: (data['company'] as String? ?? '').trim(),
     postingDate: _toDate(data['posting_date']),
+    dueDate: _toDate(data['due_date']),
     currency: (data['currency'] as String? ?? '').trim(),
     priceList: (data['selling_price_list'] as String? ?? '').trim(),
     sourceWarehouse: (data['set_warehouse'] as String? ?? '').trim(),
     updateStock: _toBool(data['update_stock']),
     isPos: _toBool(data['is_pos']),
     paymentMode: paymentMode,
+    cashBankAccount: (data['cash_bank_account'] as String? ?? '').trim(),
     paymentAmount: paymentAmount,
+    outstandingAmount: _toDouble(data['outstanding_amount']),
     grandTotal: _toDouble(data['grand_total']) ?? 0,
     status: status,
     isReturn: _toBool(data['is_return']),

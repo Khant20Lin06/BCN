@@ -136,6 +136,56 @@ void main() {
         expect(controller.state.salesInvoices.single.status, 'Paid');
       },
     );
+
+    test(
+      'retries sales invoice list query without blocked fields when site rejects them',
+      () async {
+        int callCount = 0;
+
+        when(
+          () => apiClient.get(
+            ApiConstants.salesInvoicePath,
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((Invocation invocation) async {
+          callCount += 1;
+          final Map<String, dynamic> params = Map<String, dynamic>.from(
+            invocation.namedArguments[#queryParameters] as Map<String, dynamic>,
+          );
+          final String fields = params['fields'] as String;
+
+          if (callCount == 1) {
+            expect(fields, contains('"mode_of_payment"'));
+            throw buildServerError(
+              path: ApiConstants.salesInvoicePath,
+              statusCode: 417,
+              data: const <String, dynamic>{
+                'exception': 'Field not permitted in query: mode_of_payment',
+              },
+            );
+          }
+
+          expect(fields, isNot(contains('"mode_of_payment"')));
+          return <String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'name': 'ACC-SINV-2026-0210',
+                'customer': 'Walk In',
+                'docstatus': 1,
+                'status': 'Submitted',
+                'grand_total': 3500,
+              },
+            ],
+          };
+        });
+
+        await controller.loadSalesInvoices();
+
+        expect(callCount, 2);
+        expect(controller.state.salesInvoices, hasLength(1));
+        expect(controller.state.salesInvoices.single.id, 'ACC-SINV-2026-0210');
+      },
+    );
   });
 
   group('SalesInvoicesController.findItemOptionByBarcode', () {
@@ -389,6 +439,107 @@ void main() {
         result.failure!.message,
         contains('ERPNext rejected Sales Invoice'),
       );
+    });
+  });
+
+  group('SalesInvoicesController.paySalesInvoice', () {
+    test('creates and submits Payment Entry for sales invoice payment', () async {
+      when(
+        () => apiClient.get(
+          '${ApiConstants.salesInvoicePath}/ACC-SINV-2026-0002',
+        ),
+      ).thenAnswer((_) async => <String, dynamic>{
+            'data': <String, dynamic>{
+              'name': 'ACC-SINV-2026-0002',
+              'customer': 'Walk In',
+              'customer_name': 'Walk In Customer',
+              'company': 'BCN Trading',
+              'debit_to': 'Debtors - BT',
+              'due_date': '2026-04-10',
+              'grand_total': 450000,
+              'outstanding_amount': 450000,
+            },
+          });
+
+      Map<String, dynamic>? capturedPaymentEntryPayload;
+      when(
+        () => apiClient.post(
+          ApiConstants.paymentEntryPath,
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer((Invocation invocation) async {
+        capturedPaymentEntryPayload = Map<String, dynamic>.from(
+          invocation.namedArguments[#data] as Map<String, dynamic>,
+        );
+        return <String, dynamic>{
+          'data': <String, dynamic>{'name': 'ACC-PAY-2026-0091'},
+        };
+      });
+
+      when(
+        () => apiClient.postRaw(
+          '${ApiConstants.paymentEntryPath}/ACC-PAY-2026-0091',
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer(
+        (_) async => buildRawResponse(
+          path: '${ApiConstants.paymentEntryPath}/ACC-PAY-2026-0091',
+        ),
+      );
+
+      when(
+        () => apiClient.get(
+          '${ApiConstants.paymentEntryPath}/ACC-PAY-2026-0091',
+        ),
+      ).thenAnswer((_) async => <String, dynamic>{
+            'data': <String, dynamic>{
+              'name': 'ACC-PAY-2026-0091',
+              'docstatus': 1,
+            },
+          });
+
+      final SalesInvoicePaymentResult result = await controller.paySalesInvoice(
+        salesInvoiceId: 'ACC-SINV-2026-0002',
+        postingDate: '2026-04-10',
+        paymentMode: 'Cash',
+        cashBankAccount: 'Cash - BT',
+        paidAmount: 450000,
+      );
+
+      expect(result.isSuccess, isTrue);
+      expect(result.paymentEntryId, 'ACC-PAY-2026-0091');
+      expect(result.message, 'Payment ACC-PAY-2026-0091 recorded successfully.');
+      expect(capturedPaymentEntryPayload?['payment_type'], 'Receive');
+      expect(capturedPaymentEntryPayload?['party_type'], 'Customer');
+      expect(capturedPaymentEntryPayload?['party'], 'Walk In');
+      expect(capturedPaymentEntryPayload?['paid_from'], 'Debtors - BT');
+      expect(capturedPaymentEntryPayload?['paid_to'], 'Cash - BT');
+      expect(
+        capturedPaymentEntryPayload?['references'],
+        <Map<String, dynamic>>[
+          <String, dynamic>{
+            'reference_doctype': 'Sales Invoice',
+            'reference_name': 'ACC-SINV-2026-0002',
+            'due_date': '2026-04-10',
+            'total_amount': 450000.0,
+            'outstanding_amount': 450000.0,
+            'allocated_amount': 450000.0,
+          },
+        ],
+      );
+
+      verify(
+        () => apiClient.post(
+          ApiConstants.paymentEntryPath,
+          data: any(named: 'data'),
+        ),
+      ).called(1);
+      verify(
+        () => apiClient.postRaw(
+          '${ApiConstants.paymentEntryPath}/ACC-PAY-2026-0091',
+          data: <String, dynamic>{'run_method': 'submit'},
+        ),
+      ).called(1);
     });
   });
 

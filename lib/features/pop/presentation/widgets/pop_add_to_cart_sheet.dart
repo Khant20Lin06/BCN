@@ -304,7 +304,7 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
                     border: const OutlineInputBorder(),
                     hintText: expiryReadOnly
                         ? 'Auto-filled from batch'
-                        : 'yyyy-mm-dd',
+                        : AppDateFormat.currentFrappeDateFormat,
                     suffixIcon: Icon(
                       expiryReadOnly
                           ? Icons.event_available_outlined
@@ -532,7 +532,7 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     }
     final DateTime? expiry = choice.expiryDate;
     if (expiry != null) {
-      _expiryController.text = AppDateFormat.formatServerDate(expiry);
+      _expiryController.text = AppDateFormat.formatDisplayDate(expiry);
     } else {
       _expiryController.clear();
     }
@@ -886,7 +886,7 @@ class _PopAddToCartSheetState extends ConsumerState<PopAddToCartSheet> {
     if (!mounted || picked == null) {
       return;
     }
-    _expiryController.text = AppDateFormat.formatServerDate(picked);
+    _expiryController.text = AppDateFormat.formatDisplayDate(picked);
   }
 
   String? _validateBatch() {

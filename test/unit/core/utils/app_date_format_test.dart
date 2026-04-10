@@ -7,14 +7,20 @@ void main() {
     AppDateFormat.reset();
   });
 
-  test('keeps display format fixed to yyyy-mm-dd', () {
-    AppDateFormat.updateDisplayFormat('dd/mm/yyyy');
+  test('keeps dd/mm/yyyy as the app-wide display format', () {
+    AppDateFormat.updateDisplayFormat('yyyy-mm-dd');
 
-    expect(AppDateFormat.currentFrappeDateFormat, 'yyyy-mm-dd');
+    expect(AppDateFormat.currentFrappeDateFormat, 'dd/mm/yyyy');
     expect(
       AppDateFormat.formatDisplayDate(DateTime(2026, 4, 9)),
-      '2026-04-09',
+      '09/04/2026',
     );
+  });
+
+  test('still falls back to dd/mm/yyyy when a different format is requested', () {
+    AppDateFormat.updateDisplayFormat('date-format');
+
+    expect(AppDateFormat.currentFrappeDateFormat, 'dd/mm/yyyy');
   });
 
   test('still parses legacy input formats before converting to server date', () {

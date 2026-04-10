@@ -362,7 +362,7 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
     if (!mounted || picked == null) {
       return;
     }
-    controller.text = AppDateFormat.formatServerDate(picked);
+    controller.text = AppDateFormat.formatDisplayDate(picked);
   }
 
   Future<void> _submit() async {
@@ -416,7 +416,7 @@ class _PopInformationSheetState extends ConsumerState<PopInformationSheet> {
     if (parsed == null) {
       return raw.trim();
     }
-    return AppDateFormat.formatServerDate(parsed);
+    return AppDateFormat.formatDisplayDate(parsed);
   }
 
   List<String> _mergeStringOptions(List<String> source, String current) {

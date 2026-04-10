@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -15,6 +16,30 @@ void main() {
   setUpAll(() {
     registerFallbackValue(<String, dynamic>{});
   });
+
+  Response<dynamic> buildRawResponse({String path = '/'}) {
+    return Response<dynamic>(
+      requestOptions: RequestOptions(path: path),
+      data: const <String, dynamic>{},
+      statusCode: 200,
+    );
+  }
+
+  DioException buildServerError({
+    String path = '/',
+    int statusCode = 500,
+    dynamic data,
+  }) {
+    return DioException(
+      requestOptions: RequestOptions(path: path),
+      response: Response<dynamic>(
+        requestOptions: RequestOptions(path: path),
+        statusCode: statusCode,
+        data: data,
+      ),
+      type: DioExceptionType.badResponse,
+    );
+  }
 
   setUp(() {
     PurchaseInvoicesController.clearRuntimeCache();
@@ -86,6 +111,36 @@ void main() {
         );
       },
     );
+
+    test('maps outstanding amount and enables payment action for overdue invoices', () async {
+      when(
+        () => apiClient.get(
+          ApiConstants.purchaseInvoicePath,
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((_) async => <String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'name': 'ACC-PINV-2026-0111',
+                'supplier': 'BT Supplier',
+                'company': 'BCN Trading',
+                'docstatus': 1,
+                'status': 'Overdue',
+                'grand_total': 15000,
+                'paid_amount': 5000,
+                'outstanding_amount': 10000,
+                'is_paid': 0,
+              },
+            ],
+          });
+
+      await controller.loadPurchaseInvoices();
+
+      expect(controller.state.purchaseInvoices, hasLength(1));
+      final invoice = controller.state.purchaseInvoices.single;
+      expect(invoice.resolvedOutstandingAmount, 10000);
+      expect(invoice.canPayNow, isTrue);
+    });
   });
 
   group('PurchaseInvoicesController.findItemOptionByBarcode', () {
@@ -183,6 +238,68 @@ void main() {
         );
       },
     );
+  });
+
+  group('PurchaseInvoicesController purchase rate fallback', () {
+    test('fetchSuggestedRate prefers valuation rate over standard rate', () async {
+      when(
+        () => apiClient.get(
+          ApiConstants.itemPricePath,
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenThrow(Exception('No buying item price'));
+
+      when(
+        () => apiClient.get(
+          ApiConstants.itemPath,
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((_) async => <String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'name': 'ITEM-001',
+                'item_code': 'ITEM-001',
+                'valuation_rate': 3200,
+                'standard_rate': 4500,
+              },
+            ],
+          });
+
+      final double? rate = await controller.fetchSuggestedRate('ITEM-001');
+
+      expect(rate, 3200);
+    });
+
+    test('fetchItemRateMap prefers valuation rate over standard rate', () async {
+      when(
+        () => apiClient.get(
+          ApiConstants.itemPricePath,
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenThrow(Exception('No buying item price'));
+
+      when(
+        () => apiClient.get(
+          ApiConstants.itemPath,
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((_) async => <String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'name': 'ITEM-001',
+                'item_code': 'ITEM-001',
+                'valuation_rate': 3200,
+                'standard_rate': 4500,
+              },
+            ],
+          });
+
+      final Map<String, Map<String, double>> rates = await controller
+          .fetchItemRateMap(itemCodes: <String>['ITEM-001']);
+
+      expect(rates['ITEM-001'], isNotNull);
+      expect(rates['ITEM-001']![''], 3200);
+    });
   });
 
   group('PurchaseInvoicesController.ensureBatchesExistForLines', () {
@@ -375,5 +492,186 @@ void main() {
       expect(options.single.batchNo, 'BATCH-OLD-01');
       expect(options.single.expiryDate, DateTime(2026, 6, 1));
     });
+  });
+
+  group('PurchaseInvoicesController.payPurchaseInvoice', () {
+    test('posts custom payment payload and returns payment entry metadata', () async {
+      Map<String, dynamic>? capturedPayload;
+
+      when(
+        () => apiClient.post(
+          ApiConstants.bcnPurchaseInvoicePayPath,
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer((Invocation invocation) async {
+        capturedPayload = Map<String, dynamic>.from(
+          invocation.namedArguments[#data] as Map<String, dynamic>,
+        );
+        return <String, dynamic>{
+          'message': <String, dynamic>{
+            'payment_entry': 'ACC-PAY-2026-0001',
+            'message': 'Payment created successfully.',
+          },
+        };
+      });
+
+      final result = await controller.payPurchaseInvoice(
+        purchaseInvoiceId: 'ACC-PINV-2026-0001',
+        postingDate: '2026-04-10',
+        paymentMode: 'Cash',
+        cashBankAccount: 'Cash - BT',
+        paidAmount: 125000,
+      );
+
+      expect(result.isSuccess, isTrue);
+      expect(result.paymentEntryId, 'ACC-PAY-2026-0001');
+      expect(result.message, 'Payment created successfully.');
+      expect(
+        capturedPayload,
+        <String, dynamic>{
+          'purchase_invoice': 'ACC-PINV-2026-0001',
+          'posting_date': '2026-04-10',
+          'mode_of_payment': 'Cash',
+          'cash_bank_account': 'Cash - BT',
+          'paid_amount': 125000,
+        },
+      );
+
+      verify(
+        () => apiClient.get(
+          ApiConstants.purchaseInvoicePath,
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).called(greaterThanOrEqualTo(1));
+    });
+
+    test(
+      'falls back to Payment Entry resource when custom payment method is missing',
+      () async {
+        when(
+          () => apiClient.post(
+            ApiConstants.bcnPurchaseInvoicePayPath,
+            data: any(named: 'data'),
+          ),
+        ).thenThrow(
+          buildServerError(
+            path: ApiConstants.bcnPurchaseInvoicePayPath,
+            statusCode: 417,
+            data: <String, dynamic>{
+              'exc_type': 'ValidationError',
+              'exception':
+                  'Failed to get method for command bcn_purchase_invoice_pay with "bcn_purchase_invoice_pay"',
+            },
+          ),
+        );
+
+        when(
+          () => apiClient.get(
+            '${ApiConstants.purchaseInvoicePath}/ACC-PINV-2026-0002',
+          ),
+        ).thenAnswer((_) async => <String, dynamic>{
+              'data': <String, dynamic>{
+                'name': 'ACC-PINV-2026-0002',
+                'supplier': 'Asia Supplier',
+                'supplier_name': 'Asia Supplier',
+                'company': 'BCN Trading',
+                'credit_to': 'Creditors - BT',
+                'due_date': '2026-04-10',
+                'grand_total': 320000,
+                'outstanding_amount': 320000,
+              },
+            });
+
+        Map<String, dynamic>? capturedPaymentEntryPayload;
+        when(
+          () => apiClient.post(
+            ApiConstants.paymentEntryPath,
+            data: any(named: 'data'),
+          ),
+        ).thenAnswer((Invocation invocation) async {
+          capturedPaymentEntryPayload = Map<String, dynamic>.from(
+            invocation.namedArguments[#data] as Map<String, dynamic>,
+          );
+          return <String, dynamic>{
+            'data': <String, dynamic>{'name': 'ACC-PAY-2026-0002'},
+          };
+        });
+
+        when(
+          () => apiClient.postRaw(
+            '${ApiConstants.paymentEntryPath}/ACC-PAY-2026-0002',
+            data: any(named: 'data'),
+          ),
+        ).thenAnswer(
+          (_) async => buildRawResponse(
+            path: '${ApiConstants.paymentEntryPath}/ACC-PAY-2026-0002',
+          ),
+        );
+
+        when(
+          () => apiClient.get(
+            '${ApiConstants.paymentEntryPath}/ACC-PAY-2026-0002',
+          ),
+        ).thenAnswer((_) async => <String, dynamic>{
+              'data': <String, dynamic>{
+                'name': 'ACC-PAY-2026-0002',
+                'docstatus': 1,
+              },
+            });
+
+        final result = await controller.payPurchaseInvoice(
+          purchaseInvoiceId: 'ACC-PINV-2026-0002',
+          postingDate: '2026-04-10',
+          paymentMode: 'Cash',
+          cashBankAccount: 'Cash - BT',
+          paidAmount: 320000,
+        );
+
+        expect(result.isSuccess, isTrue);
+        expect(result.paymentEntryId, 'ACC-PAY-2026-0002');
+        expect(
+          capturedPaymentEntryPayload?['payment_type'],
+          'Pay',
+        );
+        expect(
+          capturedPaymentEntryPayload?['party'],
+          'Asia Supplier',
+        );
+        expect(
+          capturedPaymentEntryPayload?['paid_from'],
+          'Cash - BT',
+        );
+        expect(
+          capturedPaymentEntryPayload?['paid_to'],
+          'Creditors - BT',
+        );
+        expect(
+          capturedPaymentEntryPayload?['references'],
+          <Map<String, dynamic>>[
+            <String, dynamic>{
+              'reference_doctype': 'Purchase Invoice',
+              'reference_name': 'ACC-PINV-2026-0002',
+              'due_date': '2026-04-10',
+              'total_amount': 320000.0,
+              'outstanding_amount': 320000.0,
+              'allocated_amount': 320000.0,
+            },
+          ],
+        );
+
+        verify(
+          () => apiClient.post(
+            ApiConstants.paymentEntryPath,
+            data: any(named: 'data'),
+          ),
+        ).called(1);
+        verify(
+          () => apiClient.postRaw(
+            '${ApiConstants.paymentEntryPath}/ACC-PAY-2026-0002',
+            data: <String, dynamic>{'run_method': 'submit'},
+          ),
+        ).called(1);
+      },
+    );
   });
 }

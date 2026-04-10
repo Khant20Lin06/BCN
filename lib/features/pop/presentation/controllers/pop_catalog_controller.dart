@@ -303,7 +303,8 @@ class PopCatalogController extends StateNotifier<PopCatalogState> {
         itemGroup: item.itemGroup.trim().isEmpty ? entity.itemGroup : item.itemGroup,
         image: item.image ?? entity.image,
         currency: item.currency ?? entity.currency,
-        suggestedRate: item.suggestedRate ?? entity.standardRate ?? entity.valuationRate,
+        suggestedRate:
+            item.suggestedRate ?? entity.valuationRate ?? entity.standardRate,
       );
     });
   }
@@ -721,7 +722,7 @@ class PopCatalogController extends StateNotifier<PopCatalogState> {
       itemGroup: item.itemGroup,
       image: item.image,
       currency: item.currency,
-      suggestedRate: item.standardRate ?? item.valuationRate,
+      suggestedRate: item.valuationRate ?? item.standardRate,
       hasBatchNo: item.hasBatchNo,
       createNewBatch: item.createNewBatch,
       hasSerialNo: item.hasSerialNo,

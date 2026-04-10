@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
@@ -741,13 +742,13 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
       if (rows.isEmpty) {
         return null;
       }
-      final double? standardRate = _toDouble(rows.first['standard_rate']);
-      if (standardRate != null && standardRate > 0) {
-        return standardRate;
-      }
       final double? valuationRate = _toDouble(rows.first['valuation_rate']);
       if (valuationRate != null && valuationRate > 0) {
         return valuationRate;
+      }
+      final double? standardRate = _toDouble(rows.first['standard_rate']);
+      if (standardRate != null && standardRate > 0) {
+        return standardRate;
       }
     } catch (_) {
       return null;
@@ -782,13 +783,13 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
       if (rows.isEmpty) {
         return null;
       }
-      final double? standardRate = _toDouble(rows.first['standard_rate']);
-      if (standardRate != null && standardRate > 0) {
-        return standardRate;
-      }
       final double? valuationRate = _toDouble(rows.first['valuation_rate']);
       if (valuationRate != null && valuationRate > 0) {
         return valuationRate;
+      }
+      final double? standardRate = _toDouble(rows.first['standard_rate']);
+      if (standardRate != null && standardRate > 0) {
+        return standardRate;
       }
     } catch (_) {
       return null;
@@ -911,15 +912,15 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
 
   PurchaseInvoiceItemOption _mapLookupOption(ItemLookupOption option) {
     final double? resolvedRate = (() {
-      final double? standard = option.standardRate;
-      if (standard != null && standard > 0) {
-        return standard;
-      }
       final double? valuation = option.valuationRate;
       if (valuation != null && valuation > 0) {
         return valuation;
       }
-      return option.standardRate ?? option.valuationRate;
+      final double? standard = option.standardRate;
+      if (standard != null && standard > 0) {
+        return standard;
+      }
+      return option.valuationRate ?? option.standardRate;
     })();
     return PurchaseInvoiceItemOption(
       value: option.value,
@@ -1152,6 +1153,142 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     }
   }
 
+  Future<PurchaseInvoicePaymentResult> payPurchaseInvoice({
+    required String purchaseInvoiceId,
+    required String postingDate,
+    required String paymentMode,
+    required String cashBankAccount,
+    required double paidAmount,
+  }) async {
+    final String normalizedInvoiceId = purchaseInvoiceId.trim();
+    final String normalizedPostingDate = postingDate.trim();
+    final String normalizedPaymentMode = paymentMode.trim();
+    final String normalizedCashBankAccount = cashBankAccount.trim();
+
+    if (normalizedInvoiceId.isEmpty) {
+      return const PurchaseInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Purchase Invoice is required.'),
+      );
+    }
+    if (normalizedPostingDate.isEmpty) {
+      return const PurchaseInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Payment date is required.'),
+      );
+    }
+    if (normalizedPaymentMode.isEmpty) {
+      return const PurchaseInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Mode of Payment is required.'),
+      );
+    }
+    if (normalizedCashBankAccount.isEmpty) {
+      return const PurchaseInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Cash/Bank Account is required.'),
+      );
+    }
+    if (paidAmount <= 0) {
+      return const PurchaseInvoicePaymentResult(
+        failure: ValidationFailure(message: 'Paid amount must be greater than zero.'),
+      );
+    }
+
+    try {
+      final Map<String, dynamic> response;
+      try {
+        response = await _apiClient.post(
+          ApiConstants.bcnPurchaseInvoicePayPath,
+          data: <String, dynamic>{
+            'purchase_invoice': normalizedInvoiceId,
+            'posting_date': normalizedPostingDate,
+            'mode_of_payment': normalizedPaymentMode,
+            'cash_bank_account': normalizedCashBankAccount,
+            'paid_amount': paidAmount,
+          },
+        );
+      } catch (error) {
+        if (!_shouldFallbackToPaymentEntryResource(error)) {
+          rethrow;
+        }
+        return _createPaymentEntryViaResource(
+          purchaseInvoiceId: normalizedInvoiceId,
+          postingDate: normalizedPostingDate,
+          paymentMode: normalizedPaymentMode,
+          cashBankAccount: normalizedCashBankAccount,
+          paidAmount: paidAmount,
+        );
+      }
+      try {
+        await loadPurchaseInvoices();
+      } catch (_) {
+        // Keep the payment success even if the follow-up list refresh fails.
+      }
+      return PurchaseInvoicePaymentResult(
+        paymentEntryId: _extractPaymentEntryId(response),
+        message: _extractPaymentSuccessMessage(response),
+      );
+    } catch (error) {
+      return PurchaseInvoicePaymentResult(
+        failure: _toFailure(
+          error,
+          fallbackMessage:
+              'ERPNext could not record payment for this Purchase Invoice. Please review the payment method, cash/bank account, and payable setup.',
+        ),
+      );
+    }
+  }
+
+  Future<PurchaseInvoicePaymentResult> _createPaymentEntryViaResource({
+    required String purchaseInvoiceId,
+    required String postingDate,
+    required String paymentMode,
+    required String cashBankAccount,
+    required double paidAmount,
+  }) async {
+    final Map<String, dynamic> invoice = await _fetchPurchaseInvoiceDoc(
+      purchaseInvoiceId,
+    );
+    final Map<String, dynamic> payload = _buildPaymentEntryPayload(
+      invoice: invoice,
+      postingDate: postingDate,
+      paymentMode: paymentMode,
+      cashBankAccount: cashBankAccount,
+      paidAmount: paidAmount,
+    );
+
+    final Map<String, dynamic> response = await _apiClient.post(
+      ApiConstants.paymentEntryPath,
+      data: payload,
+    );
+    final String paymentEntryId = _extractDocumentName(response);
+    if (paymentEntryId.isEmpty) {
+      throw const ValidationFailure(
+        message: 'ERPNext created Payment Entry without returning a document name.',
+      );
+    }
+
+    await _documentActionService.applyDocAction(
+      resourcePath: ApiConstants.paymentEntryPath,
+      id: paymentEntryId,
+      action: 'submit',
+      fetchDocument: _fetchPaymentEntryDoc,
+      isActionApplied: (Map<String, dynamic> document) {
+        return (_toInt(document['docstatus']) ?? 0) == 1;
+      },
+      verificationFailureMessage:
+          'ERPNext created the Payment Entry but it did not reach Submitted status.',
+    );
+
+    try {
+      await loadPurchaseInvoices();
+    } catch (_) {
+      // Keep the payment success even if the follow-up list refresh fails.
+    }
+
+    return PurchaseInvoicePaymentResult(
+      paymentEntryId: paymentEntryId,
+      message: 'Payment $paymentEntryId recorded successfully.',
+    );
+  }
+
   Future<Failure?> deletePurchaseInvoice(String id) async {
     try {
       await _documentActionService.deleteDocument(
@@ -1332,11 +1469,105 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     return (data['name'] as String? ?? '').trim();
   }
 
+  Future<Map<String, dynamic>> _fetchPaymentEntryDoc(String id) async {
+    final Map<String, dynamic> json = await _apiClient.get(
+      '${ApiConstants.paymentEntryPath}/${Uri.encodeComponent(id)}',
+    );
+    return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> _fetchPurchaseInvoiceDoc(String id) async {
     final Map<String, dynamic> json = await _apiClient.get(
       '${ApiConstants.purchaseInvoicePath}/${Uri.encodeComponent(id)}',
     );
     return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+  }
+
+  Map<String, dynamic> _buildPaymentEntryPayload({
+    required Map<String, dynamic> invoice,
+    required String postingDate,
+    required String paymentMode,
+    required String cashBankAccount,
+    required double paidAmount,
+  }) {
+    final String purchaseInvoiceId = (invoice['name'] as String? ?? '').trim();
+    final String supplier = (invoice['supplier'] as String? ?? '').trim();
+    final String supplierName =
+        (invoice['supplier_name'] as String? ?? '').trim();
+    final String company = (invoice['company'] as String? ?? '').trim();
+    final String payableAccount =
+        (invoice['credit_to'] as String? ?? invoice['payable_account'] as String? ?? '')
+            .trim();
+    final double grandTotal = _toDouble(invoice['grand_total']) ?? 0;
+    final double outstandingAmount =
+        _toDouble(invoice['outstanding_amount']) ?? grandTotal;
+    final double allocatedAmount =
+        paidAmount < outstandingAmount ? paidAmount : outstandingAmount;
+
+    if (purchaseInvoiceId.isEmpty || supplier.isEmpty || company.isEmpty) {
+      throw const ValidationFailure(
+        message:
+            'Purchase Invoice is missing supplier or company data required for Payment Entry.',
+      );
+    }
+    if (payableAccount.isEmpty) {
+      throw const ValidationFailure(
+        message:
+            'Purchase Invoice is missing a payable account. Please review the payable account setup.',
+      );
+    }
+
+    return <String, dynamic>{
+      'doctype': 'Payment Entry',
+      'payment_type': 'Pay',
+      'company': company,
+      'posting_date': postingDate,
+      'mode_of_payment': paymentMode,
+      'party_type': 'Supplier',
+      'party': supplier,
+      'party_name': supplierName.isNotEmpty ? supplierName : supplier,
+      'paid_from': cashBankAccount,
+      'paid_to': payableAccount,
+      'paid_amount': paidAmount,
+      'received_amount': paidAmount,
+      'source_exchange_rate': 1,
+      'target_exchange_rate': 1,
+      'reference_no': 'APP-$purchaseInvoiceId',
+      'reference_date': postingDate,
+      'references': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'reference_doctype': 'Purchase Invoice',
+          'reference_name': purchaseInvoiceId,
+          'due_date': invoice['due_date'],
+          'total_amount': grandTotal,
+          'outstanding_amount': outstandingAmount,
+          'allocated_amount': allocatedAmount,
+        },
+      ],
+    };
+  }
+
+  bool _shouldFallbackToPaymentEntryResource(Object error) {
+    if (error is! DioException) {
+      return false;
+    }
+
+    final int? statusCode = error.response?.statusCode;
+    if (statusCode == 404 || statusCode == 405 || statusCode == 417) {
+      final String payload = <String>[
+        error.message ?? '',
+        _toPayloadText(error.response?.data),
+      ].join(' ').toLowerCase();
+      if (payload.contains('bcn_purchase_invoice_pay') &&
+          (payload.contains('failed to get method') ||
+              payload.contains('not found') ||
+              payload.contains('has no attribute') ||
+              payload.contains('unknown method'))) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   Future<String> _savePurchaseInvoiceWithDeskFallback({
@@ -1428,6 +1659,37 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
       }
     }
     return fallback.trim();
+  }
+
+  String _extractPaymentEntryId(Map<String, dynamic> response) {
+    final dynamic message = response['message'];
+    if (message is Map<String, dynamic>) {
+      return (message['payment_entry'] as String? ?? '').trim();
+    }
+    if (message is Map) {
+      return (message['payment_entry']?.toString() ?? '').trim();
+    }
+    return '';
+  }
+
+  String _extractPaymentSuccessMessage(Map<String, dynamic> response) {
+    final dynamic message = response['message'];
+    if (message is String) {
+      return message.trim();
+    }
+    if (message is Map<String, dynamic>) {
+      final String nested = (message['message'] as String? ?? '').trim();
+      if (nested.isNotEmpty) {
+        return nested;
+      }
+    }
+    if (message is Map) {
+      final String nested = (message['message']?.toString() ?? '').trim();
+      if (nested.isNotEmpty) {
+        return nested;
+      }
+    }
+    return '';
   }
 
   @override
@@ -1578,6 +1840,20 @@ class PurchaseInvoiceCreateResult {
   final String invoiceId;
 }
 
+class PurchaseInvoicePaymentResult {
+  const PurchaseInvoicePaymentResult({
+    this.failure,
+    this.paymentEntryId = '',
+    this.message = '',
+  });
+
+  final Failure? failure;
+  final String paymentEntryId;
+  final String message;
+
+  bool get isSuccess => failure == null;
+}
+
 class PurchaseInvoiceItemOption {
   const PurchaseInvoiceItemOption({
     required this.value,
@@ -1692,6 +1968,7 @@ PurchaseInvoiceEntity _mapPurchaseInvoice(Map<String, dynamic> data) {
   final double grandTotal = _toDouble(data['grand_total']) ?? 0;
   final double? paymentAmount =
       _toDouble(data['paid_amount']) ?? (isPaid ? grandTotal : null);
+  final double? outstandingAmount = _toDouble(data['outstanding_amount']);
 
   return PurchaseInvoiceEntity(
     id: (data['name'] as String? ?? '').trim(),
@@ -1704,6 +1981,7 @@ PurchaseInvoiceEntity _mapPurchaseInvoice(Map<String, dynamic> data) {
     paymentMode: (data['mode_of_payment'] as String? ?? '').trim(),
     cashBankAccount: (data['cash_bank_account'] as String? ?? '').trim(),
     paymentAmount: paymentAmount,
+    outstandingAmount: outstandingAmount,
     status: (data['status'] as String? ?? '').trim(),
     docStatus: _toInt(data['docstatus']) ?? 0,
     isReturn: _toInt(data['is_return']) == 1,
@@ -1731,6 +2009,20 @@ DateTime? _toDate(dynamic value) {
   }
   return DateTime.tryParse(normalized) ??
       DateTime.tryParse(normalized.replaceFirst(' ', 'T'));
+}
+
+String _toPayloadText(dynamic value) {
+  if (value == null) {
+    return '';
+  }
+  if (value is String) {
+    return value;
+  }
+  try {
+    return jsonEncode(value);
+  } catch (_) {
+    return value.toString();
+  }
 }
 
 double? _toDouble(dynamic value) {

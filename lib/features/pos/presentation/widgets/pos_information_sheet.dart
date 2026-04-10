@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../customers/presentation/controllers/customers_controller.dart';
@@ -69,8 +70,8 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
     );
     _dateController = TextEditingController(
       text: widget.initialDraft.date.trim().isEmpty
-          ? _formatDate(_selectedDate)
-          : widget.initialDraft.date.trim(),
+          ? AppDateFormat.formatDisplayDate(_selectedDate)
+          : _displayDate(widget.initialDraft.date),
     );
     unawaited(_bootstrapLookups());
   }
@@ -542,15 +543,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
   }
 
   DateTime _parseStoredDate(String value) {
-    final String normalized = value.trim();
-    if (normalized.isEmpty) {
-      return DateTime.now();
-    }
-    try {
-      return DateTime.parse(normalized);
-    } catch (_) {
-      return DateTime.now();
-    }
+    return AppDateFormat.parseFlexibleDate(value.trim()) ?? DateTime.now();
   }
 
   Future<void> _pickDate() async {
@@ -566,7 +559,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
     }
     setState(() {
       _selectedDate = picked;
-      _dateController.text = _formatDate(picked);
+      _dateController.text = AppDateFormat.formatDisplayDate(picked);
     });
   }
 
@@ -583,7 +576,10 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
       priceList: _priceListController.text.trim(),
       email: _emailController.text.trim(),
       phoneNumber: _phoneNumberController.text.trim(),
-      date: _dateController.text.trim(),
+      date: AppDateFormat.toServerDateString(
+        _dateController.text.trim(),
+        fallback: AppDateFormat.formatServerDate(_selectedDate),
+      ),
     );
     setState(() => _submitting = true);
     try {
@@ -622,11 +618,12 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
     return null;
   }
 
-  String _formatDate(DateTime value) {
-    final String year = value.year.toString().padLeft(4, '0');
-    final String month = value.month.toString().padLeft(2, '0');
-    final String day = value.day.toString().padLeft(2, '0');
-    return '$year-$month-$day';
+  String _displayDate(String raw) {
+    final DateTime? parsed = AppDateFormat.parseFlexibleDate(raw.trim());
+    if (parsed == null) {
+      return raw.trim();
+    }
+    return AppDateFormat.formatDisplayDate(parsed);
   }
 
   bool get _formBusy =>

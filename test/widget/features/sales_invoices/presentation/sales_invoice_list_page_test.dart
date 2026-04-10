@@ -147,8 +147,11 @@ class _TestSalesInvoicesListController extends SalesInvoicesController {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  SalesInvoiceEntity buildInvoice() {
-    return const SalesInvoiceEntity(
+  SalesInvoiceEntity buildInvoice({
+    double? outstandingAmount,
+    String status = 'Submitted',
+  }) {
+    return SalesInvoiceEntity(
       id: 'ACC-SINV-2026-0001',
       docstatus: 1,
       customer: 'Walk In',
@@ -160,10 +163,11 @@ void main() {
       isPos: true,
       paymentMode: 'Cash',
       paymentAmount: 3500,
+      outstandingAmount: outstandingAmount,
       grandTotal: 3500,
-      status: 'Submitted',
+      status: status,
       isReturn: false,
-      items: <SalesInvoiceLineEntity>[
+      items: const <SalesInvoiceLineEntity>[
         SalesInvoiceLineEntity(
           itemCode: 'ITEM-001',
           qty: 1,
@@ -248,5 +252,55 @@ void main() {
 
     expect(find.text('POS Route'), findsOneWidget);
     expect(capturedReturnAgainstInvoiceId, 'ACC-SINV-2026-0001');
+  });
+
+  testWidgets('payment action appears for submitted invoice with outstanding amount', (
+    WidgetTester tester,
+  ) async {
+    final _TestSalesInvoicesListController controller =
+        _TestSalesInvoicesListController(invoices: <SalesInvoiceEntity>[
+      buildInvoice(outstandingAmount: 1200, status: 'Overdue'),
+    ]);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          authControllerProvider.overrideWith(
+            (Ref ref) => _TestAuthController(
+              ref: ref,
+              seededSession: buildSession(
+                username: 'cashier@example.com',
+                roles: const <String>['BCN Eazy POS Cashier'],
+                permissions: <String, PermissionFlags>{
+                  AppModule.salesInvoices.key: fullCrudPermission,
+                },
+              ),
+            ),
+          ),
+          salesInvoicesControllerProvider.overrideWith((Ref ref) => controller),
+          frappeRealtimeServiceProvider.overrideWith(
+            (Ref ref) => _FakeFrappeRealtimeService(),
+          ),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: <Widget>[
+                SalesInvoiceListPage(),
+                AppMessageOverlay(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Payment'), findsOneWidget);
   });
 }

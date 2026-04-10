@@ -9,6 +9,7 @@ import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/purchase_invoice_entity.dart';
 import '../controllers/purchase_invoices_controller.dart';
+import '../widgets/purchase_invoice_payment_sheet.dart';
 
 class PurchaseInvoiceDetailPage extends ConsumerWidget {
   const PurchaseInvoiceDetailPage({super.key, required this.purchaseInvoiceId});
@@ -91,6 +92,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
             canDelete && purchaseInvoice.canDeleteDirectly;
         final bool canCreateReturnInvoice =
             canReturn && purchaseInvoice.canCreateReturn;
+        final bool canPayInvoice = canCreate && purchaseInvoice.canPayNow;
         return Column(
           children: <Widget>[
             Padding(
@@ -227,6 +229,14 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                       value:
                           '${purchaseInvoice.currency.isEmpty ? '' : '${purchaseInvoice.currency} '}${NumberDisplay.amount(purchaseInvoice.grandTotal)}',
                     ),
+                    if (purchaseInvoice.resolvedOutstandingAmount > 0) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ReadOnlyField(
+                        label: 'Outstanding Amount',
+                        value:
+                            '${purchaseInvoice.currency.isEmpty ? '' : '${purchaseInvoice.currency} '}${NumberDisplay.amount(purchaseInvoice.resolvedOutstandingAmount)}',
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     _ReadOnlyField(
                       label: 'Creation',
@@ -331,6 +341,18 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                               _confirmCancel(context, ref, purchaseInvoice),
                           icon: const Icon(Icons.undo_rounded),
                           label: const Text('Cancel Purchase Invoice'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (canPayInvoice) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () =>
+                              _openPaymentSheet(context, ref, purchaseInvoice),
+                          icon: const Icon(Icons.payments_outlined),
+                          label: const Text('Payment'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -532,6 +554,24 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
       );
     } else {
       context.showAppFailure(failure);
+    }
+  }
+
+  Future<void> _openPaymentSheet(
+    BuildContext context,
+    WidgetRef ref,
+    PurchaseInvoiceEntity purchaseInvoice,
+  ) async {
+    final bool? paid = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (BuildContext context) => PurchaseInvoicePaymentSheet(
+        purchaseInvoice: purchaseInvoice,
+      ),
+    );
+    if (paid == true) {
+      ref.invalidate(purchaseInvoiceDetailProvider(purchaseInvoice.id));
     }
   }
 

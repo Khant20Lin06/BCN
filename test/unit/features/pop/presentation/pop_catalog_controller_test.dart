@@ -87,6 +87,38 @@ void main() {
     expect(query.search, isNull);
   });
 
+  test('loadInitial prefers valuation rate over standard rate for suggested price', () async {
+    when(() => getItemsUseCase.execute(any())).thenAnswer(
+      (_) async => Right<Failure, Paginated<ItemEntity>>(
+        Paginated<ItemEntity>(
+          items: <ItemEntity>[
+            _buildItem(
+              id: 'ITEM-001',
+              itemCode: 'IT-677',
+              itemName: 'Wireless mouse',
+              valuationRate: 3200,
+              standardRate: 4500,
+            ),
+          ],
+          hasMore: false,
+          nextOffset: 1,
+        ),
+      ),
+    );
+
+    final PopCatalogController controller = PopCatalogController(
+      apiClient: apiClient,
+      getItemsUseCase: getItemsUseCase,
+      getItemDetailUseCase: getItemDetailUseCase,
+      getItemGroupsUseCase: getItemGroupsUseCase,
+    );
+
+    await controller.loadInitial();
+
+    expect(controller.state.items, hasLength(1));
+    expect(controller.state.items.first.suggestedRate, 3200);
+  });
+
   test('loadNextPage appends next item page from item list API', () async {
     when(() => getItemsUseCase.execute(any())).thenAnswer(
       (_) async => Right<Failure, Paginated<ItemEntity>>(
@@ -614,6 +646,38 @@ void main() {
     expect(item.createNewBatch, isTrue);
     expect(item.hasExpiryDate, isTrue);
   });
+
+  test('prepareItemForAdd prefers valuation rate over standard rate', () async {
+    when(() => getItemDetailUseCase.execute('ITEM-001')).thenAnswer(
+      (_) async => Right<Failure, ItemEntity>(
+        _buildItem(
+          id: 'ITEM-001',
+          itemCode: 'IT-677',
+          itemName: 'Wireless mouse',
+          valuationRate: 3200,
+          standardRate: 4500,
+        ),
+      ),
+    );
+
+    final PopCatalogController controller = PopCatalogController(
+      apiClient: apiClient,
+      getItemsUseCase: getItemsUseCase,
+      getItemDetailUseCase: getItemDetailUseCase,
+      getItemGroupsUseCase: getItemGroupsUseCase,
+    );
+
+    final item = await controller.prepareItemForAdd(
+      const PopCatalogItem(
+        id: 'ITEM-001',
+        label: 'Wireless mouse',
+        itemCode: 'IT-677',
+        stockUom: 'Unit',
+      ),
+    );
+
+    expect(item.suggestedRate, 3200);
+  });
 }
 
 ItemEntity _buildItem({
@@ -628,6 +692,8 @@ ItemEntity _buildItem({
   bool createNewBatch = false,
   bool hasSerialNo = false,
   bool hasExpiryDate = false,
+  double valuationRate = 0,
+  double standardRate = 0,
 }) {
   return ItemEntity(
     id: id,
@@ -647,8 +713,8 @@ ItemEntity _buildItem({
     createNewBatch: createNewBatch,
     hasSerialNo: hasSerialNo,
     hasExpiryDate: hasExpiryDate,
-    valuationRate: 0,
-    standardRate: 0,
+    valuationRate: valuationRate,
+    standardRate: standardRate,
     modified: DateTime(2026, 4, 3),
   );
 }

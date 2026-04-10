@@ -7,6 +7,8 @@ class ApiConstants {
       '/api/method/frappe.auth.get_logged_user';
   static const String bcnGetUserRolesPath = '/api/method/bcn_get_user_roles';
   static const String bcnIsUserInRolePath = '/api/method/bcn_is_user_in_role';
+  static const String bcnPurchaseInvoicePayPath =
+      '/api/method/bcn_purchase_invoice_pay';
   static const String forgotPasswordPath =
       '/api/method/frappe.core.doctype.user.user.reset_password';
   static const String itemPath = '/api/resource/Item';
@@ -21,6 +23,7 @@ class ApiConstants {
   static const String brandPath = '/api/resource/Brand';
   static const String posProfilePath = '/api/resource/POS Profile';
   static const String purchaseInvoicePath = '/api/resource/Purchase Invoice';
+  static const String paymentEntryPath = '/api/resource/Payment Entry';
   static const String salesInvoicePath = '/api/resource/Sales Invoice';
   static const String priceListPath = '/api/resource/Price List';
   static const String currencyPath = '/api/resource/Currency';
@@ -202,6 +205,7 @@ class ApiConstants {
     'mode_of_payment',
     'cash_bank_account',
     'paid_amount',
+    'outstanding_amount',
     'grand_total',
     'status',
     'docstatus',
@@ -225,13 +229,18 @@ class ApiConstants {
     'name',
     'docstatus',
     'customer',
+    'company',
     'posting_date',
+    'due_date',
     'currency',
     'selling_price_list',
     'set_warehouse',
     'update_stock',
     'is_pos',
+    'mode_of_payment',
+    'cash_bank_account',
     'paid_amount',
+    'outstanding_amount',
     'grand_total',
     'status',
     'is_return',

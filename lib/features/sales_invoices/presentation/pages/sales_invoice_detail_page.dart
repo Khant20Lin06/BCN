@@ -12,6 +12,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/sales_invoices_controller.dart';
 import '../utils/sales_invoice_print_actions.dart';
+import '../widgets/sales_invoice_payment_sheet.dart';
 
 class SalesInvoiceDetailPage extends ConsumerStatefulWidget {
   const SalesInvoiceDetailPage({super.key, required this.salesInvoiceId});
@@ -149,6 +150,7 @@ class _SalesInvoiceDetailPageState
         ),
       ),
       data: (SalesInvoiceEntity invoice) {
+        final bool canPayInvoice = canCreate && invoice.canPayNow;
         return Column(
           children: <Widget>[
             Padding(
@@ -233,6 +235,11 @@ class _SalesInvoiceDetailPageState
                       value: _formatDate(invoice.postingDate),
                     ),
                     const SizedBox(height: 14),
+                    _ReadOnlyField(
+                      label: 'Due Date',
+                      value: _formatDate(invoice.dueDate),
+                    ),
+                    const SizedBox(height: 14),
                     _ReadOnlyField(label: 'Currency', value: invoice.currency),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
@@ -256,6 +263,11 @@ class _SalesInvoiceDetailPageState
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
+                      label: 'Cash/Bank Account',
+                      value: invoice.cashBankAccount,
+                    ),
+                    const SizedBox(height: 14),
+                    _ReadOnlyField(
                       label: 'Return (Credit Note)',
                       value: invoice.isReturn ? 'Yes' : 'No',
                     ),
@@ -273,6 +285,14 @@ class _SalesInvoiceDetailPageState
                           ? '-'
                           : NumberDisplay.amount(invoice.paymentAmount),
                     ),
+                    if (invoice.resolvedOutstandingAmount > 0) ...<Widget>[
+                      const SizedBox(height: 14),
+                      _ReadOnlyField(
+                        label: 'Outstanding Amount',
+                        value:
+                            '${invoice.currency.trim().isEmpty ? '' : '${invoice.currency} '}${NumberDisplay.amount(invoice.resolvedOutstandingAmount)}',
+                      ),
+                    ],
                     if (invoice.amendedFrom.trim().isNotEmpty) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
@@ -332,6 +352,18 @@ class _SalesInvoiceDetailPageState
                               _confirmCancel(context, ref, invoice),
                           icon: const Icon(Icons.undo_rounded),
                           label: const Text('Cancel Sales Invoice'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (canPayInvoice) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () =>
+                              _openPaymentSheet(context, ref, invoice),
+                          icon: const Icon(Icons.payments_outlined),
+                          label: const Text('Payment'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -541,6 +573,23 @@ class _SalesInvoiceDetailPageState
       );
     } else {
       context.showAppFailure(failure);
+    }
+  }
+
+  Future<void> _openPaymentSheet(
+    BuildContext context,
+    WidgetRef ref,
+    SalesInvoiceEntity invoice,
+  ) async {
+    final bool? paid = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (BuildContext context) =>
+          SalesInvoicePaymentSheet(salesInvoice: invoice),
+    );
+    if (paid == true) {
+      ref.invalidate(salesInvoiceDetailProvider(invoice.id));
     }
   }
 

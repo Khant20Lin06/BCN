@@ -136,6 +136,7 @@ class _TestSalesInvoicesController extends SalesInvoicesController {
   int detailLoads = 0;
   int submitCalls = 0;
   int cancelCalls = 0;
+  int payCalls = 0;
   int loadSalesInvoicesCalls = 0;
 
   @override
@@ -159,14 +160,18 @@ class _TestSalesInvoicesController extends SalesInvoicesController {
       id: _currentInvoice.id,
       docstatus: 1,
       customer: _currentInvoice.customer,
+      company: _currentInvoice.company,
       postingDate: _currentInvoice.postingDate,
+      dueDate: _currentInvoice.dueDate,
       currency: _currentInvoice.currency,
       priceList: _currentInvoice.priceList,
       sourceWarehouse: _currentInvoice.sourceWarehouse,
       updateStock: _currentInvoice.updateStock,
       isPos: _currentInvoice.isPos,
       paymentMode: _currentInvoice.paymentMode,
+      cashBankAccount: _currentInvoice.cashBankAccount,
       paymentAmount: _currentInvoice.paymentAmount,
+      outstandingAmount: _currentInvoice.outstandingAmount,
       grandTotal: _currentInvoice.grandTotal,
       status: 'Submitted',
       isReturn: _currentInvoice.isReturn,
@@ -189,14 +194,18 @@ class _TestSalesInvoicesController extends SalesInvoicesController {
       id: _currentInvoice.id,
       docstatus: 2,
       customer: _currentInvoice.customer,
+      company: _currentInvoice.company,
       postingDate: _currentInvoice.postingDate,
+      dueDate: _currentInvoice.dueDate,
       currency: _currentInvoice.currency,
       priceList: _currentInvoice.priceList,
       sourceWarehouse: _currentInvoice.sourceWarehouse,
       updateStock: _currentInvoice.updateStock,
       isPos: _currentInvoice.isPos,
       paymentMode: _currentInvoice.paymentMode,
+      cashBankAccount: _currentInvoice.cashBankAccount,
       paymentAmount: _currentInvoice.paymentAmount,
+      outstandingAmount: _currentInvoice.outstandingAmount,
       grandTotal: _currentInvoice.grandTotal,
       status: 'Cancelled',
       isReturn: _currentInvoice.isReturn,
@@ -207,6 +216,30 @@ class _TestSalesInvoicesController extends SalesInvoicesController {
       modified: _currentInvoice.modified,
     );
     return null;
+  }
+
+  @override
+  Future<List<String>> fetchModeOfPaymentOptions() async {
+    return const <String>['Cash', 'KBZ Pay'];
+  }
+
+  @override
+  Future<List<String>> fetchCashBankAccountOptions() async {
+    return const <String>['Cash - BT', 'KBZ Pay - BT'];
+  }
+
+  @override
+  Future<SalesInvoicePaymentResult> paySalesInvoice({
+    required String salesInvoiceId,
+    required String postingDate,
+    required String paymentMode,
+    required String cashBankAccount,
+    required double paidAmount,
+  }) async {
+    payCalls += 1;
+    return const SalesInvoicePaymentResult(
+      paymentEntryId: 'ACC-PAY-2026-0001',
+    );
   }
 }
 
@@ -249,12 +282,15 @@ void main() {
   SalesInvoiceEntity buildInvoice({
     required int docstatus,
     required String status,
+    double? outstandingAmount,
   }) {
     return SalesInvoiceEntity(
       id: 'ACC-SINV-2026-0001',
       docstatus: docstatus,
       customer: 'Walk In',
+      company: 'BCN Trading',
       postingDate: DateTime(2026, 3, 28),
+      dueDate: DateTime(2026, 4, 10),
       currency: 'MMK',
       priceList: 'Standard Selling',
       sourceWarehouse: 'Stores - BT',
@@ -262,6 +298,8 @@ void main() {
       isPos: true,
       paymentMode: 'Cash',
       paymentAmount: 3500,
+      cashBankAccount: 'Cash - BT',
+      outstandingAmount: outstandingAmount,
       grandTotal: 3500,
       status: status,
       isReturn: false,
@@ -493,6 +531,28 @@ void main() {
 
       expect(find.text('POS Route'), findsOneWidget);
       expect(capturedReturnAgainstInvoiceId, 'ACC-SINV-2026-0001');
+    });
+
+    testWidgets('payment action opens payment sheet for overdue invoice', (
+      WidgetTester tester,
+    ) async {
+      final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
+        invoice: buildInvoice(
+          docstatus: 1,
+          status: 'Overdue',
+          outstandingAmount: 1200,
+        ),
+      );
+
+      await pumpDetail(tester, salesController: controller);
+
+      await tester.ensureVisible(find.text('Payment'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Payment'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Process To Payment'), findsOneWidget);
+      expect(find.text('Sales Invoice'), findsOneWidget);
     });
   });
 }

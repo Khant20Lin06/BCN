@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:frappe_mobile_item_app/core/error/failure.dart';
 import 'package:frappe_mobile_item_app/core/permissions/permission_flags.dart';
+import 'package:frappe_mobile_item_app/core/utils/app_date_format.dart';
 import 'package:frappe_mobile_item_app/core/utils/either.dart';
 import 'package:frappe_mobile_item_app/features/auth/domain/entities/login_input.dart';
 import 'package:frappe_mobile_item_app/features/auth/domain/entities/session_entity.dart';
@@ -128,6 +129,7 @@ void main() {
   late _MockPosProfilesController posProfilesController;
 
   setUp(() {
+    AppDateFormat.updateDisplayFormat('dd/mm/yyyy');
     salesInvoicesController = _MockSalesInvoicesController();
     customersController = _MockCustomersController();
     posProfilesController = _MockPosProfilesController();
@@ -167,6 +169,10 @@ void main() {
         disabled: false,
       ),
     );
+  });
+
+  tearDown(() {
+    AppDateFormat.reset();
   });
 
   testWidgets('disables submit button while POS checkout info is saving', (
@@ -216,6 +222,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
+    expect(find.text('07/04/2026'), findsOneWidget);
+
     final Finder submitButton = find.byKey(
       const ValueKey<String>('pos-info-submit-button'),
     );
@@ -224,6 +232,7 @@ void main() {
     await tester.pump();
 
     expect(draftController.saveInfoCallCount, 1);
+    expect(draftController.state.date, '2026-04-07');
 
     saveCompleter.complete();
     await tester.pumpAndSettle();

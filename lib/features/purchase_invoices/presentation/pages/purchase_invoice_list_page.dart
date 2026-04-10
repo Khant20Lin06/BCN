@@ -13,6 +13,7 @@ import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/purchase_invoice_entity.dart';
 import '../controllers/purchase_invoices_controller.dart';
 import '../state/purchase_invoices_state.dart';
+import '../widgets/purchase_invoice_payment_sheet.dart';
 
 class PurchaseInvoiceListPage extends ConsumerStatefulWidget {
   const PurchaseInvoiceListPage({super.key});
@@ -289,6 +290,7 @@ class _PurchaseInvoiceListPageState
                         canAmend:
                             canCreate && canAmend && invoice.isCancelled,
                         canReturn: canCreate && invoice.canCreateReturn,
+                        canPay: canCreate && invoice.canPayNow,
                         onTap: canRead
                             ? () => context.push(
                                 '/purchase-invoices/${Uri.encodeComponent(invoice.id)}',
@@ -383,12 +385,31 @@ class _PurchaseInvoiceListPageState
           );
         }
         return;
+      case 'payment':
+        if (canCreate && purchaseInvoice.canPayNow) {
+          await _openPaymentSheet(context, purchaseInvoice);
+        }
+        return;
       case 'delete':
         if (canDelete && purchaseInvoice.canDeleteDirectly) {
           await _confirmDelete(context, purchaseInvoice);
         }
         return;
     }
+  }
+
+  Future<void> _openPaymentSheet(
+    BuildContext context,
+    PurchaseInvoiceEntity purchaseInvoice,
+  ) async {
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (BuildContext context) => PurchaseInvoicePaymentSheet(
+        purchaseInvoice: purchaseInvoice,
+      ),
+    );
   }
 
   Future<void> _confirmDelete(
@@ -567,6 +588,7 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
     required this.canCancel,
     required this.canAmend,
     required this.canReturn,
+    required this.canPay,
     required this.onAction,
     this.onTap,
   });
@@ -579,6 +601,7 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
   final bool canCancel;
   final bool canAmend;
   final bool canReturn;
+  final bool canPay;
   final VoidCallback? onTap;
   final ValueChanged<String> onAction;
 
@@ -659,6 +682,11 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
                       const PopupMenuItem<String>(
                         value: 'return',
                         child: Text('Return'),
+                      ),
+                    if (canPay)
+                      const PopupMenuItem<String>(
+                        value: 'payment',
+                        child: Text('Payment'),
                       ),
                     if (canDelete)
                       const PopupMenuItem<String>(

@@ -57,7 +57,7 @@ class SystemSettingsRemoteDataSource {
       _dateFormatCache = _TimedCacheEntry<String>(format);
       return format;
     } catch (_) {
-      return 'yyyy-mm-dd';
+      return 'dd/mm/yyyy';
     }
   }
 
@@ -78,7 +78,7 @@ class SystemSettingsRemoteDataSource {
   String _normalizeDateFormat(dynamic rawValue) {
     final String normalized = (rawValue ?? '').toString().trim();
     if (normalized.isEmpty) {
-      return 'yyyy-mm-dd';
+      return 'dd/mm/yyyy';
     }
     return normalized;
   }

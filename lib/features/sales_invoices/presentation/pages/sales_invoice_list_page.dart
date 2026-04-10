@@ -15,6 +15,7 @@ import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/sales_invoices_controller.dart';
 import '../state/sales_invoices_state.dart';
 import '../utils/sales_invoice_print_actions.dart';
+import '../widgets/sales_invoice_payment_sheet.dart';
 
 class SalesInvoiceListPage extends ConsumerStatefulWidget {
   const SalesInvoiceListPage({super.key});
@@ -294,6 +295,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
                             canCreate && invoice.canCreateReturn,
                         canAmend:
                             canCreate && canAmend && invoice.isCancelled,
+                        canPay: canCreate && invoice.canPayNow,
                         canPrint: canPrint,
                         onTap: canRead
                             ? () => context.push(
@@ -394,6 +396,11 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
           );
         }
         return;
+      case 'payment':
+        if (canCreate && invoice.canPayNow) {
+          await _openPaymentSheet(context, invoice);
+        }
+        return;
       case 'print':
         if (canPrint) {
           await _printInvoice(context, invoice.id);
@@ -454,6 +461,19 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     } else {
       context.showAppFailure(failure);
     }
+  }
+
+  Future<void> _openPaymentSheet(
+    BuildContext context,
+    SalesInvoiceEntity invoice,
+  ) async {
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (BuildContext context) =>
+          SalesInvoicePaymentSheet(salesInvoice: invoice),
+    );
   }
 
   Future<void> _printInvoice(BuildContext context, String salesInvoiceId) {
@@ -601,6 +621,7 @@ class _SalesInvoiceListRow extends StatelessWidget {
     required this.canCancel,
     required this.canReturn,
     required this.canAmend,
+    required this.canPay,
     required this.canPrint,
     required this.onAction,
     this.onTap,
@@ -614,6 +635,7 @@ class _SalesInvoiceListRow extends StatelessWidget {
   final bool canCancel;
   final bool canReturn;
   final bool canAmend;
+  final bool canPay;
   final bool canPrint;
   final VoidCallback? onTap;
   final ValueChanged<String> onAction;
@@ -698,6 +720,7 @@ class _SalesInvoiceListRow extends StatelessWidget {
                 canCancel: canCancel,
                 canReturn: canReturn,
                 canAmend: canAmend,
+                canPay: canPay,
                 canPrint: canPrint,
                 onAction: onAction,
               ),
@@ -718,6 +741,7 @@ class _SalesInvoiceActionButton extends StatelessWidget {
     required this.canCancel,
     required this.canReturn,
     required this.canAmend,
+    required this.canPay,
     required this.canPrint,
     required this.onAction,
   });
@@ -729,6 +753,7 @@ class _SalesInvoiceActionButton extends StatelessWidget {
   final bool canCancel;
   final bool canReturn;
   final bool canAmend;
+  final bool canPay;
   final bool canPrint;
   final ValueChanged<String> onAction;
 
@@ -758,6 +783,11 @@ class _SalesInvoiceActionButton extends StatelessWidget {
     if (canReturn) {
       entries.add(
         const PopupMenuItem<String>(value: 'return', child: Text('Return')),
+      );
+    }
+    if (canPay) {
+      entries.add(
+        const PopupMenuItem<String>(value: 'payment', child: Text('Payment')),
       );
     }
     if (canPrint) {

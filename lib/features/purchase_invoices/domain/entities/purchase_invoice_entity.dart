@@ -10,6 +10,7 @@ class PurchaseInvoiceEntity {
     required this.paymentMode,
     required this.cashBankAccount,
     required this.paymentAmount,
+    this.outstandingAmount,
     required this.status,
     required this.docStatus,
     required this.isReturn,
@@ -33,6 +34,7 @@ class PurchaseInvoiceEntity {
   final String paymentMode;
   final String cashBankAccount;
   final double? paymentAmount;
+  final double? outstandingAmount;
   final String status;
   final int docStatus;
   final bool isReturn;
@@ -52,6 +54,31 @@ class PurchaseInvoiceEntity {
   bool get hasDebitNoteIssued =>
       status.trim().toLowerCase().contains('debit note issued');
   bool get canCreateReturn => isSubmitted && !isReturn && !hasDebitNoteIssued;
+  double get resolvedOutstandingAmount {
+    final double? explicitOutstanding = outstandingAmount;
+    if (explicitOutstanding != null) {
+      return explicitOutstanding < 0 ? 0 : explicitOutstanding;
+    }
+    if (isPaid) {
+      return 0;
+    }
+    final double inferredOutstanding = grandTotal - (paymentAmount ?? 0);
+    return inferredOutstanding > 0 ? inferredOutstanding : 0;
+  }
+
+  bool get canPayNow {
+    if (!isSubmitted || isReturn) {
+      return false;
+    }
+    final String normalizedStatus = statusLabel.toLowerCase();
+    final bool paymentPendingStatus =
+        normalizedStatus.contains('overdue') ||
+        normalizedStatus.contains('unpaid') ||
+        normalizedStatus.contains('outstanding') ||
+        normalizedStatus.contains('partly paid') ||
+        normalizedStatus.contains('partially paid');
+    return resolvedOutstandingAmount > 0 && (paymentPendingStatus || !isPaid);
+  }
 
   String get statusLabel {
     final String normalized = status.trim();
