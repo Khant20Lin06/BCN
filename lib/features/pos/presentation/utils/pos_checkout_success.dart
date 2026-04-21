@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../sales_invoices/presentation/controllers/print_action_coordinator.dart';
 import '../../../sales_invoices/presentation/utils/sales_invoice_print_actions.dart';
 
 Future<void> showSalesInvoiceSuccessAndReturnToPos(
@@ -11,6 +14,16 @@ Future<void> showSalesInvoiceSuccessAndReturnToPos(
   bool closeCurrentSheet = false,
 }) async {
   final GoRouter router = GoRouter.of(context);
+  final Future<void> preparePrintSetup = ref
+      .read(printActionCoordinatorProvider)
+      .prepareSavedSetupForId(context, salesInvoiceId: invoiceId);
+  await Future.any(<Future<void>>[
+    preparePrintSetup,
+    Future<void>.delayed(const Duration(milliseconds: 450)),
+  ]);
+  if (!context.mounted) {
+    return;
+  }
   final bool shouldPrint =
       await showDialog<bool>(
         context: context,

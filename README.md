@@ -40,6 +40,10 @@ GitHub Actions runs:
 
 Workflow file:
 - [.github/workflows/flutter_ci.yml](c:/Users/Admin/OneDrive/Desktop/Project/mobile%20pos/.github/workflows/flutter_ci.yml)
+- [.github/workflows/flutter_apk_build.yml](c:/Users/Admin/OneDrive/Desktop/Project/mobile%20pos/.github/workflows/flutter_apk_build.yml)
+
+APK build setup guide:
+- [docs/github-actions-apk-build.md](c:/Users/Admin/OneDrive/Desktop/Project/mobile%20pos/docs/github-actions-apk-build.md)
 
 ## Core Workflows
 

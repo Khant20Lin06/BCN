@@ -147,6 +147,7 @@ class RoleNavigationPolicy {
         AppNavigationConfig.expenseEntriesDrawerItem.copyWith(
           label: isCashier ? 'Expenses' : 'Expense Entries',
         ),
+      AppNavigationConfig.printerSetupDrawerItem,
       AppNavigationConfig.themeStudioDrawerItem,
       if (_canRead(session, AppModule.reports))
         ...AppNavigationConfig.reportDrawerItems,

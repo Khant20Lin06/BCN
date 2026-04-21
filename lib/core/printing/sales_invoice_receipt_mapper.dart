@@ -38,23 +38,26 @@ class SalesInvoiceReceiptMapper {
     final List<AppReceiptItemRow> items = invoice.items
         .map((SalesInvoiceLineEntity line) {
           final double lineRate = line.rate ?? 0;
-          final List<String> detailLines = <String>[
-            if (line.uom.trim().isNotEmpty) 'UOM: ${line.uom.trim()}',
-            if (line.batchNo.trim().isNotEmpty) 'Batch: ${line.batchNo.trim()}',
+          final String normalizedUom = line.uom.trim();
+          final List<String> trackingDetails = <String>[
+            if (line.batchNo.trim().isNotEmpty) 'Batch ${line.batchNo.trim()}',
             if (line.serialNo.trim().isNotEmpty)
-              'Serial: ${line.serialNo.trim()}',
+              'Serial ${line.serialNo.trim()}',
+          ];
+          final List<String> detailLines = <String>[
+            if (trackingDetails.isNotEmpty) trackingDetails.join(' | '),
             if (line.expiryDate != null)
-              'Expiry: ${AppDateFormat.formatDisplayDate(line.expiryDate)}',
-            if (line.warehouse.trim().isNotEmpty)
-              'Warehouse: ${line.warehouse.trim()}',
+              'Expiry ${AppDateFormat.formatDisplayDate(line.expiryDate)}',
           ];
 
           return AppReceiptItemRow(
             title: _orDash(line.itemCode),
             subtitle: lineRate > 0
-                ? 'Unit Price: ${_formatMoney(invoice.currency, lineRate)}'
+                ? 'Unit ${_formatMoney(invoice.currency, lineRate)}'
                 : null,
-            quantityLabel: 'Qty ${NumberDisplay.decimal(line.qty)}',
+            quantityLabel: normalizedUom.isEmpty
+                ? 'Qty ${NumberDisplay.decimal(line.qty)}'
+                : 'Qty ${NumberDisplay.decimal(line.qty)} $normalizedUom',
             amountLabel: _formatMoney(invoice.currency, line.qty * lineRate),
             detailLines: detailLines,
           );

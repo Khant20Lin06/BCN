@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 
 import '../printing/thermal_printer_config.dart';
+import '../printing/printer_interface.dart';
 import '../printing/usb_printer_config.dart';
 import '../../app/theme/theme_customization.dart';
 import '../permissions/permission_flags.dart';
@@ -24,6 +25,10 @@ class SecureStorageService {
   static const String _preferredThermalPrintFormatKey =
       'preferred_thermal_print_format';
   static const String _preferredUsbPrinterKey = 'preferred_usb_printer';
+  static const String _preferredUsbPrintFormatKey =
+      'preferred_usb_print_format';
+  static const String _preferredPrinterInterfaceKey =
+      'preferred_printer_interface';
   static const String _preferredDateFormatKey = 'preferred_date_format';
   static const String _preferredAvailableBatchDateKey =
       'preferred_available_batch_date';
@@ -216,6 +221,46 @@ class SecureStorageService {
 
   Future<void> clearPreferredUsbPrinter() async {
     await _storage.delete(key: _preferredUsbPrinterKey);
+  }
+
+  Future<void> savePreferredUsbPrintFormat(String? printFormat) async {
+    final String normalized = (printFormat ?? '').trim();
+    await _storage.write(
+      key: _preferredUsbPrintFormatKey,
+      value: normalized,
+    );
+  }
+
+  Future<String?> getPreferredUsbPrintFormat() async {
+    final String? raw = await _readSafely(_preferredUsbPrintFormatKey);
+    if (raw == null) {
+      return null;
+    }
+    final String normalized = raw.trim();
+    return normalized.isEmpty ? null : normalized;
+  }
+
+  Future<void> clearPreferredUsbPrintFormat() async {
+    await _storage.delete(key: _preferredUsbPrintFormatKey);
+  }
+
+  Future<void> savePreferredPrinterInterface(PrinterInterface value) async {
+    await _storage.write(
+      key: _preferredPrinterInterfaceKey,
+      value: value.name,
+    );
+  }
+
+  Future<PrinterInterface?> getPreferredPrinterInterface() async {
+    final String? raw = await _readSafely(_preferredPrinterInterfaceKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    return PrinterInterface.fromJson(raw);
+  }
+
+  Future<void> clearPreferredPrinterInterface() async {
+    await _storage.delete(key: _preferredPrinterInterfaceKey);
   }
 
   Future<void> savePreferredDateFormat(String dateFormat) async {

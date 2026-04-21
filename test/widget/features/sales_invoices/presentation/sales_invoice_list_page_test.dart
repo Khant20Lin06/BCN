@@ -22,6 +22,7 @@ import 'package:frappe_mobile_item_app/features/auth/domain/usecases/request_pas
 import 'package:frappe_mobile_item_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:frappe_mobile_item_app/features/auth/presentation/state/auth_state.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/domain/entities/sales_invoice_entity.dart';
+import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/print_action_coordinator.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/pages/sales_invoice_list_page.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/state/sales_invoices_state.dart';
@@ -29,6 +30,12 @@ import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/stat
 import '../../../../test_helpers/session_test_fixtures.dart';
 
 class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
+
+class _MockPrintActionCoordinator extends Mock implements PrintActionCoordinator {}
+
+class _FakeBuildContext extends Fake implements BuildContext {}
+
+class _FakeSalesInvoiceEntity extends Fake implements SalesInvoiceEntity {}
 
 class _FakeAuthRepository implements AuthRepository {
   const _FakeAuthRepository(this.session);
@@ -146,6 +153,10 @@ class _TestSalesInvoicesListController extends SalesInvoicesController {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    registerFallbackValue(_FakeBuildContext());
+    registerFallbackValue(_FakeSalesInvoiceEntity());
+  });
 
   SalesInvoiceEntity buildInvoice({
     double? outstandingAmount,
@@ -217,6 +228,20 @@ void main() {
         ),
       ],
     );
+    final _MockPrintActionCoordinator printCoordinator =
+        _MockPrintActionCoordinator();
+    when(
+      () => printCoordinator.prepareSavedSetup(
+        any(),
+        invoice: any(named: 'invoice'),
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => printCoordinator.printWithSavedSetup(
+        any(),
+        invoice: any(named: 'invoice'),
+      ),
+    ).thenAnswer((_) async {});
 
     await tester.pumpWidget(
       ProviderScope(
@@ -234,6 +259,7 @@ void main() {
             ),
           ),
           salesInvoicesControllerProvider.overrideWith((Ref ref) => controller),
+          printActionCoordinatorProvider.overrideWithValue(printCoordinator),
           frappeRealtimeServiceProvider.overrideWith(
             (Ref ref) => _FakeFrappeRealtimeService(),
           ),
@@ -261,6 +287,20 @@ void main() {
         _TestSalesInvoicesListController(invoices: <SalesInvoiceEntity>[
       buildInvoice(outstandingAmount: 1200, status: 'Overdue'),
     ]);
+    final _MockPrintActionCoordinator printCoordinator =
+        _MockPrintActionCoordinator();
+    when(
+      () => printCoordinator.prepareSavedSetup(
+        any(),
+        invoice: any(named: 'invoice'),
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => printCoordinator.printWithSavedSetup(
+        any(),
+        invoice: any(named: 'invoice'),
+      ),
+    ).thenAnswer((_) async {});
 
     await tester.pumpWidget(
       ProviderScope(
@@ -278,6 +318,7 @@ void main() {
             ),
           ),
           salesInvoicesControllerProvider.overrideWith((Ref ref) => controller),
+          printActionCoordinatorProvider.overrideWithValue(printCoordinator),
           frappeRealtimeServiceProvider.overrideWith(
             (Ref ref) => _FakeFrappeRealtimeService(),
           ),
@@ -302,5 +343,84 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Payment'), findsOneWidget);
+  });
+
+  testWidgets('print action primes saved setup and prints with the list invoice', (
+    WidgetTester tester,
+  ) async {
+    final SalesInvoiceEntity invoice = buildInvoice();
+    final _TestSalesInvoicesListController controller =
+        _TestSalesInvoicesListController(invoices: <SalesInvoiceEntity>[
+      invoice,
+    ]);
+    final _MockPrintActionCoordinator printCoordinator =
+        _MockPrintActionCoordinator();
+    int prepareCalls = 0;
+    when(
+      () => printCoordinator.prepareSavedSetup(
+        any(),
+        invoice: any(named: 'invoice'),
+      ),
+    ).thenAnswer((_) async {
+      prepareCalls += 1;
+    });
+    when(
+      () => printCoordinator.printWithSavedSetup(
+        any(),
+        invoice: any(named: 'invoice'),
+      ),
+    ).thenAnswer((_) async {});
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          authControllerProvider.overrideWith(
+            (Ref ref) => _TestAuthController(
+              ref: ref,
+              seededSession: buildSession(
+                username: 'cashier@example.com',
+                roles: const <String>['BCN Eazy POS Cashier'],
+                permissions: <String, PermissionFlags>{
+                  AppModule.salesInvoices.key: fullCrudPermission,
+                },
+              ),
+            ),
+          ),
+          salesInvoicesControllerProvider.overrideWith((Ref ref) => controller),
+          printActionCoordinatorProvider.overrideWithValue(printCoordinator),
+          frappeRealtimeServiceProvider.overrideWith(
+            (Ref ref) => _FakeFrappeRealtimeService(),
+          ),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: <Widget>[
+                SalesInvoiceListPage(),
+                AppMessageOverlay(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(prepareCalls, greaterThanOrEqualTo(1));
+
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Print'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => printCoordinator.printWithSavedSetup(
+        any(),
+        invoice: invoice,
+      ),
+    ).called(1);
   });
 }

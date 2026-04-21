@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import 'app_receipt_models.dart';
+import 'receipt_font_loader.dart';
 import 'thermal_printer_config.dart';
 
 typedef PdfFontLoader = Future<pw.Font> Function();
@@ -19,8 +19,8 @@ class AppReceiptPdfService {
     PdfFontLoader? loadRegularFont,
     PdfFontLoader? loadBoldFont,
   }) : _loadRegularFont =
-           loadRegularFont ?? PdfGoogleFonts.notoSansMyanmarRegular,
-       _loadBoldFont = loadBoldFont ?? PdfGoogleFonts.notoSansMyanmarSemiBold;
+           loadRegularFont ?? loadReceiptRegularFont,
+       _loadBoldFont = loadBoldFont ?? loadReceiptBoldFont;
 
   final PdfFontLoader _loadRegularFont;
   final PdfFontLoader _loadBoldFont;
@@ -314,18 +314,18 @@ class _ReceiptTypography {
     }
 
     return const _ReceiptTypography(
-      titleFontSize: 13.5,
-      subtitleFontSize: 8.8,
-      metadataFontSize: 8.2,
-      itemTitleFontSize: 9.2,
-      itemDetailFontSize: 8,
-      totalFontSize: 8.8,
-      totalEmphasisFontSize: 10,
-      footerFontSize: 8.4,
-      metaLabelWidth: 52,
-      sectionSpacing: 5.5,
-      rowSpacing: 3,
-      itemSpacing: 5,
+      titleFontSize: 15.6,
+      subtitleFontSize: 10,
+      metadataFontSize: 9.3,
+      itemTitleFontSize: 10.6,
+      itemDetailFontSize: 8.9,
+      totalFontSize: 9.8,
+      totalEmphasisFontSize: 11,
+      footerFontSize: 9.2,
+      metaLabelWidth: 58,
+      sectionSpacing: 6,
+      rowSpacing: 3.5,
+      itemSpacing: 6,
     );
   }
 }

@@ -10,7 +10,6 @@ import 'package:frappe_mobile_item_app/core/feedback/app_message_overlay.dart';
 import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
 import 'package:frappe_mobile_item_app/core/permissions/app_permission_resolver.dart';
 import 'package:frappe_mobile_item_app/core/permissions/permission_flags.dart';
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_pdf_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/sales_invoice_pdf_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
@@ -35,8 +34,6 @@ import '../../../../test_helpers/session_test_fixtures.dart';
 class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
 
 class _MockSalesInvoicePdfService extends Mock implements SalesInvoicePdfService {}
-
-class _MockAppReceiptPdfService extends Mock implements AppReceiptPdfService {}
 
 class _MockThermalReceiptService extends Mock implements ThermalReceiptService {}
 
@@ -247,19 +244,28 @@ class _TestPrintActionCoordinator extends PrintActionCoordinator {
   _TestPrintActionCoordinator({required SalesInvoicesController salesController})
     : super(
         printService: _MockSalesInvoicePdfService(),
-        appReceiptPdfService: _MockAppReceiptPdfService(),
         thermalReceiptService: _MockThermalReceiptService(),
         usbReceiptService: _MockUsbReceiptService(),
         salesInvoicesController: salesController,
       );
 
   int printCalls = 0;
+  int prepareCalls = 0;
   SalesInvoiceEntity? lastInvoice;
+
+  @override
+  Future<void> prepareSavedSetup(
+    BuildContext context, {
+    required SalesInvoiceEntity invoice,
+  }) async {
+    prepareCalls += 1;
+    lastInvoice = invoice;
+  }
 
   @override
   Future<void> showPrintActions(
     BuildContext context, {
-    required SalesInvoiceEntity invoice,
+      required SalesInvoiceEntity invoice,
   }) async {
     printCalls += 1;
     lastInvoice = invoice;
@@ -399,6 +405,9 @@ void main() {
         salesController: controller,
         printCoordinator: printCoordinator,
       );
+
+      expect(printCoordinator.prepareCalls, 1);
+      expect(printCoordinator.lastInvoice?.id, 'ACC-SINV-2026-0001');
 
       await tester.tap(find.widgetWithText(OutlinedButton, 'Print'));
       await tester.pumpAndSettle();

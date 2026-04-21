@@ -11,6 +11,15 @@ enum ThermalPrinterPaperSize {
     }
   }
 
+  String get helperText {
+    switch (this) {
+      case ThermalPrinterPaperSize.mm58:
+        return 'Best for compact handheld printers. Text is tighter, so use this only for true 58 mm paper.';
+      case ThermalPrinterPaperSize.mm80:
+        return 'Best for clearer text and wider layouts. Choose this whenever the printer uses 80 mm paper.';
+    }
+  }
+
   Map<String, dynamic> toJson() => <String, dynamic>{'value': name};
 
   static ThermalPrinterPaperSize fromJson(dynamic value) {

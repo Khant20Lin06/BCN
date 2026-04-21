@@ -75,6 +75,8 @@ Use this checklist before generating a QA build or production build.
 
 - debug APK builds
 - release APK/AAB builds
+- GitHub Actions APK workflow runs successfully if the team uses CI releases
+- signing secrets are configured if a signed release APK is required
 - generated files are committed if required by the team workflow
 
 ## 10. Release Notes

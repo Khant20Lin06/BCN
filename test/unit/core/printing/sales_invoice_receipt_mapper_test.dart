@@ -24,7 +24,7 @@ void main() {
         isReturn: false,
         items: <SalesInvoiceLineEntity>[
           SalesInvoiceLineEntity(
-            itemCode: 'ကော်ဖီ Coffee Mix',
+            itemCode: 'á€€á€±á€¬á€ºá€–á€® Coffee Mix',
             qty: 2,
             rate: 6000,
             warehouse: 'Stores - BT',
@@ -47,9 +47,13 @@ void main() {
         isTrue,
       );
       expect(receipt.items, hasLength(1));
-      expect(receipt.items.first.title, 'ကော်ဖီ Coffee Mix');
-      expect(receipt.items.first.detailLines, contains('Batch: BATCH-001'));
-      expect(receipt.items.first.detailLines, contains('Serial: SN-001'));
+      expect(receipt.items.first.title, 'á€€á€±á€¬á€ºá€–á€® Coffee Mix');
+      expect(receipt.items.first.quantityLabel, 'Qty 2 Nos');
+      expect(
+        receipt.items.first.detailLines,
+        contains('Batch BATCH-001 | Serial SN-001'),
+      );
+      expect(receipt.items.first.detailLines, contains('Expiry 05/04/2028'));
       expect(
         receipt.totals.any((row) => row.label == 'Grand Total'),
         isTrue,

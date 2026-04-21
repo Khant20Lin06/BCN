@@ -19,6 +19,12 @@ typedef UsbReceiptBytesBuilder =
       required ThermalPrinterPaperSize paperSize,
     });
 
+typedef UsbReceiptImageBytesBuilder =
+    Future<List<int>> Function({
+      required Uint8List imageBytes,
+      required ThermalPrinterPaperSize paperSize,
+    });
+
 final usbReceiptServiceProvider = Provider<UsbReceiptService>((Ref ref) {
   return UsbReceiptService(ref.read(secureStorageServiceProvider));
 });
@@ -28,6 +34,7 @@ class UsbReceiptService {
     this._storageService, {
     FlutterThermalPrinter? printerManager,
     UsbReceiptBytesBuilder? receiptBytesBuilder,
+    UsbReceiptImageBytesBuilder? imageReceiptBytesBuilder,
     Future<bool> Function(Printer device)? isPrinterConnected,
     bool Function()? isAndroid,
     bool Function()? isSupportedPlatform,
@@ -35,6 +42,8 @@ class UsbReceiptService {
   }) : _printerManager = printerManager ?? FlutterThermalPrinter.instance,
        _receiptBytesBuilder =
            receiptBytesBuilder ?? buildEscPosReceiptBytesFromPdf,
+       _imageReceiptBytesBuilder =
+           imageReceiptBytesBuilder ?? buildEscPosReceiptBytesFromImage,
        _isPrinterConnected =
            isPrinterConnected ?? _defaultIsPrinterConnected,
        _isAndroid = isAndroid ?? _defaultIsAndroid,
@@ -54,6 +63,7 @@ class UsbReceiptService {
   final SecureStorageService _storageService;
   final FlutterThermalPrinter _printerManager;
   final UsbReceiptBytesBuilder _receiptBytesBuilder;
+  final UsbReceiptImageBytesBuilder _imageReceiptBytesBuilder;
   final Future<bool> Function(Printer device) _isPrinterConnected;
   final bool Function() _isAndroid;
   final bool Function() _isSupportedPlatform;
@@ -120,6 +130,57 @@ class UsbReceiptService {
     return _storageService.savePreferredUsbPrinter(printer);
   }
 
+  Future<String?> warmConnection({
+    required UsbPrinterConfig printer,
+  }) async {
+    final String? readyError = await ensureUsbReady();
+    if (readyError != null) {
+      return readyError;
+    }
+    final Printer device = _buildPrinterDevice(printer);
+    try {
+      bool readyToPrint = await _isPrinterConnected(device);
+      if (!readyToPrint) {
+        await _printerManager.connect(device);
+        if (_isAndroid()) {
+          await _delay(const Duration(milliseconds: 250));
+        }
+        readyToPrint = await _isPrinterConnected(device);
+      }
+      if (!readyToPrint) {
+        if (_isAndroid()) {
+          return 'Allow USB access for ${printer.displayName}, then tap Print again.';
+        }
+        return 'Unable to connect to ${printer.displayName}.';
+      }
+      return null;
+    } catch (_) {
+      return 'Unable to connect to ${printer.displayName}.';
+    }
+  }
+
+  Future<String?> printEscPosBytes({
+    required List<int> bytes,
+    required UsbPrinterConfig printer,
+  }) async {
+    final String? readyError = await ensureUsbReady();
+    if (readyError != null) {
+      return readyError;
+    }
+    if (bytes.isEmpty) {
+      return 'Unable to prepare the USB receipt.';
+    }
+    return _sendEscPosBytes(bytes: bytes, printer: printer);
+  }
+
+  Future<void> savePreferredPrintFormat(String? printFormat) {
+    return _storageService.savePreferredUsbPrintFormat(printFormat);
+  }
+
+  Future<String?> getPreferredPrintFormat() {
+    return _storageService.getPreferredUsbPrintFormat();
+  }
+
   Future<String?> printPdfReceipt({
     required Uint8List pdfBytes,
     required UsbPrinterConfig printer,
@@ -137,13 +198,34 @@ class UsbReceiptService {
       return 'Unable to prepare the USB receipt.';
     }
 
-    final Printer device = Printer(
-      name: printer.name.trim().isEmpty ? null : printer.name.trim(),
-      address: printer.address.trim().isEmpty ? null : printer.address.trim(),
-      vendorId: printer.vendorId.trim().isEmpty ? null : printer.vendorId.trim(),
-      productId: printer.productId.trim().isEmpty ? null : printer.productId.trim(),
-      connectionType: ConnectionType.USB,
+    return _sendEscPosBytes(bytes: bytes, printer: printer);
+  }
+
+  Future<String?> printImageReceipt({
+    required Uint8List imageBytes,
+    required UsbPrinterConfig printer,
+  }) async {
+    final String? readyError = await ensureUsbReady();
+    if (readyError != null) {
+      return readyError;
+    }
+
+    final List<int> bytes = await _imageReceiptBytesBuilder(
+      imageBytes: imageBytes,
+      paperSize: printer.paperSize,
     );
+    if (bytes.isEmpty) {
+      return 'Unable to prepare the USB receipt.';
+    }
+
+    return _sendEscPosBytes(bytes: bytes, printer: printer);
+  }
+
+  Future<String?> _sendEscPosBytes({
+    required List<int> bytes,
+    required UsbPrinterConfig printer,
+  }) async {
+    final Printer device = _buildPrinterDevice(printer);
 
     try {
       bool readyToPrint = await _isPrinterConnected(device);
@@ -168,5 +250,15 @@ class UsbReceiptService {
     } catch (_) {
       return 'Unable to print the USB receipt.';
     }
+  }
+
+  Printer _buildPrinterDevice(UsbPrinterConfig printer) {
+    return Printer(
+      name: printer.name.trim().isEmpty ? null : printer.name.trim(),
+      address: printer.address.trim().isEmpty ? null : printer.address.trim(),
+      vendorId: printer.vendorId.trim().isEmpty ? null : printer.vendorId.trim(),
+      productId: printer.productId.trim().isEmpty ? null : printer.productId.trim(),
+      connectionType: ConnectionType.USB,
+    );
   }
 }

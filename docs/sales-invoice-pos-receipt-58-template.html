@@ -1,0 +1,263 @@
+<!--
+Sales Invoice thermal receipt template for Frappe/ERPNext
+
+Recommended Print Format settings:
+- DocType: Sales Invoice
+- Format Type: Jinja
+- Print Format Type: Server
+- Raw Printing: Off
+- Standard: Off
+
+Recommended Print Format name:
+- POS Receipt 58
+-->
+
+<style>
+  @page {
+    size: 58mm auto;
+    margin: 2mm;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    color: #000;
+    font-size: 10px;
+    line-height: 1.15;
+    font-family: "Noto Sans Myanmar", "Pyidaungsu", "Myanmar Text", sans-serif;
+  }
+
+  .print-format {
+    width: 54mm;
+    min-width: 54mm;
+    max-width: 54mm;
+    margin: 0 auto;
+    padding: 0;
+    color: #000;
+    font-size: 10px;
+    line-height: 1.15;
+    font-family: "Noto Sans Myanmar", "Pyidaungsu", "Myanmar Text", sans-serif;
+  }
+
+  .title {
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  .subtitle {
+    text-align: center;
+    font-size: 10px;
+    margin: 1px 0 5px 0;
+  }
+
+  .divider {
+    border-top: 1px dashed #000;
+    margin: 5px 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .meta td {
+    padding: 1px 0;
+    vertical-align: top;
+    word-break: break-word;
+  }
+
+  .meta-label {
+    width: 24%;
+    white-space: nowrap;
+  }
+
+  .meta-sep {
+    width: 4%;
+    text-align: center;
+  }
+
+  .meta-value {
+    width: 72%;
+    text-align: right;
+    word-break: break-word;
+  }
+
+  .items th,
+  .items td {
+    padding: 2px 0;
+    vertical-align: top;
+    word-break: break-word;
+  }
+
+  .items th {
+    font-weight: 700;
+    border-bottom: 1px dashed #000;
+  }
+
+  .qty {
+    width: 10%;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .item-name {
+    width: 48%;
+    text-align: left;
+  }
+
+  .price {
+    width: 18%;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .amount {
+    width: 24%;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .totals td {
+    padding: 2px 0;
+    vertical-align: top;
+  }
+
+  .total-label {
+    width: 62%;
+    text-align: left;
+    padding-left: 10%;
+  }
+
+  .total-value {
+    width: 38%;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .grand-total td {
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .footer {
+    margin-top: 7px;
+    text-align: center;
+    font-size: 10px;
+  }
+
+  .muted {
+    color: #000;
+  }
+</style>
+
+{% set currency = doc.currency or "" %}
+{% set customer_name = doc.customer_name or doc.customer or "Walk In" %}
+{% set cashier_name = doc.owner or frappe.session.user %}
+{% set company_name = doc.company or frappe.defaults.get_global_default("company") or "" %}
+{% set warehouse_name = doc.set_warehouse or doc.items[0].warehouse if doc.items and doc.items[0].warehouse else "" %}
+{% set discount_amount = doc.get("discount_amount") or 0 %}
+{% set paid_amount = doc.get("paid_amount") or doc.get("grand_total") or 0 %}
+{% set change_amount = doc.get("change_amount") or 0 %}
+
+<div class="print-format">
+  <div class="title">{{ company_name }}</div>
+  <div class="subtitle">{{ doc.name }}</div>
+
+  <table class="meta">
+    <tr>
+      <td class="meta-label">Invoice</td>
+      <td class="meta-sep">:</td>
+      <td class="meta-value">{{ doc.name }}</td>
+    </tr>
+    <tr>
+      <td class="meta-label">Date</td>
+      <td class="meta-sep">:</td>
+      <td class="meta-value">{{ frappe.utils.formatdate(doc.posting_date, "dd/mm/yyyy") }}</td>
+    </tr>
+    <tr>
+      <td class="meta-label">Cashier</td>
+      <td class="meta-sep">:</td>
+      <td class="meta-value">{{ cashier_name }}</td>
+    </tr>
+    <tr>
+      <td class="meta-label">Customer</td>
+      <td class="meta-sep">:</td>
+      <td class="meta-value">{{ customer_name }}</td>
+    </tr>
+    {% if warehouse_name %}
+    <tr>
+      <td class="meta-label">Warehouse</td>
+      <td class="meta-sep">:</td>
+      <td class="meta-value">{{ warehouse_name }}</td>
+    </tr>
+    {% endif %}
+    {% if doc.mode_of_payment %}
+    <tr>
+      <td class="meta-label">Payment</td>
+      <td class="meta-sep">:</td>
+      <td class="meta-value">{{ doc.mode_of_payment }}</td>
+    </tr>
+    {% endif %}
+    {% if doc.status %}
+    <tr>
+      <td class="meta-label">Status</td>
+      <td class="meta-sep">:</td>
+      <td class="meta-value">{{ doc.status }}</td>
+    </tr>
+    {% endif %}
+  </table>
+
+  <div class="divider"></div>
+
+  <table class="items">
+    <thead>
+      <tr>
+        <th class="qty">Qty</th>
+        <th class="item-name">Item Name</th>
+        <th class="price">Price</th>
+        <th class="amount">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in doc.items %}
+      <tr>
+        <td class="qty">{{ frappe.format_value(row.qty, {"fieldtype": "Float", "precision": 0}) }}</td>
+        <td class="item-name">{{ row.item_name or row.item_code }}</td>
+        <td class="price">{{ frappe.format_value(row.rate, {"fieldtype": "Currency", "options": currency}) }}</td>
+        <td class="amount">{{ frappe.format_value(row.amount, {"fieldtype": "Currency", "options": currency}) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="divider"></div>
+
+  <table class="totals">
+    <tr>
+      <td class="total-label">Total</td>
+      <td class="total-value">{{ frappe.format_value(doc.grand_total, {"fieldtype": "Currency", "options": currency}) }}</td>
+    </tr>
+    {% if discount_amount %}
+    <tr>
+      <td class="total-label">Discount</td>
+      <td class="total-value">{{ frappe.format_value(discount_amount, {"fieldtype": "Currency", "options": currency}) }}</td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td class="total-label">Cash</td>
+      <td class="total-value">{{ frappe.format_value(paid_amount, {"fieldtype": "Currency", "options": currency}) }}</td>
+    </tr>
+    {% if change_amount %}
+    <tr class="grand-total">
+      <td class="total-label">Change</td>
+      <td class="total-value">{{ frappe.format_value(change_amount, {"fieldtype": "Currency", "options": currency}) }}</td>
+    </tr>
+    {% endif %}
+  </table>
+
+  <div class="divider"></div>
+  <div class="footer">Thank You!</div>
+</div>

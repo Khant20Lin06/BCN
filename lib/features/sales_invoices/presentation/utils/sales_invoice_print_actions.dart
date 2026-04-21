@@ -11,7 +11,7 @@ Future<void> showSalesInvoicePrintActions(
 }) {
   return ref
       .read(printActionCoordinatorProvider)
-      .showPrintActions(context, invoice: invoice);
+      .printWithSavedSetup(context, invoice: invoice);
 }
 
 Future<void> showSalesInvoicePrintActionsForId(
@@ -21,5 +21,5 @@ Future<void> showSalesInvoicePrintActionsForId(
 }) {
   return ref
       .read(printActionCoordinatorProvider)
-      .showPrintActionsForId(context, salesInvoiceId: salesInvoiceId);
+      .printWithSavedSetupForId(context, salesInvoiceId: salesInvoiceId);
 }

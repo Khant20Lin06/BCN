@@ -35,15 +35,28 @@ class ServerPrintFormatOption {
 }
 
 class SalesInvoicePdfService {
-  const SalesInvoicePdfService(this._apiClient, {this.logger});
+  SalesInvoicePdfService(this._apiClient, {this.logger});
 
   final FrappeApiClient _apiClient;
   final Talker? logger;
+  final Map<String, _CachedPrintFormats> _printFormatCache =
+      <String, _CachedPrintFormats>{};
+  final Map<String, _CachedPdfDocument> _pdfCache =
+      <String, _CachedPdfDocument>{};
 
   Future<List<ServerPrintFormatOption>> fetchServerPrintFormats({
     String doctype = 'Sales Invoice',
   }) async {
-    final LinkedHashSet<String> discoveredFormats = LinkedHashSet<String>();
+    final _CachedPrintFormats? cachedFormats = _printFormatCache[doctype];
+    if (cachedFormats != null &&
+        DateTime.now().difference(cachedFormats.capturedAt) <
+            const Duration(minutes: 5)) {
+      return cachedFormats.formats;
+    }
+
+    final LinkedHashSet<String> allowedFormats = LinkedHashSet<String>();
+    final LinkedHashSet<String> fallbackFormats = LinkedHashSet<String>();
+    bool loadedAllowedFormatList = false;
 
     try {
       final Map<String, dynamic> response = await _apiClient.get(
@@ -51,7 +64,8 @@ class SalesInvoicePdfService {
         queryParameters: <String, dynamic>{'doctype': doctype},
         receiveTimeout: const Duration(seconds: 20),
       );
-      _collectPrintFormatNames(response['message'], discoveredFormats);
+      loadedAllowedFormatList = true;
+      _collectPrintFormatNames(response['message'], allowedFormats);
     } catch (error, stackTrace) {
       appTraceWarning(
         logger,
@@ -71,46 +85,51 @@ class SalesInvoicePdfService {
       );
     }
 
-    try {
-      final Map<String, dynamic> response = await _apiClient.get(
-        '/api/resource/Print Format',
-        queryParameters: <String, dynamic>{
-          'fields': jsonEncode(<String>['name']),
-          'filters': jsonEncode(<List<dynamic>>[
-            <dynamic>['Print Format', 'doc_type', '=', doctype],
-            <dynamic>['Print Format', 'disabled', '=', 0],
-          ]),
-          'order_by': 'name asc',
-          'limit_page_length': 200,
-        },
-        receiveTimeout: const Duration(seconds: 20),
-      );
-      _collectPrintFormatNames(response['data'], discoveredFormats);
-    } catch (error, stackTrace) {
-      appTraceWarning(
-        logger,
-        AppTraceDomain.print,
-        stage: 'server_print_formats_doctype_failed',
-        scope: 'SalesInvoicePdfService.fetchServerPrintFormats',
-        details: <String, dynamic>{'doctype': doctype},
-      );
-      appTraceError(
-        logger,
-        AppTraceDomain.print,
-        stage: 'server_print_formats_doctype_failed_exception',
-        scope: 'SalesInvoicePdfService.fetchServerPrintFormats',
-        details: <String, dynamic>{'doctype': doctype},
-        error: error,
-        stackTrace: stackTrace,
-      );
+    if (!loadedAllowedFormatList) {
+      try {
+        final Map<String, dynamic> response = await _apiClient.get(
+          '/api/resource/Print Format',
+          queryParameters: <String, dynamic>{
+            'fields': jsonEncode(<String>['name']),
+            'filters': jsonEncode(<List<dynamic>>[
+              <dynamic>['Print Format', 'doc_type', '=', doctype],
+              <dynamic>['Print Format', 'disabled', '=', 0],
+            ]),
+            'order_by': 'name asc',
+            'limit_page_length': 200,
+          },
+          receiveTimeout: const Duration(seconds: 20),
+        );
+        _collectPrintFormatNames(response['data'], fallbackFormats);
+      } catch (error, stackTrace) {
+        appTraceWarning(
+          logger,
+          AppTraceDomain.print,
+          stage: 'server_print_formats_doctype_failed',
+          scope: 'SalesInvoicePdfService.fetchServerPrintFormats',
+          details: <String, dynamic>{'doctype': doctype},
+        );
+        appTraceError(
+          logger,
+          AppTraceDomain.print,
+          stage: 'server_print_formats_doctype_failed_exception',
+          scope: 'SalesInvoicePdfService.fetchServerPrintFormats',
+          details: <String, dynamic>{'doctype': doctype},
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
-    final List<String> sortedFormats = discoveredFormats.toList(growable: false)
+    final LinkedHashSet<String> visibleFormats = loadedAllowedFormatList
+        ? allowedFormats
+        : fallbackFormats;
+    final List<String> sortedFormats = visibleFormats.toList(growable: false)
       ..sort((String left, String right) => left.toLowerCase().compareTo(
         right.toLowerCase(),
       ));
 
-    return <ServerPrintFormatOption>[
+    final List<ServerPrintFormatOption> formats = <ServerPrintFormatOption>[
       const ServerPrintFormatOption.standard(),
       ...sortedFormats.map(
         (String formatName) => ServerPrintFormatOption(
@@ -119,6 +138,11 @@ class SalesInvoicePdfService {
         ),
       ),
     ];
+    _printFormatCache[doctype] = _CachedPrintFormats(
+      formats: formats,
+      capturedAt: DateTime.now(),
+    );
+    return formats;
   }
 
   Future<String?> printServerPdf(
@@ -185,6 +209,14 @@ class SalesInvoicePdfService {
     String? printFormat,
   }) async {
     final String normalizedPrintFormat = (printFormat ?? '').trim();
+    final String cacheKey = '${invoice.id}|$normalizedPrintFormat';
+    final _CachedPdfDocument? cachedPdf = _pdfCache[cacheKey];
+    if (cachedPdf != null &&
+        DateTime.now().difference(cachedPdf.capturedAt) <
+            const Duration(minutes: 2)) {
+      return cachedPdf.bytes;
+    }
+
     final Response<dynamic> response = await _apiClient.getRaw(
       '/api/method/frappe.utils.print_format.download_pdf',
       queryParameters: <String, dynamic>{
@@ -224,6 +256,10 @@ class SalesInvoicePdfService {
       throw StateError('Server did not return a PDF document.');
     }
 
+    _pdfCache[cacheKey] = _CachedPdfDocument(
+      bytes: pdfBytes,
+      capturedAt: DateTime.now(),
+    );
     return pdfBytes;
   }
 
@@ -261,4 +297,24 @@ class SalesInvoicePdfService {
       _collectPrintFormatNames(payload['print_formats'], target);
     }
   }
+}
+
+class _CachedPrintFormats {
+  const _CachedPrintFormats({
+    required this.formats,
+    required this.capturedAt,
+  });
+
+  final List<ServerPrintFormatOption> formats;
+  final DateTime capturedAt;
+}
+
+class _CachedPdfDocument {
+  const _CachedPdfDocument({
+    required this.bytes,
+    required this.capturedAt,
+  });
+
+  final Uint8List bytes;
+  final DateTime capturedAt;
 }

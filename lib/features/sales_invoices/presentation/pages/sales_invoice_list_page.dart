@@ -12,6 +12,7 @@ import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
+import '../controllers/print_action_coordinator.dart';
 import '../controllers/sales_invoices_controller.dart';
 import '../state/sales_invoices_state.dart';
 import '../utils/sales_invoice_print_actions.dart';
@@ -30,6 +31,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
   late final ScrollController _scrollController;
   DoctypeLiveRefreshBinding? _liveRefreshBinding;
   bool _idlePrefetchScheduled = false;
+  final Set<String> _preparedPrintInvoiceIds = <String>{};
 
   @override
   void initState() {
@@ -257,6 +259,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     }
 
     final List<SalesInvoiceEntity> pageItems = state.salesInvoices;
+    _scheduleVisiblePrintPreparation(pageItems, canPrint: canPrint);
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -297,6 +300,9 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
                             canCreate && canAmend && invoice.isCancelled,
                         canPay: canCreate && invoice.canPayNow,
                         canPrint: canPrint,
+                        onPrintMenuOpened: canPrint
+                            ? () => _prepareInvoiceForPrint(invoice)
+                            : null,
                         onTap: canRead
                             ? () => context.push(
                                 '/sales-invoices/${Uri.encodeComponent(invoice.id)}',
@@ -403,7 +409,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
         return;
       case 'print':
         if (canPrint) {
-          await _printInvoice(context, invoice.id);
+          await _printInvoice(context, invoice);
         }
         return;
       case 'delete':
@@ -463,6 +469,51 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     }
   }
 
+  void _scheduleVisiblePrintPreparation(
+    List<SalesInvoiceEntity> invoices, {
+    required bool canPrint,
+  }) {
+    if (!canPrint || invoices.isEmpty) {
+      return;
+    }
+    final List<SalesInvoiceEntity> candidates = invoices
+        .where((SalesInvoiceEntity invoice) => invoice.id.trim().isNotEmpty)
+        .where(
+          (SalesInvoiceEntity invoice) =>
+              !_preparedPrintInvoiceIds.contains(invoice.id),
+        )
+        .take(3)
+        .toList(growable: false);
+    if (candidates.isEmpty) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      for (final SalesInvoiceEntity invoice in candidates) {
+        unawaited(_prepareInvoiceForPrint(invoice));
+      }
+    });
+  }
+
+  Future<void> _prepareInvoiceForPrint(SalesInvoiceEntity invoice) async {
+    if (!mounted || invoice.id.trim().isEmpty) {
+      return;
+    }
+    if (_preparedPrintInvoiceIds.contains(invoice.id)) {
+      return;
+    }
+    _preparedPrintInvoiceIds.add(invoice.id);
+    try {
+      await ref
+          .read(printActionCoordinatorProvider)
+          .prepareSavedSetup(context, invoice: invoice);
+    } catch (_) {
+      _preparedPrintInvoiceIds.remove(invoice.id);
+    }
+  }
+
   Future<void> _openPaymentSheet(
     BuildContext context,
     SalesInvoiceEntity invoice,
@@ -476,11 +527,14 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     );
   }
 
-  Future<void> _printInvoice(BuildContext context, String salesInvoiceId) {
-    return showSalesInvoicePrintActionsForId(
+  Future<void> _printInvoice(
+    BuildContext context,
+    SalesInvoiceEntity invoice,
+  ) {
+    return showSalesInvoicePrintActions(
       context,
       ref,
-      salesInvoiceId: salesInvoiceId,
+      invoice: invoice,
     );
   }
 
@@ -623,6 +677,7 @@ class _SalesInvoiceListRow extends StatelessWidget {
     required this.canAmend,
     required this.canPay,
     required this.canPrint,
+    this.onPrintMenuOpened,
     required this.onAction,
     this.onTap,
   });
@@ -637,6 +692,7 @@ class _SalesInvoiceListRow extends StatelessWidget {
   final bool canAmend;
   final bool canPay;
   final bool canPrint;
+  final VoidCallback? onPrintMenuOpened;
   final VoidCallback? onTap;
   final ValueChanged<String> onAction;
 
@@ -722,6 +778,7 @@ class _SalesInvoiceListRow extends StatelessWidget {
                 canAmend: canAmend,
                 canPay: canPay,
                 canPrint: canPrint,
+                onPrintMenuOpened: onPrintMenuOpened,
                 onAction: onAction,
               ),
             ),
@@ -743,6 +800,7 @@ class _SalesInvoiceActionButton extends StatelessWidget {
     required this.canAmend,
     required this.canPay,
     required this.canPrint,
+    this.onPrintMenuOpened,
     required this.onAction,
   });
 
@@ -755,6 +813,7 @@ class _SalesInvoiceActionButton extends StatelessWidget {
   final bool canAmend;
   final bool canPay;
   final bool canPrint;
+  final VoidCallback? onPrintMenuOpened;
   final ValueChanged<String> onAction;
 
   @override
@@ -812,6 +871,7 @@ class _SalesInvoiceActionButton extends StatelessWidget {
 
     return PopupMenuButton<String>(
       padding: EdgeInsets.zero,
+      onOpened: onPrintMenuOpened,
       onSelected: onAction,
       itemBuilder: (BuildContext context) => entries,
       icon: Icon(

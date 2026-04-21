@@ -63,7 +63,7 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
                       : 'Print Receipt',
                 ),
                 subtitle: const Text(
-                  'Choose a Bluetooth printer, then a server receipt format.',
+                  'Use the saved Bluetooth printer, then choose a server print format for the receipt.',
                 ),
                 onTap: () => Navigator.of(
                   context,
@@ -73,7 +73,7 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
                 leading: const Icon(Icons.bluetooth_searching_outlined),
                 title: const Text('Choose Thermal Printer'),
                 subtitle: const Text(
-                  'Pick a Bluetooth printer, then choose its server receipt format.',
+                  'Pick or change the Bluetooth receipt printer and paper size.',
                 ),
                 onTap: () => Navigator.of(
                   context,
@@ -87,7 +87,7 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
                       : 'Print USB Receipt',
                 ),
                 subtitle: const Text(
-                  'Send a thermal receipt to the selected USB printer.',
+                  'Use the saved USB printer, then choose a server print format for the receipt.',
                 ),
                 onTap: () =>
                     Navigator.of(context).pop(SalesInvoicePrintOption.usbReceipt),
@@ -96,7 +96,7 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
                 leading: const Icon(Icons.usb_outlined),
                 title: const Text('Choose USB Printer'),
                 subtitle: const Text(
-                  'Pick or change the connected USB printer.',
+                  'Pick or change the connected USB printer and paper size.',
                 ),
                 onTap: () => Navigator.of(
                   context,

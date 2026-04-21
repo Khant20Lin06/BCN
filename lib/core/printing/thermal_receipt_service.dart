@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -10,18 +11,79 @@ import 'receipt_raster_bytes_builder.dart';
 import 'thermal_printer_config.dart';
 import 'thermal_printer_device.dart';
 
+typedef ThermalReceiptBytesBuilder =
+    Future<List<int>> Function({
+      required Uint8List pdfBytes,
+      required ThermalPrinterPaperSize paperSize,
+      bool preferCompatibilityMode,
+    });
+
+typedef ThermalReceiptImageBytesBuilder =
+    Future<List<int>> Function({
+      required Uint8List imageBytes,
+      required ThermalPrinterPaperSize paperSize,
+      bool preferCompatibilityMode,
+    });
+
+typedef ThermalReadyChecker =
+    Future<String?> Function({bool forDiscovery});
+
 final thermalReceiptServiceProvider = Provider<ThermalReceiptService>((Ref ref) {
   return ThermalReceiptService(ref.read(secureStorageServiceProvider));
 });
 
 class ThermalReceiptService {
-  const ThermalReceiptService(this._storageService);
+  ThermalReceiptService(
+    this._storageService, {
+    MethodChannel? bluetoothDiscoveryChannel,
+    ThermalReceiptBytesBuilder? receiptBytesBuilder,
+    ThermalReceiptImageBytesBuilder? imageReceiptBytesBuilder,
+    ThermalReadyChecker? readyChecker,
+    Future<bool> Function()? connectionStatus,
+    Future<void> Function()? disconnect,
+    Future<bool> Function(String macAddress)? connect,
+    Future<bool> Function(List<int> bytes)? writeBytes,
+    Duration warmDisconnectDuration = const Duration(seconds: 35),
+  }) : _bluetoothDiscoveryChannel =
+           bluetoothDiscoveryChannel ??
+           const MethodChannel(
+             'com.erpcore.frappe_mobile_item_app/bluetooth_discovery',
+           ),
+       _receiptBytesBuilder =
+           receiptBytesBuilder ?? buildEscPosReceiptBytesFromPdf,
+       _imageReceiptBytesBuilder =
+           imageReceiptBytesBuilder ?? buildEscPosReceiptBytesFromImage,
+       _readyChecker = readyChecker,
+       _connectionStatus = connectionStatus ?? _defaultConnectionStatus,
+       _disconnect = disconnect ?? _defaultDisconnect,
+       _connect = connect ?? _defaultConnect,
+       _writeBytes = writeBytes ?? _defaultWriteBytes,
+       _warmDisconnectDuration = warmDisconnectDuration;
 
-  static const MethodChannel _bluetoothDiscoveryChannel = MethodChannel(
-    'com.erpcore.frappe_mobile_item_app/bluetooth_discovery',
-  );
+  static Future<bool> _defaultConnectionStatus() =>
+      PrintBluetoothThermal.connectionStatus;
+  static Future<void> _defaultDisconnect() async {
+    await PrintBluetoothThermal.disconnect;
+  }
+  static Future<bool> _defaultConnect(String macAddress) {
+    return PrintBluetoothThermal.connect(macPrinterAddress: macAddress);
+  }
+  static Future<bool> _defaultWriteBytes(List<int> bytes) {
+    return PrintBluetoothThermal.writeBytes(bytes);
+  }
 
   final SecureStorageService _storageService;
+  final MethodChannel _bluetoothDiscoveryChannel;
+  final ThermalReceiptBytesBuilder _receiptBytesBuilder;
+  final ThermalReceiptImageBytesBuilder _imageReceiptBytesBuilder;
+  final ThermalReadyChecker? _readyChecker;
+  final Future<bool> Function() _connectionStatus;
+  final Future<void> Function() _disconnect;
+  final Future<bool> Function(String macAddress) _connect;
+  final Future<bool> Function(List<int> bytes) _writeBytes;
+  final Duration _warmDisconnectDuration;
+  Timer? _warmDisconnectTimer;
+  String? _connectedPrinterAddress;
 
   Future<String?> ensureBluetoothReady({bool forDiscovery = false}) async {
     if (!(Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isWindows)) {
@@ -177,47 +239,159 @@ class ThermalReceiptService {
     return printPdfReceipt(pdfBytes: pdfBytes, printer: printer);
   }
 
-  Future<String?> printPdfReceipt({
-    required Uint8List pdfBytes,
+  Future<String?> warmConnection({
     required ThermalPrinterConfig printer,
   }) async {
-    final String? readyError = await ensureBluetoothReady();
+    final String? readyError =
+        await (_readyChecker?.call(forDiscovery: false) ??
+            ensureBluetoothReady());
     if (readyError != null) {
       return readyError;
     }
 
-    final List<int> bytes = await buildEscPosReceiptBytesFromPdf(
+    try {
+      _cancelWarmDisconnect();
+      bool isConnected = await _connectionStatus();
+      if (isConnected && _connectedPrinterAddress == printer.macAddress) {
+        _scheduleWarmDisconnect();
+        return null;
+      }
+      if (isConnected) {
+        await _disconnect();
+        _connectedPrinterAddress = null;
+        isConnected = false;
+      }
+      if (!isConnected) {
+        final bool connected = await _connect(printer.macAddress);
+        if (!connected) {
+          return 'Unable to connect to ${printer.displayName}.';
+        }
+        _connectedPrinterAddress = printer.macAddress;
+      }
+      _scheduleWarmDisconnect();
+      return null;
+    } catch (_) {
+      await _disconnect();
+      _connectedPrinterAddress = null;
+      return 'Unable to connect to ${printer.displayName}.';
+    }
+  }
+
+  Future<String?> printEscPosBytes({
+    required List<int> bytes,
+    required ThermalPrinterConfig printer,
+  }) async {
+    final String? readyError =
+        await (_readyChecker?.call(forDiscovery: false) ??
+            ensureBluetoothReady());
+    if (readyError != null) {
+      return readyError;
+    }
+    if (bytes.isEmpty) {
+      return 'Unable to prepare the receipt.';
+    }
+    return _sendEscPosBytes(bytes: bytes, printer: printer);
+  }
+
+  Future<String?> printPdfReceipt({
+    required Uint8List pdfBytes,
+    required ThermalPrinterConfig printer,
+  }) async {
+    final String? readyError =
+        await (_readyChecker?.call(forDiscovery: false) ??
+            ensureBluetoothReady());
+    if (readyError != null) {
+      return readyError;
+    }
+
+    final List<int> bytes = await _receiptBytesBuilder(
       pdfBytes: pdfBytes,
       paperSize: printer.paperSize,
+      preferCompatibilityMode: true,
     );
     if (bytes.isEmpty) {
       return 'Unable to prepare the receipt.';
     }
 
+    return _sendEscPosBytes(bytes: bytes, printer: printer);
+  }
+
+  Future<String?> printImageReceipt({
+    required Uint8List imageBytes,
+    required ThermalPrinterConfig printer,
+  }) async {
+    final String? readyError =
+        await (_readyChecker?.call(forDiscovery: false) ??
+            ensureBluetoothReady());
+    if (readyError != null) {
+      return readyError;
+    }
+
+    final List<int> bytes = await _imageReceiptBytesBuilder(
+      imageBytes: imageBytes,
+      paperSize: printer.paperSize,
+      preferCompatibilityMode: true,
+    );
+    if (bytes.isEmpty) {
+      return 'Unable to prepare the receipt.';
+    }
+
+    return _sendEscPosBytes(bytes: bytes, printer: printer);
+  }
+
+  Future<String?> _sendEscPosBytes({
+    required List<int> bytes,
+    required ThermalPrinterConfig printer,
+  }) async {
     try {
-      final bool isConnected = await PrintBluetoothThermal.connectionStatus;
-      if (isConnected) {
-        await PrintBluetoothThermal.disconnect;
+      _cancelWarmDisconnect();
+      bool isConnected = await _connectionStatus();
+      if (isConnected && _connectedPrinterAddress != printer.macAddress) {
+        await _disconnect();
+        _connectedPrinterAddress = null;
+        isConnected = false;
       }
 
-      final bool connected = await PrintBluetoothThermal.connect(
-        macPrinterAddress: printer.macAddress,
-      );
-      if (!connected) {
-        return 'Unable to connect to ${printer.displayName}.';
+      if (!isConnected || _connectedPrinterAddress != printer.macAddress) {
+        final bool connected = await _connect(printer.macAddress);
+        if (!connected) {
+          return 'Unable to connect to ${printer.displayName}.';
+        }
+        _connectedPrinterAddress = printer.macAddress;
       }
 
-      final bool printed = await PrintBluetoothThermal.writeBytes(bytes);
-      await PrintBluetoothThermal.disconnect;
+      final bool printed = await _writeBytes(bytes);
       if (!printed) {
+        await _disconnect();
+        _connectedPrinterAddress = null;
         return 'Receipt was not sent to the printer.';
       }
 
       await savePreferredPrinter(printer);
+      _scheduleWarmDisconnect();
       return null;
     } catch (_) {
-      await PrintBluetoothThermal.disconnect;
+      await _disconnect();
+      _connectedPrinterAddress = null;
       return 'Unable to print the receipt.';
     }
+  }
+
+  void _cancelWarmDisconnect() {
+    _warmDisconnectTimer?.cancel();
+    _warmDisconnectTimer = null;
+  }
+
+  void _scheduleWarmDisconnect() {
+    _cancelWarmDisconnect();
+    _warmDisconnectTimer = Timer(_warmDisconnectDuration, () async {
+      try {
+        await _disconnect();
+      } catch (_) {
+        // Ignore disconnect cleanup failures.
+      } finally {
+        _connectedPrinterAddress = null;
+      }
+    });
   }
 }

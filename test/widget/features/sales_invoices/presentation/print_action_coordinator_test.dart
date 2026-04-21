@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_models.dart';
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_pdf_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/printing_option_sheets.dart';
+import 'package:frappe_mobile_item_app/core/printing/printer_interface.dart';
 import 'package:frappe_mobile_item_app/core/printing/sales_invoice_pdf_service.dart';
+import 'package:frappe_mobile_item_app/core/printing/frappe_print_capture_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/thermal_printer_config.dart';
 import 'package:frappe_mobile_item_app/core/printing/thermal_printer_device.dart';
 import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dart';
@@ -15,6 +15,7 @@ import 'package:frappe_mobile_item_app/core/printing/usb_printer_config.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_printer_device.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/widgets/thermal_printer_picker_sheet.dart';
+import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
 import 'package:frappe_mobile_item_app/features/auth/domain/entities/session_entity.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/domain/entities/sales_invoice_entity.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/print_action_coordinator.dart';
@@ -24,7 +25,8 @@ import '../../../../test_helpers/session_test_fixtures.dart';
 
 class _MockSalesInvoicePdfService extends Mock implements SalesInvoicePdfService {}
 
-class _MockAppReceiptPdfService extends Mock implements AppReceiptPdfService {}
+class _MockFrappePrintCaptureService extends Mock
+    implements FrappePrintCaptureService {}
 
 class _MockThermalReceiptService extends Mock implements ThermalReceiptService {}
 
@@ -32,9 +34,9 @@ class _MockUsbReceiptService extends Mock implements UsbReceiptService {}
 
 class _MockSalesInvoicesController extends Mock implements SalesInvoicesController {}
 
-class _FakeSalesInvoiceEntity extends Fake implements SalesInvoiceEntity {}
+class _MockSecureStorageService extends Mock implements SecureStorageService {}
 
-class _FakeAppReceiptDocument extends Fake implements AppReceiptDocument {}
+class _FakeSalesInvoiceEntity extends Fake implements SalesInvoiceEntity {}
 
 class _FakeThermalPrinterConfig extends Fake implements ThermalPrinterConfig {}
 
@@ -44,25 +46,27 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _MockSalesInvoicePdfService printService;
-  late _MockAppReceiptPdfService appReceiptPdfService;
+  late _MockFrappePrintCaptureService printCaptureService;
   late _MockThermalReceiptService thermalReceiptService;
   late _MockUsbReceiptService usbReceiptService;
   late _MockSalesInvoicesController salesInvoicesController;
+  late _MockSecureStorageService storageService;
 
   setUpAll(() {
     registerFallbackValue(_FakeSalesInvoiceEntity());
-    registerFallbackValue(_FakeAppReceiptDocument());
     registerFallbackValue(_FakeThermalPrinterConfig());
     registerFallbackValue(_FakeUsbPrinterConfig());
+    registerFallbackValue(ThermalPrinterPaperSize.mm58);
     registerFallbackValue(Uint8List(0));
   });
 
   setUp(() {
     printService = _MockSalesInvoicePdfService();
-    appReceiptPdfService = _MockAppReceiptPdfService();
+    printCaptureService = _MockFrappePrintCaptureService();
     thermalReceiptService = _MockThermalReceiptService();
     usbReceiptService = _MockUsbReceiptService();
     salesInvoicesController = _MockSalesInvoicesController();
+    storageService = _MockSecureStorageService();
   });
 
   Future<BuildContext> pumpHost(WidgetTester tester) async {
@@ -148,7 +152,6 @@ void main() {
 
       final PrintActionCoordinator coordinator = PrintActionCoordinator(
         printService: printService,
-        appReceiptPdfService: appReceiptPdfService,
         thermalReceiptService: thermalReceiptService,
         usbReceiptService: usbReceiptService,
         salesInvoicesController: salesInvoicesController,
@@ -185,7 +188,7 @@ void main() {
       ).called(1);
     });
 
-    testWidgets('thermal receipt flow saves printer and prints app-rendered receipt bytes', (
+    testWidgets('thermal receipt flow saves printer, asks for a server format, and prints server receipt bytes', (
       WidgetTester tester,
     ) async {
       final BuildContext context = await pumpHost(tester);
@@ -196,12 +199,33 @@ void main() {
         macAddress: '11:22:33:44',
         paperSize: ThermalPrinterPaperSize.mm80,
       );
+      const ServerPrintFormatOption selectedFormat = ServerPrintFormatOption(
+        label: 'POS Receipt 58',
+        serverValue: 'POS Receipt 58',
+      );
       when(() => thermalReceiptService.getSavedPrinter()).thenAnswer((_) async => null);
       when(() => usbReceiptService.getSavedPrinter()).thenAnswer((_) async => null);
       when(
-        () => appReceiptPdfService.buildReceiptPdf(
-          receipt: any(named: 'receipt'),
-          paperSize: selectedPrinter.paperSize,
+        () => thermalReceiptService.warmConnection(printer: selectedPrinter),
+      ).thenAnswer((_) async => null);
+      when(() => printService.fetchServerPrintFormats()).thenAnswer(
+        (_) async => <ServerPrintFormatOption>[
+          const ServerPrintFormatOption.standard(),
+          selectedFormat,
+        ],
+      );
+      when(() => thermalReceiptService.getPreferredPrintFormat()).thenAnswer(
+        (_) async => null,
+      );
+      when(
+        () => thermalReceiptService.savePreferredPrintFormat(
+          selectedFormat.serverValue,
+        ),
+      ).thenAnswer((_) async {});
+      when(
+        () => printService.fetchServerPdfBytes(
+          invoice,
+          printFormat: selectedFormat.serverValue,
         ),
       ).thenAnswer((_) async => pdfBytes);
       when(
@@ -216,7 +240,6 @@ void main() {
 
       final PrintActionCoordinator coordinator = PrintActionCoordinator(
         printService: printService,
-        appReceiptPdfService: appReceiptPdfService,
         thermalReceiptService: thermalReceiptService,
         usbReceiptService: usbReceiptService,
         salesInvoicesController: salesInvoicesController,
@@ -235,15 +258,28 @@ void main() {
           Future<ThermalPrinterPickerRefreshResult> Function()? onRefreshPrinters,
           bool autoRefresh = false,
         }) async => selectedPrinter,
+        selectServerPrintFormat: (
+          BuildContext _, {
+          required List<ServerPrintFormatOption> printFormats,
+          String title = 'Choose Print Format',
+          String description = 'Use a server print format for this sales invoice.',
+          String? selectedServerValue,
+        }) async => selectedFormat,
       );
 
       await coordinator.showPrintActions(context, invoice: invoice);
 
       verify(() => thermalReceiptService.savePreferredPrinter(selectedPrinter)).called(1);
+      verify(() => printService.fetchServerPrintFormats()).called(1);
       verify(
-        () => appReceiptPdfService.buildReceiptPdf(
-          receipt: any(named: 'receipt'),
-          paperSize: selectedPrinter.paperSize,
+        () => thermalReceiptService.savePreferredPrintFormat(
+          selectedFormat.serverValue,
+        ),
+      ).called(1);
+      verify(
+        () => printService.fetchServerPdfBytes(
+          invoice,
+          printFormat: selectedFormat.serverValue,
         ),
       ).called(1);
       verify(
@@ -252,12 +288,84 @@ void main() {
           printer: selectedPrinter,
         ),
       ).called(1);
-      verifyNever(
-        () => printService.fetchServerPdfBytes(
-          any(),
-          printFormat: any(named: 'printFormat'),
-        ),
+    });
+
+    testWidgets('standard thermal format prints the server default PDF without local customization', (
+      WidgetTester tester,
+    ) async {
+      final BuildContext context = await pumpHost(tester);
+      final SalesInvoiceEntity invoice = buildInvoice();
+      final Uint8List pdfBytes = Uint8List.fromList(<int>[9, 8, 7]);
+      const ThermalPrinterConfig selectedPrinter = ThermalPrinterConfig(
+        name: 'Thermal-Standard',
+        macAddress: '33:44:55:66',
+        paperSize: ThermalPrinterPaperSize.mm80,
       );
+
+      when(() => thermalReceiptService.getSavedPrinter()).thenAnswer((_) async => selectedPrinter);
+      when(() => usbReceiptService.getSavedPrinter()).thenAnswer((_) async => null);
+      when(
+        () => thermalReceiptService.warmConnection(printer: selectedPrinter),
+      ).thenAnswer((_) async => null);
+      when(() => printService.fetchServerPrintFormats()).thenAnswer(
+        (_) async => <ServerPrintFormatOption>[
+          const ServerPrintFormatOption.standard(),
+        ],
+      );
+      when(() => thermalReceiptService.getPreferredPrintFormat()).thenAnswer(
+        (_) async => null,
+      );
+      when(
+        () => thermalReceiptService.savePreferredPrintFormat(null),
+      ).thenAnswer((_) async {});
+      when(
+        () => printService.fetchServerPdfBytes(
+          invoice,
+          printFormat: null,
+        ),
+      ).thenAnswer((_) async => pdfBytes);
+      when(
+        () => thermalReceiptService.printPdfReceipt(
+          pdfBytes: pdfBytes,
+          printer: selectedPrinter,
+        ),
+      ).thenAnswer((_) async => null);
+
+      final PrintActionCoordinator coordinator = PrintActionCoordinator(
+        printService: printService,
+        thermalReceiptService: thermalReceiptService,
+        usbReceiptService: usbReceiptService,
+        salesInvoicesController: salesInvoicesController,
+        selectPrintOption: (
+          BuildContext _, {
+          required bool hasSavedThermalPrinter,
+          required bool hasSavedUsbPrinter,
+        }
+        ) async => SalesInvoicePrintOption.thermalReceipt,
+        selectServerPrintFormat: (
+          BuildContext _, {
+          required List<ServerPrintFormatOption> printFormats,
+          String title = 'Choose Print Format',
+          String description = 'Use a server print format for this sales invoice.',
+          String? selectedServerValue,
+        }) async => const ServerPrintFormatOption.standard(),
+      );
+
+      await coordinator.showPrintActions(context, invoice: invoice);
+
+      verify(() => thermalReceiptService.savePreferredPrintFormat(null)).called(1);
+      verify(
+        () => printService.fetchServerPdfBytes(
+          invoice,
+          printFormat: null,
+        ),
+      ).called(1);
+      verify(
+        () => thermalReceiptService.printPdfReceipt(
+          pdfBytes: pdfBytes,
+          printer: selectedPrinter,
+        ),
+      ).called(1);
     });
 
     testWidgets('choose thermal printer saves printer without printing', (
@@ -278,7 +386,6 @@ void main() {
 
       final PrintActionCoordinator coordinator = PrintActionCoordinator(
         printService: printService,
-        appReceiptPdfService: appReceiptPdfService,
         thermalReceiptService: thermalReceiptService,
         usbReceiptService: usbReceiptService,
         salesInvoicesController: salesInvoicesController,
@@ -311,11 +418,12 @@ void main() {
       );
     });
 
-    testWidgets('usb receipt flow chooses and saves a printer before printing when none is saved', (
+    testWidgets('usb receipt flow chooses a printer, asks for a server format, and prints server receipt bytes', (
       WidgetTester tester,
     ) async {
       final BuildContext context = await pumpHost(tester);
       final SalesInvoiceEntity invoice = buildInvoice();
+      final Uint8List pdfBytes = Uint8List.fromList(<int>[4, 5, 6]);
       const UsbPrinterConfig selectedPrinter = UsbPrinterConfig(
         name: 'USB POS',
         vendorId: '1234',
@@ -328,36 +436,52 @@ void main() {
         productId: '5678',
         address: 'USB001',
       );
-      int savedPrinterReads = 0;
+      const ServerPrintFormatOption selectedFormat = ServerPrintFormatOption(
+        label: 'Compact Receipt',
+        serverValue: 'Compact Receipt',
+      );
 
       when(() => thermalReceiptService.getSavedPrinter()).thenAnswer((_) async => null);
-      when(() => usbReceiptService.getSavedPrinter()).thenAnswer((_) async {
-        savedPrinterReads += 1;
-        return savedPrinterReads <= 2 ? null : selectedPrinter;
-      });
+      when(() => usbReceiptService.getSavedPrinter()).thenAnswer((_) async => null);
       when(() => usbReceiptService.ensureUsbReady()).thenAnswer((_) async => null);
+      when(
+        () => usbReceiptService.warmConnection(printer: selectedPrinter),
+      ).thenAnswer((_) async => null);
       when(() => usbReceiptService.discoverUsbPrinters()).thenAnswer(
         (_) async => const <UsbPrinterDevice>[discoveredPrinter],
       );
+      when(() => printService.fetchServerPrintFormats()).thenAnswer(
+        (_) async => <ServerPrintFormatOption>[
+          const ServerPrintFormatOption.standard(),
+          selectedFormat,
+        ],
+      );
+      when(() => usbReceiptService.getPreferredPrintFormat()).thenAnswer(
+        (_) async => null,
+      );
+      when(
+        () => usbReceiptService.savePreferredPrintFormat(
+          selectedFormat.serverValue,
+        ),
+      ).thenAnswer((_) async {});
       when(
         () => usbReceiptService.savePreferredPrinter(selectedPrinter),
       ).thenAnswer((_) async {});
       when(
-        () => appReceiptPdfService.buildReceiptPdf(
-          receipt: any(named: 'receipt'),
-          paperSize: selectedPrinter.paperSize,
+        () => printService.fetchServerPdfBytes(
+          invoice,
+          printFormat: selectedFormat.serverValue,
         ),
-      ).thenAnswer((_) async => Uint8List.fromList(<int>[4, 5, 6]));
+      ).thenAnswer((_) async => pdfBytes);
       when(
         () => usbReceiptService.printPdfReceipt(
-          pdfBytes: any(named: 'pdfBytes'),
+          pdfBytes: pdfBytes,
           printer: selectedPrinter,
         ),
       ).thenAnswer((_) async => null);
 
       final PrintActionCoordinator coordinator = PrintActionCoordinator(
         printService: printService,
-        appReceiptPdfService: appReceiptPdfService,
         thermalReceiptService: thermalReceiptService,
         usbReceiptService: usbReceiptService,
         salesInvoicesController: salesInvoicesController,
@@ -372,22 +496,35 @@ void main() {
           required List<UsbPrinterDevice> printers,
           UsbPrinterConfig? savedPrinter,
         }) async => selectedPrinter,
+        selectServerPrintFormat: (
+          BuildContext _, {
+          required List<ServerPrintFormatOption> printFormats,
+          String title = 'Choose Print Format',
+          String description = 'Use a server print format for this sales invoice.',
+          String? selectedServerValue,
+        }) async => selectedFormat,
       );
 
       await coordinator.showPrintActions(context, invoice: invoice);
 
-      verify(() => usbReceiptService.ensureUsbReady()).called(1);
+      verify(() => usbReceiptService.ensureUsbReady()).called(greaterThanOrEqualTo(1));
       verify(() => usbReceiptService.discoverUsbPrinters()).called(1);
       verify(() => usbReceiptService.savePreferredPrinter(selectedPrinter)).called(1);
+      verify(() => printService.fetchServerPrintFormats()).called(1);
       verify(
-        () => appReceiptPdfService.buildReceiptPdf(
-          receipt: any(named: 'receipt'),
-          paperSize: selectedPrinter.paperSize,
+        () => usbReceiptService.savePreferredPrintFormat(
+          selectedFormat.serverValue,
+        ),
+      ).called(1);
+      verify(
+        () => printService.fetchServerPdfBytes(
+          invoice,
+          printFormat: selectedFormat.serverValue,
         ),
       ).called(1);
       verify(
         () => usbReceiptService.printPdfReceipt(
-          pdfBytes: any(named: 'pdfBytes'),
+          pdfBytes: pdfBytes,
           printer: selectedPrinter,
         ),
       ).called(1);
@@ -420,7 +557,6 @@ void main() {
 
       final PrintActionCoordinator coordinator = PrintActionCoordinator(
         printService: printService,
-        appReceiptPdfService: appReceiptPdfService,
         thermalReceiptService: thermalReceiptService,
         usbReceiptService: usbReceiptService,
         salesInvoicesController: salesInvoicesController,
@@ -482,7 +618,6 @@ void main() {
 
       final PrintActionCoordinator coordinator = PrintActionCoordinator(
         printService: printService,
-        appReceiptPdfService: appReceiptPdfService,
         thermalReceiptService: thermalReceiptService,
         usbReceiptService: usbReceiptService,
         salesInvoicesController: salesInvoicesController,
@@ -527,6 +662,274 @@ void main() {
           printFormat: any(named: 'printFormat'),
         ),
       );
+    });
+
+    testWidgets('saved 58 mm setup prefers POS Receipt over dense server formats', (
+      WidgetTester tester,
+    ) async {
+      final BuildContext context = await pumpHost(tester);
+      final SalesInvoiceEntity invoice = buildInvoice(id: 'ACC-SINV-2026-0371');
+      final Uint8List pdfBytes = Uint8List.fromList(<int>[1, 4, 7]);
+      const ThermalPrinterConfig savedPrinter = ThermalPrinterConfig(
+        name: 'BT Printer',
+        macAddress: 'AA:BB:CC:DD',
+        paperSize: ThermalPrinterPaperSize.mm58,
+      );
+      const ServerPrintFormatOption posReceiptFormat = ServerPrintFormatOption(
+        label: 'POS Receipt',
+        serverValue: 'POS Receipt',
+      );
+      const ServerPrintFormatOption denseFormat = ServerPrintFormatOption(
+        label: 'Sales Invoice Print',
+        serverValue: 'Sales Invoice Print',
+      );
+
+      when(() => storageService.getPreferredPrinterInterface()).thenAnswer(
+        (_) async => PrinterInterface.bluetooth,
+      );
+      when(() => thermalReceiptService.getSavedPrinter()).thenAnswer(
+        (_) async => savedPrinter,
+      );
+      when(() => usbReceiptService.getSavedPrinter()).thenAnswer(
+        (_) async => null,
+      );
+      when(
+        () => thermalReceiptService.warmConnection(printer: savedPrinter),
+      ).thenAnswer((_) async => null);
+      when(() => thermalReceiptService.getPreferredPrintFormat()).thenAnswer(
+        (_) async => 'Sales Invoice Print',
+      );
+      when(() => printService.fetchServerPrintFormats()).thenAnswer(
+        (_) async => <ServerPrintFormatOption>[
+          const ServerPrintFormatOption.standard(),
+          posReceiptFormat,
+          denseFormat,
+        ],
+      );
+      when(
+        () => printService.fetchServerPdfBytes(
+          invoice,
+          printFormat: 'POS Receipt',
+        ),
+      ).thenAnswer((_) async => pdfBytes);
+      when(
+        () => thermalReceiptService.printPdfReceipt(
+          pdfBytes: pdfBytes,
+          printer: savedPrinter,
+        ),
+      ).thenAnswer((_) async => null);
+
+      final PrintActionCoordinator coordinator = PrintActionCoordinator(
+        printService: printService,
+        thermalReceiptService: thermalReceiptService,
+        usbReceiptService: usbReceiptService,
+        salesInvoicesController: salesInvoicesController,
+        storageService: storageService,
+      );
+
+      await coordinator.printWithSavedSetup(context, invoice: invoice);
+
+      verify(
+        () => printService.fetchServerPdfBytes(
+          invoice,
+          printFormat: 'POS Receipt',
+        ),
+      ).called(1);
+      verify(
+        () => thermalReceiptService.printPdfReceipt(
+          pdfBytes: pdfBytes,
+          printer: savedPrinter,
+        ),
+      ).called(1);
+    });
+
+    testWidgets('thermal printing prefers captured print preview image when available', (
+      WidgetTester tester,
+    ) async {
+      final BuildContext context = await pumpHost(tester);
+      final SalesInvoiceEntity invoice = buildInvoice(id: 'ACC-SINV-2026-0510');
+      final SessionEntity session = buildSession(username: 'cashier@example.com');
+      final Uint8List capturedImage = Uint8List.fromList(<int>[7, 7, 7]);
+      const ThermalPrinterConfig selectedPrinter = ThermalPrinterConfig(
+        name: 'Thermal-Capture',
+        macAddress: '77:88:99:AA',
+        paperSize: ThermalPrinterPaperSize.mm58,
+      );
+      const ServerPrintFormatOption selectedFormat = ServerPrintFormatOption(
+        label: 'POS Receipt',
+        serverValue: 'POS Receipt',
+      );
+
+      when(() => thermalReceiptService.getSavedPrinter()).thenAnswer(
+        (_) async => selectedPrinter,
+      );
+      when(() => usbReceiptService.getSavedPrinter()).thenAnswer((_) async => null);
+      when(() => printService.fetchServerPrintFormats()).thenAnswer(
+        (_) async => <ServerPrintFormatOption>[
+          const ServerPrintFormatOption.standard(),
+          selectedFormat,
+        ],
+      );
+      when(
+        () => thermalReceiptService.warmConnection(printer: selectedPrinter),
+      ).thenAnswer((_) async => null);
+      when(() => thermalReceiptService.getPreferredPrintFormat()).thenAnswer(
+        (_) async => selectedFormat.serverValue,
+      );
+      when(
+        () => thermalReceiptService.savePreferredPrintFormat(
+          selectedFormat.serverValue,
+        ),
+      ).thenAnswer((_) async {});
+      when(
+        () => printCaptureService.capturePrintPreview(
+          session: session,
+          doctype: 'Sales Invoice',
+          documentName: invoice.id,
+          paperSize: selectedPrinter.paperSize,
+          printFormat: selectedFormat.serverValue,
+          noLetterhead: false,
+          languageCode: any(named: 'languageCode'),
+        ),
+      ).thenAnswer((_) async => capturedImage);
+      when(
+        () => thermalReceiptService.printImageReceipt(
+          imageBytes: capturedImage,
+          printer: selectedPrinter,
+        ),
+      ).thenAnswer((_) async => null);
+
+      final PrintActionCoordinator coordinator = PrintActionCoordinator(
+        printService: printService,
+        printCaptureService: printCaptureService,
+        thermalReceiptService: thermalReceiptService,
+        usbReceiptService: usbReceiptService,
+        salesInvoicesController: salesInvoicesController,
+        loadSession: () async => session,
+        selectPrintOption: (
+          BuildContext _, {
+          required bool hasSavedThermalPrinter,
+          required bool hasSavedUsbPrinter,
+        }) async => SalesInvoicePrintOption.thermalReceipt,
+        selectServerPrintFormat: (
+          BuildContext _, {
+          required List<ServerPrintFormatOption> printFormats,
+          String title = 'Choose Print Format',
+          String description = 'Use a server print format for this sales invoice.',
+          String? selectedServerValue,
+        }) async => selectedFormat,
+      );
+
+      await coordinator.showPrintActions(context, invoice: invoice);
+
+      verify(
+        () => printCaptureService.capturePrintPreview(
+          session: session,
+          doctype: 'Sales Invoice',
+          documentName: invoice.id,
+          paperSize: selectedPrinter.paperSize,
+          printFormat: selectedFormat.serverValue,
+          noLetterhead: false,
+          languageCode: any(named: 'languageCode'),
+        ),
+      ).called(1);
+      verify(
+        () => thermalReceiptService.printImageReceipt(
+          imageBytes: capturedImage,
+          printer: selectedPrinter,
+        ),
+      ).called(1);
+      verifyNever(
+        () => printService.fetchServerPdfBytes(
+          any(),
+          printFormat: any(named: 'printFormat'),
+        ),
+      );
+      verifyNever(
+        () => thermalReceiptService.printPdfReceipt(
+          pdfBytes: any(named: 'pdfBytes'),
+          printer: any(named: 'printer'),
+        ),
+      );
+    });
+
+    testWidgets('prepareSavedSetup primes preview capture and warms the saved printer in the background', (
+      WidgetTester tester,
+    ) async {
+      final BuildContext context = await pumpHost(tester);
+      final SalesInvoiceEntity invoice = buildInvoice(id: 'ACC-SINV-2026-0600');
+      final SessionEntity session = buildSession(username: 'cashier@example.com');
+      const ThermalPrinterConfig savedPrinter = ThermalPrinterConfig(
+        name: 'BT Warm',
+        macAddress: '44:55:66:77',
+        paperSize: ThermalPrinterPaperSize.mm58,
+      );
+      const ServerPrintFormatOption posReceipt = ServerPrintFormatOption(
+        label: 'POS Receipt',
+        serverValue: 'POS Receipt',
+      );
+
+      when(() => storageService.getPreferredPrinterInterface()).thenAnswer(
+        (_) async => PrinterInterface.bluetooth,
+      );
+      when(() => thermalReceiptService.getSavedPrinter()).thenAnswer(
+        (_) async => savedPrinter,
+      );
+      when(() => usbReceiptService.getSavedPrinter()).thenAnswer(
+        (_) async => null,
+      );
+      when(() => thermalReceiptService.getPreferredPrintFormat()).thenAnswer(
+        (_) async => null,
+      );
+      when(() => printService.fetchServerPrintFormats()).thenAnswer(
+        (_) async => <ServerPrintFormatOption>[
+          const ServerPrintFormatOption.standard(),
+          posReceipt,
+        ],
+      );
+      when(
+        () => thermalReceiptService.warmConnection(printer: savedPrinter),
+      ).thenAnswer((_) async => null);
+      when(
+        () => printCaptureService.capturePrintPreview(
+          session: session,
+          doctype: 'Sales Invoice',
+          documentName: invoice.id,
+          paperSize: savedPrinter.paperSize,
+          printFormat: posReceipt.serverValue,
+          noLetterhead: false,
+          languageCode: any(named: 'languageCode'),
+        ),
+      ).thenAnswer((_) async => Uint8List.fromList(<int>[1, 2, 3]));
+
+      final PrintActionCoordinator coordinator = PrintActionCoordinator(
+        printService: printService,
+        printCaptureService: printCaptureService,
+        thermalReceiptService: thermalReceiptService,
+        usbReceiptService: usbReceiptService,
+        salesInvoicesController: salesInvoicesController,
+        storageService: storageService,
+        loadSession: () async => session,
+      );
+
+      await coordinator.prepareSavedSetup(context, invoice: invoice);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+
+      verify(
+        () => thermalReceiptService.warmConnection(printer: savedPrinter),
+      ).called(1);
+      verify(
+        () => printCaptureService.capturePrintPreview(
+          session: session,
+          doctype: 'Sales Invoice',
+          documentName: invoice.id,
+          paperSize: savedPrinter.paperSize,
+          printFormat: posReceipt.serverValue,
+          noLetterhead: false,
+          languageCode: any(named: 'languageCode'),
+        ),
+      ).called(1);
     });
   });
 }

@@ -13,7 +13,6 @@ import 'package:frappe_mobile_item_app/core/error/failure.dart';
 import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
 import 'package:frappe_mobile_item_app/core/permissions/app_permission_resolver.dart';
 import 'package:frappe_mobile_item_app/core/permissions/permission_flags.dart';
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_pdf_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/sales_invoice_pdf_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
@@ -620,7 +619,6 @@ class _TestPrintActionCoordinator extends PrintActionCoordinator {
   _TestPrintActionCoordinator({required SalesInvoicesController salesController})
     : super(
         printService: _ThrowingPrintService(),
-        appReceiptPdfService: _ThrowingAppReceiptPdfService(),
         thermalReceiptService: _ThrowingThermalReceiptService(),
         usbReceiptService: _ThrowingUsbReceiptService(),
         salesInvoicesController: salesController,
@@ -640,9 +638,6 @@ class _TestPrintActionCoordinator extends PrintActionCoordinator {
 }
 
 class _ThrowingPrintService extends Mock implements SalesInvoicePdfService {}
-
-class _ThrowingAppReceiptPdfService extends Mock
-    implements AppReceiptPdfService {}
 
 class _ThrowingThermalReceiptService extends Mock
     implements ThermalReceiptService {}

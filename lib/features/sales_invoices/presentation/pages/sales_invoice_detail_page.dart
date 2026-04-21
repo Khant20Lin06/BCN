@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,7 @@ import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
+import '../controllers/print_action_coordinator.dart';
 import '../controllers/sales_invoices_controller.dart';
 import '../utils/sales_invoice_print_actions.dart';
 import '../widgets/sales_invoice_payment_sheet.dart';
@@ -27,6 +30,7 @@ class SalesInvoiceDetailPage extends ConsumerStatefulWidget {
 class _SalesInvoiceDetailPageState
     extends ConsumerState<SalesInvoiceDetailPage> {
   DoctypeLiveRefreshBinding? _liveRefreshBinding;
+  String? _preparedPrintInvoiceId;
 
   @override
   void initState() {
@@ -42,6 +46,7 @@ class _SalesInvoiceDetailPageState
     if (oldWidget.salesInvoiceId == widget.salesInvoiceId) {
       return;
     }
+    _preparedPrintInvoiceId = null;
     _liveRefreshBinding?.dispose();
     _liveRefreshBinding = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -151,6 +156,7 @@ class _SalesInvoiceDetailPageState
       ),
       data: (SalesInvoiceEntity invoice) {
         final bool canPayInvoice = canCreate && invoice.canPayNow;
+        _schedulePrintPreparation(invoice, canPrintInvoice: canPrintInvoice);
         return Column(
           children: <Widget>[
             Padding(
@@ -591,6 +597,26 @@ class _SalesInvoiceDetailPageState
     if (paid == true) {
       ref.invalidate(salesInvoiceDetailProvider(invoice.id));
     }
+  }
+
+  void _schedulePrintPreparation(
+    SalesInvoiceEntity invoice, {
+    required bool canPrintInvoice,
+  }) {
+    if (!canPrintInvoice || _preparedPrintInvoiceId == invoice.id) {
+      return;
+    }
+    _preparedPrintInvoiceId = invoice.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      unawaited(
+        ref
+            .read(printActionCoordinatorProvider)
+            .prepareSavedSetup(context, invoice: invoice),
+      );
+    });
   }
 
   String _formatDate(DateTime? value) {

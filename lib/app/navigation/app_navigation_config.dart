@@ -67,6 +67,7 @@ class AppNavigationConfig {
   static const String expensesRoute = '/expenses';
   static const String expenseTypesRoute = '/expense-types';
   static const String expenseEntriesRoute = '/expense-entries';
+  static const String printerSetupRoute = '/printer-setup';
   static const String themeStudioRoute = '/theme-studio';
   static const String availableBatchReportRoute = '/available-batch-report';
   static const String bcnSalesSummaryByItemRoute =
@@ -237,6 +238,12 @@ class AppNavigationConfig {
     label: 'Expense Entries',
     icon: Icons.payments_outlined,
     selectedPaths: <String>[expensesRoute],
+  );
+
+  static const AppNavigationItem printerSetupDrawerItem = AppNavigationItem(
+    routePath: printerSetupRoute,
+    label: 'Printer Setup',
+    icon: Icons.print_rounded,
   );
 
   static const AppNavigationItem themeStudioDrawerItem = AppNavigationItem(
