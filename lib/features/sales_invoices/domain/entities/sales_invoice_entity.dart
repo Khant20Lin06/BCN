@@ -71,6 +71,7 @@ class SalesInvoiceEntity {
 class SalesInvoiceLineEntity {
   const SalesInvoiceLineEntity({
     required this.itemCode,
+    this.itemName = '',
     required this.qty,
     this.rate,
     this.warehouse = '',
@@ -82,6 +83,7 @@ class SalesInvoiceLineEntity {
   });
 
   final String itemCode;
+  final String itemName;
   final double qty;
   final double? rate;
   final String warehouse;

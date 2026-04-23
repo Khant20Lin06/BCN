@@ -1,7 +1,7 @@
 ﻿name: frappe_mobile_item_app
 description: "Production-grade Flutter mobile app for Frappe Item CRUD"
 publish_to: 'none'
-version: 0.2.8
+version: 0.2.9
 
 environment:
   sdk: ^3.10.8
@@ -60,3 +60,9 @@ flutter:
     - assets/images/bcn-logo.png
     - google_fonts/NotoSansMyanmar-Regular.ttf
     - google_fonts/NotoSansMyanmar-SemiBold.ttf
+  fonts:
+    - family: NotoSansMyanmar
+      fonts:
+        - asset: google_fonts/NotoSansMyanmar-Regular.ttf
+        - asset: google_fonts/NotoSansMyanmar-SemiBold.ttf
+          weight: 600

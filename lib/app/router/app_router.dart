@@ -35,6 +35,7 @@ import '../../features/reports/domain/entities/app_report_catalog.dart';
 import '../../features/reports/presentation/pages/available_batch_report_page.dart';
 import '../../features/reports/presentation/pages/frappe_report_page.dart';
 import '../../features/printer_setup/presentation/pages/printer_setup_page.dart';
+import '../../features/standalone_receipt/presentation/pages/standalone_receipt_form_page.dart';
 import '../../features/shell/presentation/pages/app_shell_page.dart';
 import '../../features/shell/presentation/pages/theme_customization_page.dart';
 import '../../features/expenses/presentation/pages/expense_entry_form_page.dart';
@@ -226,6 +227,7 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
   const String expenseTypesPath = AppNavigationConfig.expenseTypesRoute;
   const String expenseEntriesPath = AppNavigationConfig.expenseEntriesRoute;
   const String printerSetupPath = AppNavigationConfig.printerSetupRoute;
+  const String standaloneReceiptPath = AppNavigationConfig.standaloneReceiptRoute;
   const String themeStudioPath = AppNavigationConfig.themeStudioRoute;
   const String availableBatchReportPath =
       AppNavigationConfig.availableBatchReportRoute;
@@ -863,6 +865,11 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             path: printerSetupPath,
             builder: (BuildContext context, GoRouterState state) =>
                 const PrinterSetupPage(),
+          ),
+          GoRoute(
+            path: standaloneReceiptPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const StandaloneReceiptFormPage(),
           ),
           GoRoute(
             path: themeStudioPath,

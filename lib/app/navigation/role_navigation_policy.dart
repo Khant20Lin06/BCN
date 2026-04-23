@@ -148,6 +148,7 @@ class RoleNavigationPolicy {
           label: isCashier ? 'Expenses' : 'Expense Entries',
         ),
       AppNavigationConfig.printerSetupDrawerItem,
+      AppNavigationConfig.standaloneReceiptDrawerItem,
       AppNavigationConfig.themeStudioDrawerItem,
       if (_canRead(session, AppModule.reports))
         ...AppNavigationConfig.reportDrawerItems,

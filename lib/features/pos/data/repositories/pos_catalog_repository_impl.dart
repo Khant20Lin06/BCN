@@ -39,12 +39,12 @@ class PosCatalogRepositoryImpl {
     String? warehouse,
   }) async {
     try {
-      final remoteItems = await _remoteDataSource.fetchItems(
+      final remotePage = await _remoteDataSource.fetchItemsPage(
         query,
         priceList: priceList,
         warehouse: warehouse,
       );
-      final List<ItemEntity> entities = remoteItems
+      final List<ItemEntity> entities = remotePage.items
           .map(_mapper.toEntity)
           .toList(growable: false);
       await _localDataSource.saveCachedPosCatalogPage(
@@ -56,8 +56,8 @@ class PosCatalogRepositoryImpl {
       return Right<Failure, Paginated<ItemEntity>>(
         Paginated<ItemEntity>(
           items: entities,
-          hasMore: remoteItems.length == query.limit,
-          nextOffset: query.offset + remoteItems.length,
+          hasMore: remotePage.hasMore,
+          nextOffset: remotePage.nextOffset,
         ),
       );
     } catch (error) {

@@ -9,12 +9,12 @@ class PosCatalogRemoteDataSource {
 
   final ItemRemoteDataSource _itemRemoteDataSource;
 
-  Future<List<ItemDto>> fetchItems(
+  Future<ItemRemotePageResult> fetchItemsPage(
     ItemQuery query, {
     String? priceList,
     String? warehouse,
   }) {
-    return _itemRemoteDataSource.fetchItemsWithContext(
+    return _itemRemoteDataSource.fetchItemsPageWithContext(
       query,
       priceList: priceList,
       warehouse: warehouse,

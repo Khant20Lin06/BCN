@@ -20,6 +20,11 @@ class SalesInvoiceReceiptMapper {
           label: 'Date',
           value: AppDateFormat.formatDisplayDate(invoice.postingDate),
         ),
+      if (invoice.dueDate != null)
+        AppReceiptMetaRow(
+          label: 'Due Date',
+          value: AppDateFormat.formatDisplayDate(invoice.dueDate),
+        ),
       AppReceiptMetaRow(label: 'Customer', value: _orDash(invoice.customer)),
       if (invoice.sourceWarehouse.trim().isNotEmpty)
         AppReceiptMetaRow(
@@ -27,10 +32,19 @@ class SalesInvoiceReceiptMapper {
           value: invoice.sourceWarehouse.trim(),
         ),
       if (invoice.paymentMode.trim().isNotEmpty)
+        AppReceiptMetaRow(label: 'Payment', value: invoice.paymentMode.trim()),
+      if (invoice.cashBankAccount.trim().isNotEmpty)
         AppReceiptMetaRow(
-          label: 'Payment',
-          value: invoice.paymentMode.trim(),
+          label: 'Cash/Bank',
+          value: invoice.cashBankAccount.trim(),
         ),
+      AppReceiptMetaRow(
+        label: 'Outstanding',
+        value: _formatMoney(
+          invoice.currency,
+          invoice.resolvedOutstandingAmount,
+        ),
+      ),
       if (invoice.status.trim().isNotEmpty)
         AppReceiptMetaRow(label: 'Status', value: invoice.status.trim()),
     ];
@@ -39,19 +53,16 @@ class SalesInvoiceReceiptMapper {
         .map((SalesInvoiceLineEntity line) {
           final double lineRate = line.rate ?? 0;
           final String normalizedUom = line.uom.trim();
-          final List<String> trackingDetails = <String>[
+          final List<String> detailLines = <String>[
             if (line.batchNo.trim().isNotEmpty) 'Batch ${line.batchNo.trim()}',
             if (line.serialNo.trim().isNotEmpty)
               'Serial ${line.serialNo.trim()}',
-          ];
-          final List<String> detailLines = <String>[
-            if (trackingDetails.isNotEmpty) trackingDetails.join(' | '),
             if (line.expiryDate != null)
               'Expiry ${AppDateFormat.formatDisplayDate(line.expiryDate)}',
           ];
 
           return AppReceiptItemRow(
-            title: _orDash(line.itemCode),
+            title: _preferredItemLabel(line),
             subtitle: lineRate > 0
                 ? 'Unit ${_formatMoney(invoice.currency, lineRate)}'
                 : null,
@@ -103,5 +114,13 @@ class SalesInvoiceReceiptMapper {
   String _orDash(String value) {
     final String normalized = value.trim();
     return normalized.isEmpty ? '-' : normalized;
+  }
+
+  String _preferredItemLabel(SalesInvoiceLineEntity line) {
+    final String itemName = line.itemName.trim();
+    if (itemName.isNotEmpty) {
+      return itemName;
+    }
+    return _orDash(line.itemCode);
   }
 }

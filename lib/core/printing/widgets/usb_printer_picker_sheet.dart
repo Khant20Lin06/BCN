@@ -43,11 +43,11 @@ Future<UsbPrinterConfig?> showUsbPrinterPickerSheet(
                     children: <Widget>[
                       _PickerTag(
                         icon: Icons.straighten_rounded,
-                        label: 'Paper ${selectedPaperSize.label}',
+                        label: selectedPaperSize.profileTitle,
                       ),
-                      const _PickerTag(
+                      _PickerTag(
                         icon: Icons.settings_suggest_rounded,
-                        label: 'Using Printer Setup size',
+                        label: selectedPaperSize.profileBadge,
                       ),
                     ],
                   ),

@@ -10,11 +10,14 @@ import '../../../../app/navigation/app_navigation_config.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/logging/app_trace.dart';
+import '../../../../core/printing/app_receipt_models.dart';
+import '../../../../core/printing/esc_pos_text_receipt_service.dart';
 import '../../../../core/printing/frappe_print_capture_service.dart';
 import '../../../../core/printing/frappe_print_view_page.dart';
 import '../../../../core/printing/printer_interface.dart';
 import '../../../../core/printing/printing_option_sheets.dart';
 import '../../../../core/printing/sales_invoice_pdf_service.dart';
+import '../../../../core/printing/sales_invoice_receipt_mapper.dart';
 import '../../../../core/printing/thermal_printer_config.dart';
 import '../../../../core/printing/thermal_printer_device.dart';
 import '../../../../core/printing/thermal_receipt_service.dart';
@@ -30,9 +33,12 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import 'sales_invoices_controller.dart';
 
-final printActionCoordinatorProvider = Provider<PrintActionCoordinator>((Ref ref) {
+final printActionCoordinatorProvider = Provider<PrintActionCoordinator>((
+  Ref ref,
+) {
   return PrintActionCoordinator(
     printService: ref.read(salesInvoicePdfServiceProvider),
+    escPosTextReceiptService: ref.read(escPosTextReceiptServiceProvider),
     printCaptureService: ref.read(frappePrintCaptureServiceProvider),
     thermalReceiptService: ref.read(thermalReceiptServiceProvider),
     usbReceiptService: ref.read(usbReceiptServiceProvider),
@@ -131,6 +137,15 @@ class _CachedPreparedInvoice {
   final DateTime cachedAt;
 }
 
+class _CachedNativeReceiptBytes {
+  _CachedNativeReceiptBytes(List<int> bytes)
+    : bytes = List<int>.unmodifiable(bytes),
+      cachedAt = DateTime.now();
+
+  final List<int> bytes;
+  final DateTime cachedAt;
+}
+
 class PrintActionCoordinator {
   static const Set<String> _narrowPaperDenseFormats = <String>{
     'sales invoice print',
@@ -138,9 +153,11 @@ class PrintActionCoordinator {
     'pos si v3',
   };
   static const Duration _preparedInvoiceCacheLifetime = Duration(minutes: 2);
+  static const String _standardPrintFormatStorageValue = '__standard__';
 
   PrintActionCoordinator({
     required SalesInvoicePdfService printService,
+    EscPosTextReceiptService? escPosTextReceiptService,
     FrappePrintCaptureService? printCaptureService,
     required ThermalReceiptService thermalReceiptService,
     required UsbReceiptService usbReceiptService,
@@ -150,14 +167,15 @@ class PrintActionCoordinator {
         showSalesInvoicePrintOptionsSheet,
     ServerPrintFormatSelector selectServerPrintFormat =
         showServerPrintFormatPickerSheet,
-    ThermalPrinterSelector selectThermalPrinter =
-        showThermalPrinterPickerSheet,
+    ThermalPrinterSelector selectThermalPrinter = showThermalPrinterPickerSheet,
     UsbPrinterSelector selectUsbPrinter = showUsbPrinterPickerSheet,
     SalesInvoiceSessionLoader? loadSession,
     SalesInvoicePrintPreviewOpener openPrintPreview =
         showSalesInvoicePrintPreviewPage,
     Talker? logger,
   }) : _printService = printService,
+       _escPosTextReceiptService =
+           escPosTextReceiptService ?? EscPosTextReceiptService(),
        _printCaptureService = printCaptureService,
        _thermalReceiptService = thermalReceiptService,
        _usbReceiptService = usbReceiptService,
@@ -169,9 +187,11 @@ class PrintActionCoordinator {
        _selectUsbPrinter = selectUsbPrinter,
        _loadSession = loadSession,
        _openPrintPreview = openPrintPreview,
-       _logger = logger;
+       _logger = logger,
+       _salesInvoiceReceiptMapper = const SalesInvoiceReceiptMapper();
 
   final SalesInvoicePdfService _printService;
+  final EscPosTextReceiptService _escPosTextReceiptService;
   final FrappePrintCaptureService? _printCaptureService;
   final ThermalReceiptService _thermalReceiptService;
   final UsbReceiptService _usbReceiptService;
@@ -184,8 +204,11 @@ class PrintActionCoordinator {
   final SalesInvoiceSessionLoader? _loadSession;
   final SalesInvoicePrintPreviewOpener _openPrintPreview;
   final Talker? _logger;
+  final SalesInvoiceReceiptMapper _salesInvoiceReceiptMapper;
   final Map<String, _CachedPreparedInvoice> _preparedInvoiceCache =
       <String, _CachedPreparedInvoice>{};
+  final Map<String, _CachedNativeReceiptBytes> _nativeReceiptBytesCache =
+      <String, _CachedNativeReceiptBytes>{};
 
   Future<void> printWithSavedSetup(
     BuildContext context, {
@@ -197,7 +220,8 @@ class PrintActionCoordinator {
       return;
     }
 
-    final _ConfiguredPrinterSetup? setup = await _resolveConfiguredPrinterSetup();
+    final _ConfiguredPrinterSetup? setup =
+        await _resolveConfiguredPrinterSetup();
     if (!context.mounted) {
       return;
     }
@@ -232,17 +256,12 @@ class PrintActionCoordinator {
     if (_storageService == null) {
       return;
     }
-    final _ConfiguredPrinterSetup? setup = await _resolveConfiguredPrinterSetup();
+    final _ConfiguredPrinterSetup? setup =
+        await _resolveConfiguredPrinterSetup();
     if (setup == null || !context.mounted) {
       return;
     }
-    unawaited(
-      _primeConfiguredSetup(
-        context,
-        invoice: invoice,
-        setup: setup,
-      ),
-    );
+    unawaited(_primeConfiguredSetup(context, invoice: invoice, setup: setup));
   }
 
   Future<void> prepareSavedSetupForId(
@@ -252,7 +271,8 @@ class PrintActionCoordinator {
     if (_storageService == null) {
       return;
     }
-    final _ConfiguredPrinterSetup? setup = await _resolveConfiguredPrinterSetup();
+    final _ConfiguredPrinterSetup? setup =
+        await _resolveConfiguredPrinterSetup();
     if (setup == null || !context.mounted) {
       return;
     }
@@ -267,13 +287,7 @@ class PrintActionCoordinator {
       return;
     }
     _cachePreparedInvoice(invoice);
-    unawaited(
-      _primeConfiguredSetup(
-        context,
-        invoice: invoice,
-        setup: setup,
-      ),
-    );
+    unawaited(_primeConfiguredSetup(context, invoice: invoice, setup: setup));
   }
 
   Future<void> printWithSavedSetupForId(
@@ -312,10 +326,10 @@ class PrintActionCoordinator {
     BuildContext context, {
     required SalesInvoiceEntity invoice,
   }) async {
-    final ThermalPrinterConfig? savedPrinter =
-        await _thermalReceiptService.getSavedPrinter();
-    final UsbPrinterConfig? savedUsbPrinter =
-        await _usbReceiptService.getSavedPrinter();
+    final ThermalPrinterConfig? savedPrinter = await _thermalReceiptService
+        .getSavedPrinter();
+    final UsbPrinterConfig? savedUsbPrinter = await _usbReceiptService
+        .getSavedPrinter();
     if (!context.mounted) {
       return;
     }
@@ -330,12 +344,11 @@ class PrintActionCoordinator {
       },
     );
 
-    final SalesInvoicePrintOption? selectedOption =
-        await _selectPrintOption(
-          context,
-          hasSavedThermalPrinter: savedPrinter != null,
-          hasSavedUsbPrinter: savedUsbPrinter != null,
-        );
+    final SalesInvoicePrintOption? selectedOption = await _selectPrintOption(
+      context,
+      hasSavedThermalPrinter: savedPrinter != null,
+      hasSavedUsbPrinter: savedUsbPrinter != null,
+    );
     if (!context.mounted || selectedOption == null) {
       return;
     }
@@ -411,11 +424,12 @@ class PrintActionCoordinator {
       return null;
     }
 
-    final PrinterInterface? preferredInterface =
-        await storageService.getPreferredPrinterInterface();
-    final ThermalPrinterConfig? thermalPrinter =
-        await _thermalReceiptService.getSavedPrinter();
-    final UsbPrinterConfig? usbPrinter = await _usbReceiptService.getSavedPrinter();
+    final PrinterInterface? preferredInterface = await storageService
+        .getPreferredPrinterInterface();
+    final ThermalPrinterConfig? thermalPrinter = await _thermalReceiptService
+        .getSavedPrinter();
+    final UsbPrinterConfig? usbPrinter = await _usbReceiptService
+        .getSavedPrinter();
     final PrinterInterface? configuredInterface = _pickConfiguredInterface(
       preferredInterface: preferredInterface,
       thermalPrinter: thermalPrinter,
@@ -477,7 +491,11 @@ class PrintActionCoordinator {
   }) async {
     final String normalizedPreferredFormat =
         (await loadPreferredFormat())?.trim() ?? '';
-    final String loweredPreferredFormat = normalizedPreferredFormat.toLowerCase();
+    if (_isStoredStandardPrintFormat(normalizedPreferredFormat)) {
+      return const ServerPrintFormatOption.standard();
+    }
+    final String loweredPreferredFormat = normalizedPreferredFormat
+        .toLowerCase();
 
     if (normalizedPreferredFormat.isNotEmpty &&
         (paperSize != ThermalPrinterPaperSize.mm58 ||
@@ -493,10 +511,12 @@ class PrintActionCoordinator {
       return const ServerPrintFormatOption.standard();
     }
 
-    final List<ServerPrintFormatOption> formats =
-        await _printService.fetchServerPrintFormats();
-    final ServerPrintFormatOption? thermalFriendlyFormat =
-        _findFormatByName(formats, 'POS Receipt');
+    final List<ServerPrintFormatOption> formats = await _printService
+        .fetchServerPrintFormats();
+    final ServerPrintFormatOption? thermalFriendlyFormat = _findFormatByName(
+      formats,
+      'POS Receipt',
+    );
 
     if (paperSize == ThermalPrinterPaperSize.mm58 &&
         thermalFriendlyFormat != null &&
@@ -517,14 +537,35 @@ class PrintActionCoordinator {
     return const ServerPrintFormatOption.standard();
   }
 
+  bool _isStoredStandardPrintFormat(String? value) {
+    return (value ?? '').trim() == _standardPrintFormatStorageValue;
+  }
+
+  String _storedPrintFormatValueFor(ServerPrintFormatOption format) {
+    return (format.serverValue ?? _standardPrintFormatStorageValue).trim();
+  }
+
+  String? _selectedServerValueForPicker(String? rawValue) {
+    final String normalized = (rawValue ?? '').trim();
+    if (normalized.isEmpty || _isStoredStandardPrintFormat(normalized)) {
+      return null;
+    }
+    return normalized;
+  }
+
+  bool _usesNativeStandardReceipt(ServerPrintFormatOption format) {
+    return format.serverValue == null;
+  }
+
   ServerPrintFormatOption? _findFormatByName(
     List<ServerPrintFormatOption> formats,
     String name,
   ) {
     final String normalizedName = name.trim().toLowerCase();
     for (final ServerPrintFormatOption format in formats) {
-      final String normalizedServerValue =
-          (format.serverValue ?? '').trim().toLowerCase();
+      final String normalizedServerValue = (format.serverValue ?? '')
+          .trim()
+          .toLowerCase();
       final String normalizedLabel = format.label.trim().toLowerCase();
       if (normalizedServerValue == normalizedName ||
           normalizedLabel == normalizedName) {
@@ -540,11 +581,25 @@ class PrintActionCoordinator {
     required _ConfiguredPrinterSetup setup,
   }) {
     if (setup.interface == PrinterInterface.bluetooth) {
+      if (_usesNativeStandardReceipt(setup.selectedFormat)) {
+        return _printThermalNativeReceipt(
+          context: context,
+          invoice: invoice,
+          printer: setup.thermalPrinter!,
+        );
+      }
       return _printThermalServerReceipt(
         context: context,
         invoice: invoice,
         printer: setup.thermalPrinter!,
         selectedFormat: setup.selectedFormat,
+      );
+    }
+    if (_usesNativeStandardReceipt(setup.selectedFormat)) {
+      return _printUsbNativeReceipt(
+        context: context,
+        invoice: invoice,
+        printer: setup.usbPrinter!,
       );
     }
     return _printUsbServerReceipt(
@@ -684,7 +739,9 @@ class PrintActionCoordinator {
     }
   }
 
-  Future<SalesInvoiceEntity?> _loadInvoiceSilently(String salesInvoiceId) async {
+  Future<SalesInvoiceEntity?> _loadInvoiceSilently(
+    String salesInvoiceId,
+  ) async {
     try {
       final SalesInvoiceEntity invoice = await _salesInvoicesController
           .getSalesInvoiceDetail(salesInvoiceId);
@@ -722,13 +779,65 @@ class PrintActionCoordinator {
     for (final String key in expiredKeys) {
       _preparedInvoiceCache.remove(key);
     }
+    final List<String> expiredNativeKeys = _nativeReceiptBytesCache.entries
+        .where(
+          (MapEntry<String, _CachedNativeReceiptBytes> entry) =>
+              now.difference(entry.value.cachedAt) >
+              _preparedInvoiceCacheLifetime,
+        )
+        .map((MapEntry<String, _CachedNativeReceiptBytes> entry) => entry.key)
+        .toList(growable: false);
+    for (final String key in expiredNativeKeys) {
+      _nativeReceiptBytesCache.remove(key);
+    }
+  }
+
+  String _nativeReceiptCacheKey({
+    required String invoiceId,
+    required ThermalPrinterPaperSize paperSize,
+  }) {
+    return '${invoiceId.trim()}::${paperSize.name}';
+  }
+
+  void _cacheNativeReceiptBytes({
+    required String invoiceId,
+    required ThermalPrinterPaperSize paperSize,
+    required List<int> bytes,
+  }) {
+    final String normalizedInvoiceId = invoiceId.trim();
+    if (normalizedInvoiceId.isEmpty || bytes.isEmpty) {
+      return;
+    }
+    _nativeReceiptBytesCache[_nativeReceiptCacheKey(
+      invoiceId: normalizedInvoiceId,
+      paperSize: paperSize,
+    )] = _CachedNativeReceiptBytes(
+      bytes,
+    );
+    _prunePreparedInvoiceCache();
+  }
+
+  List<int>? _readNativeReceiptBytes({
+    required String invoiceId,
+    required ThermalPrinterPaperSize paperSize,
+  }) {
+    _prunePreparedInvoiceCache();
+    final _CachedNativeReceiptBytes? cached =
+        _nativeReceiptBytesCache[_nativeReceiptCacheKey(
+          invoiceId: invoiceId,
+          paperSize: paperSize,
+        )];
+    if (cached == null) {
+      return null;
+    }
+    return List<int>.from(cached.bytes);
   }
 
   Future<ThermalPrinterPickerRefreshResult> _loadThermalPrinterPickerState({
     ThermalPrinterConfig? savedPrinter,
   }) async {
-    final String? readyError =
-        await _thermalReceiptService.ensureBluetoothReady(forDiscovery: true);
+    final String? readyError = await _thermalReceiptService
+        .ensureBluetoothReady(forDiscovery: true);
     if (readyError != null) {
       return ThermalPrinterPickerRefreshResult(
         printers: _mergeThermalPrinters(
@@ -781,17 +890,8 @@ class PrintActionCoordinator {
     required SalesInvoiceEntity invoice,
     required _ServerPdfAction action,
   }) async {
-    final List<ServerPrintFormatOption> printFormats =
-        await _printService.fetchServerPrintFormats();
-    if (!context.mounted) {
-      return null;
-    }
-
     final ServerPrintFormatOption? selectedFormat =
-        await _selectServerPrintFormat(
-          context,
-          printFormats: printFormats,
-        );
+        await _chooseServerPrintFormat(context);
     if (!context.mounted || selectedFormat == null) {
       return null;
     }
@@ -853,16 +953,9 @@ class PrintActionCoordinator {
       return 'Sign in again to open the print preview.';
     }
 
-    final List<ServerPrintFormatOption> printFormats =
-        await _printService.fetchServerPrintFormats();
-    if (!context.mounted) {
-      return null;
-    }
-
     final ServerPrintFormatOption? selectedFormat =
-        await _selectServerPrintFormat(
+        await _chooseServerPrintFormat(
           context,
-          printFormats: printFormats,
           title: 'Choose Print Preview Format',
           description: 'Open the selected server print format inside the app.',
         );
@@ -893,17 +986,25 @@ class PrintActionCoordinator {
       return null;
     }
 
-    final ServerPrintFormatOption? selectedFormat =
-        await _selectReceiptServerPrintFormat(
-          context,
-          title: 'Choose Thermal Receipt Format',
-          description:
-              'Only server-allowed receipt formats are shown for this Bluetooth printer.',
-          loadPreferredFormat: _thermalReceiptService.getPreferredPrintFormat,
-          savePreferredFormat: _thermalReceiptService.savePreferredPrintFormat,
-        );
+    final ServerPrintFormatOption?
+    selectedFormat = await _chooseServerPrintFormat(
+      context,
+      title: 'Choose Thermal Receipt Format',
+      description:
+          'Only server-allowed receipt formats are shown for this Bluetooth printer.',
+      loadPreferredFormat: _thermalReceiptService.getPreferredPrintFormat,
+      savePreferredFormat: _thermalReceiptService.savePreferredPrintFormat,
+    );
     if (!context.mounted || selectedFormat == null) {
       return null;
+    }
+
+    if (_usesNativeStandardReceipt(selectedFormat)) {
+      return _printThermalNativeReceipt(
+        context: context,
+        invoice: invoice,
+        printer: printer,
+      );
     }
 
     return _printThermalServerReceipt(
@@ -914,68 +1015,38 @@ class PrintActionCoordinator {
     );
   }
 
-  Future<String?> _printThermalServerReceipt({
+  Future<String?> _printThermalNativeReceipt({
     required BuildContext context,
     required SalesInvoiceEntity invoice,
     required ThermalPrinterConfig printer,
-    required ServerPrintFormatOption selectedFormat,
   }) async {
     return _runWithPrintLoadingDialog(
       context,
-      message: 'Preparing the receipt and sending it to the Bluetooth printer...',
+      message:
+          'Preparing the fast receipt and sending it to the Bluetooth printer...',
       operation: () async {
-        final String formatName = selectedFormat.serverValue ?? 'Standard';
         final Future<String?> warmConnectionFuture = _thermalReceiptService
             .warmConnection(printer: printer);
-        final Uint8List? capturedImage = await _tryLoadCapturedPreviewImage(
-          context,
-          invoice: invoice,
-          paperSize: printer.paperSize,
-          printFormat: selectedFormat.serverValue,
-          stagePrefix: 'thermal',
-        );
-        final String? warmConnectionError = await warmConnectionFuture;
-        if (warmConnectionError != null) {
-          return warmConnectionError;
-        }
-        if (capturedImage != null) {
-          final String? errorMessage = await _thermalReceiptService.printImageReceipt(
-            imageBytes: capturedImage,
-            printer: printer,
-          );
-          if (errorMessage == null) {
-            appTraceInfo(
-              _logger,
-              AppTraceDomain.print,
-              stage: 'thermal_preview_capture_print_completed',
-              details: <String, dynamic>{
-                'invoiceId': invoice.id,
-                'printer': printer.macAddress,
-                'format': formatName,
-              },
-            );
-          }
-          return errorMessage;
-        }
-
         try {
-          final Uint8List pdfBytes = await _loadServerReceiptPdf(
-            invoice,
-            printFormat: selectedFormat.serverValue,
+          final List<int> bytes = await _buildNativeReceiptBytes(
+            invoice: invoice,
+            paperSize: printer.paperSize,
           );
-          final String? errorMessage = await _thermalReceiptService.printPdfReceipt(
-            pdfBytes: pdfBytes,
-            printer: printer,
-          );
+          final String? warmConnectionError = await warmConnectionFuture;
+          if (warmConnectionError != null) {
+            return warmConnectionError;
+          }
+          final String? errorMessage = await _thermalReceiptService
+              .printEscPosBytes(bytes: bytes, printer: printer);
           if (errorMessage == null) {
             appTraceInfo(
               _logger,
               AppTraceDomain.print,
-              stage: 'thermal_server_pdf_print_completed',
+              stage: 'thermal_native_receipt_print_completed',
               details: <String, dynamic>{
                 'invoiceId': invoice.id,
                 'printer': printer.macAddress,
-                'format': formatName,
+                'format': 'Standard',
               },
             );
           }
@@ -984,18 +1055,44 @@ class PrintActionCoordinator {
           appTraceError(
             _logger,
             AppTraceDomain.print,
-            stage: 'thermal_server_receipt_render_failed',
+            stage: 'thermal_native_receipt_render_failed',
             details: <String, dynamic>{
               'invoiceId': invoice.id,
               'printer': printer.macAddress,
-              'format': formatName,
+              'format': 'Standard',
             },
             error: error,
             stackTrace: stackTrace,
           );
-          return 'Unable to prepare the selected thermal receipt format.';
+          return 'Unable to prepare the fast thermal receipt.';
         }
       },
+    );
+  }
+
+  Future<String?> _printThermalServerReceipt({
+    required BuildContext context,
+    required SalesInvoiceEntity invoice,
+    required ThermalPrinterConfig printer,
+    required ServerPrintFormatOption selectedFormat,
+  }) async {
+    return _printServerReceipt(
+      context,
+      invoice: invoice,
+      paperSize: printer.paperSize,
+      printerIdentifier: printer.macAddress,
+      printFormat: selectedFormat.serverValue,
+      loadingMessage:
+          'Preparing the receipt and sending it to the Bluetooth printer...',
+      stagePrefix: 'thermal',
+      renderFailureMessage:
+          'Unable to prepare the selected thermal receipt format.',
+      warmConnection: () =>
+          _thermalReceiptService.warmConnection(printer: printer),
+      printPreviewImage: (Uint8List imageBytes) => _thermalReceiptService
+          .printImageReceipt(imageBytes: imageBytes, printer: printer),
+      printPdfBytes: (Uint8List pdfBytes) => _thermalReceiptService
+          .printPdfReceipt(pdfBytes: pdfBytes, printer: printer),
     );
   }
 
@@ -1020,42 +1117,41 @@ class PrintActionCoordinator {
   Future<ThermalPrinterConfig?> _selectThermalPrinterOnly(
     BuildContext context,
   ) async {
-    final ThermalPrinterConfig? savedPrinter =
-        await _thermalReceiptService.getSavedPrinter();
-    final _ThermalPrinterLookupResult lookupResult = _ThermalPrinterLookupResult(
-      printers: _mergeThermalPrinters(
-        const <ThermalPrinterDevice>[],
-        savedPrinter: savedPrinter,
-      ),
-      helperMessage: savedPrinter == null
-          ? 'Searching Bluetooth printers...'
-          : 'Saved printer shown below. Refresh to search nearby printers.',
-    );
+    final ThermalPrinterConfig? savedPrinter = await _thermalReceiptService
+        .getSavedPrinter();
+    final _ThermalPrinterLookupResult lookupResult =
+        _ThermalPrinterLookupResult(
+          printers: _mergeThermalPrinters(
+            const <ThermalPrinterDevice>[],
+            savedPrinter: savedPrinter,
+          ),
+          helperMessage: savedPrinter == null
+              ? 'Searching Bluetooth printers...'
+              : 'Saved printer shown below. Refresh to search nearby printers.',
+        );
     if (!context.mounted) {
       return null;
     }
 
-    final ThermalPrinterConfig? selectedPrinter =
-        await _selectThermalPrinter(
-          context,
-          printers: lookupResult.printers,
-          savedPrinter: savedPrinter,
-          helperMessage: lookupResult.helperMessage,
-          onPair: (ThermalPrinterDevice printer) =>
-              _thermalReceiptService.pairPrinter(printer.macAddress),
-          onRefreshPrinters: () => _loadThermalPrinterPickerState(
-            savedPrinter: savedPrinter,
-          ),
-          autoRefresh: true,
-        );
+    final ThermalPrinterConfig? selectedPrinter = await _selectThermalPrinter(
+      context,
+      printers: lookupResult.printers,
+      savedPrinter: savedPrinter,
+      helperMessage: lookupResult.helperMessage,
+      onPair: (ThermalPrinterDevice printer) =>
+          _thermalReceiptService.pairPrinter(printer.macAddress),
+      onRefreshPrinters: () =>
+          _loadThermalPrinterPickerState(savedPrinter: savedPrinter),
+      autoRefresh: true,
+    );
     return selectedPrinter;
   }
 
   Future<ThermalPrinterConfig?> _ensureThermalPrinterSelected(
     BuildContext context,
   ) async {
-    final ThermalPrinterConfig? savedPrinter =
-        await _thermalReceiptService.getSavedPrinter();
+    final ThermalPrinterConfig? savedPrinter = await _thermalReceiptService
+        .getSavedPrinter();
     if (savedPrinter != null) {
       return savedPrinter;
     }
@@ -1103,25 +1199,85 @@ class PrintActionCoordinator {
       merged[address] = printer;
     }
 
-    final List<ThermalPrinterDevice> ordered =
-        merged.values.toList(growable: false)
-          ..sort((ThermalPrinterDevice left, ThermalPrinterDevice right) {
-            final bool leftIsSaved =
-                savedPrinter != null && left.macAddress == savedPrinter.macAddress;
-            final bool rightIsSaved =
-                savedPrinter != null &&
-                right.macAddress == savedPrinter.macAddress;
-            if (leftIsSaved != rightIsSaved) {
-              return leftIsSaved ? -1 : 1;
-            }
-            if (left.isPaired != right.isPaired) {
-              return left.isPaired ? -1 : 1;
-            }
-            return left.displayName.toLowerCase().compareTo(
-              right.displayName.toLowerCase(),
-            );
-          });
+    final List<ThermalPrinterDevice>
+    ordered = merged.values.toList(growable: false)
+      ..sort((ThermalPrinterDevice left, ThermalPrinterDevice right) {
+        final bool leftIsSaved =
+            savedPrinter != null && left.macAddress == savedPrinter.macAddress;
+        final bool rightIsSaved =
+            savedPrinter != null && right.macAddress == savedPrinter.macAddress;
+        if (leftIsSaved != rightIsSaved) {
+          return leftIsSaved ? -1 : 1;
+        }
+        if (left.isPaired != right.isPaired) {
+          return left.isPaired ? -1 : 1;
+        }
+        return left.displayName.toLowerCase().compareTo(
+          right.displayName.toLowerCase(),
+        );
+      });
     return ordered;
+  }
+
+  Future<SalesInvoiceEntity> _ensureNativeReceiptInvoiceReady(
+    SalesInvoiceEntity invoice, {
+    bool allowSilentFetch = false,
+  }) async {
+    if (invoice.items.isNotEmpty) {
+      _cachePreparedInvoice(invoice);
+      return invoice;
+    }
+
+    final SalesInvoiceEntity? cachedInvoice = _readPreparedInvoiceCache(
+      invoice.id,
+    );
+    if (cachedInvoice != null && cachedInvoice.items.isNotEmpty) {
+      return cachedInvoice;
+    }
+
+    final SalesInvoiceEntity? loadedInvoice = allowSilentFetch
+        ? await _loadInvoiceSilently(invoice.id)
+        : await _salesInvoicesController.getSalesInvoiceDetail(invoice.id);
+    if (loadedInvoice != null) {
+      _cachePreparedInvoice(loadedInvoice);
+      return loadedInvoice;
+    }
+
+    throw StateError('Unable to load invoice details for native receipt.');
+  }
+
+  Future<List<int>> _buildNativeReceiptBytes({
+    required SalesInvoiceEntity invoice,
+    required ThermalPrinterPaperSize paperSize,
+    bool allowSilentFetch = false,
+  }) async {
+    final List<int>? cachedBytes = _readNativeReceiptBytes(
+      invoiceId: invoice.id,
+      paperSize: paperSize,
+    );
+    if (cachedBytes != null) {
+      return cachedBytes;
+    }
+
+    final SalesInvoiceEntity readyInvoice =
+        await _ensureNativeReceiptInvoiceReady(
+          invoice,
+          allowSilentFetch: allowSilentFetch,
+        );
+    final AppReceiptDocument receipt = _salesInvoiceReceiptMapper.map(
+      readyInvoice,
+    );
+    final List<int> bytes = await _escPosTextReceiptService.buildReceiptBytes(
+      receipt: receipt,
+      paperSize: paperSize,
+      layout: EscPosReceiptLayout.standaloneForm,
+    );
+    _cacheNativeReceiptBytes(
+      invoiceId: readyInvoice.id,
+      paperSize: paperSize,
+      bytes: bytes,
+    );
+    return bytes;
   }
 
   Future<String?> _handleUsbReceiptAction(
@@ -1142,17 +1298,25 @@ class PrintActionCoordinator {
       return null;
     }
 
-    final ServerPrintFormatOption? selectedFormat =
-        await _selectReceiptServerPrintFormat(
-          context,
-          title: 'Choose USB Receipt Format',
-          description:
-              'Only server-allowed receipt formats are shown for this USB printer.',
-          loadPreferredFormat: _usbReceiptService.getPreferredPrintFormat,
-          savePreferredFormat: _usbReceiptService.savePreferredPrintFormat,
-        );
+    final ServerPrintFormatOption?
+    selectedFormat = await _chooseServerPrintFormat(
+      context,
+      title: 'Choose USB Receipt Format',
+      description:
+          'Only server-allowed receipt formats are shown for this USB printer.',
+      loadPreferredFormat: _usbReceiptService.getPreferredPrintFormat,
+      savePreferredFormat: _usbReceiptService.savePreferredPrintFormat,
+    );
     if (!context.mounted || selectedFormat == null) {
       return null;
+    }
+
+    if (_usesNativeStandardReceipt(selectedFormat)) {
+      return _printUsbNativeReceipt(
+        context: context,
+        invoice: invoice,
+        printer: printerToUse,
+      );
     }
 
     return _printUsbServerReceipt(
@@ -1163,68 +1327,38 @@ class PrintActionCoordinator {
     );
   }
 
-  Future<String?> _printUsbServerReceipt({
+  Future<String?> _printUsbNativeReceipt({
     required BuildContext context,
     required SalesInvoiceEntity invoice,
     required UsbPrinterConfig printer,
-    required ServerPrintFormatOption selectedFormat,
   }) async {
     return _runWithPrintLoadingDialog(
       context,
-      message: 'Preparing the receipt and sending it to the USB printer...',
+      message:
+          'Preparing the fast receipt and sending it to the USB printer...',
       operation: () async {
-        final String formatName = selectedFormat.serverValue ?? 'Standard';
         final Future<String?> warmConnectionFuture = _usbReceiptService
             .warmConnection(printer: printer);
-        final Uint8List? capturedImage = await _tryLoadCapturedPreviewImage(
-          context,
-          invoice: invoice,
-          paperSize: printer.paperSize,
-          printFormat: selectedFormat.serverValue,
-          stagePrefix: 'usb',
-        );
-        final String? warmConnectionError = await warmConnectionFuture;
-        if (warmConnectionError != null) {
-          return warmConnectionError;
-        }
-        if (capturedImage != null) {
-          final String? errorMessage = await _usbReceiptService.printImageReceipt(
-            imageBytes: capturedImage,
-            printer: printer,
-          );
-          if (errorMessage == null) {
-            appTraceInfo(
-              _logger,
-              AppTraceDomain.print,
-              stage: 'usb_preview_capture_print_completed',
-              details: <String, dynamic>{
-                'invoiceId': invoice.id,
-                'printer': printer.vendorProductKey,
-                'format': formatName,
-              },
-            );
-          }
-          return errorMessage;
-        }
-
         try {
-          final Uint8List pdfBytes = await _loadServerReceiptPdf(
-            invoice,
-            printFormat: selectedFormat.serverValue,
+          final List<int> bytes = await _buildNativeReceiptBytes(
+            invoice: invoice,
+            paperSize: printer.paperSize,
           );
-          final String? errorMessage = await _usbReceiptService.printPdfReceipt(
-            pdfBytes: pdfBytes,
-            printer: printer,
-          );
+          final String? warmConnectionError = await warmConnectionFuture;
+          if (warmConnectionError != null) {
+            return warmConnectionError;
+          }
+          final String? errorMessage = await _usbReceiptService
+              .printEscPosBytes(bytes: bytes, printer: printer);
           if (errorMessage == null) {
             appTraceInfo(
               _logger,
               AppTraceDomain.print,
-              stage: 'usb_server_pdf_print_completed',
+              stage: 'usb_native_receipt_print_completed',
               details: <String, dynamic>{
                 'invoiceId': invoice.id,
                 'printer': printer.vendorProductKey,
-                'format': formatName,
+                'format': 'Standard',
               },
             );
           }
@@ -1233,28 +1367,45 @@ class PrintActionCoordinator {
           appTraceError(
             _logger,
             AppTraceDomain.print,
-            stage: 'usb_server_receipt_render_failed',
+            stage: 'usb_native_receipt_render_failed',
             details: <String, dynamic>{
               'invoiceId': invoice.id,
               'printer': printer.vendorProductKey,
-              'format': formatName,
+              'format': 'Standard',
             },
             error: error,
             stackTrace: stackTrace,
           );
-          return 'Unable to prepare the selected USB receipt format.';
+          return 'Unable to prepare the fast USB receipt.';
         }
       },
     );
   }
 
-  Future<Uint8List> _loadServerReceiptPdf(
-    SalesInvoiceEntity invoice, {
-    required String? printFormat,
-  }) {
-    return _printService.fetchServerPdfBytes(
-      invoice,
-      printFormat: printFormat,
+  Future<String?> _printUsbServerReceipt({
+    required BuildContext context,
+    required SalesInvoiceEntity invoice,
+    required UsbPrinterConfig printer,
+    required ServerPrintFormatOption selectedFormat,
+  }) async {
+    return _printServerReceipt(
+      context,
+      invoice: invoice,
+      paperSize: printer.paperSize,
+      printerIdentifier: printer.vendorProductKey,
+      printFormat: selectedFormat.serverValue,
+      loadingMessage:
+          'Preparing the receipt and sending it to the USB printer...',
+      stagePrefix: 'usb',
+      renderFailureMessage:
+          'Unable to prepare the selected USB receipt format.',
+      warmConnection: () => _usbReceiptService.warmConnection(printer: printer),
+      printPreviewImage: (Uint8List imageBytes) => _usbReceiptService
+          .printImageReceipt(imageBytes: imageBytes, printer: printer),
+      printPdfBytes: (Uint8List pdfBytes) => _usbReceiptService.printPdfReceipt(
+        pdfBytes: pdfBytes,
+        printer: printer,
+      ),
     );
   }
 
@@ -1298,7 +1449,7 @@ class PrintActionCoordinator {
         stage: '${stagePrefix}_preview_capture_failed',
         details: <String, dynamic>{
           'invoiceId': invoice.id,
-          'format': printFormat ?? 'Standard',
+          'format': _formatNameForLog(printFormat),
         },
       );
       appTraceError(
@@ -1307,13 +1458,98 @@ class PrintActionCoordinator {
         stage: '${stagePrefix}_preview_capture_failed_exception',
         details: <String, dynamic>{
           'invoiceId': invoice.id,
-          'format': printFormat ?? 'Standard',
+          'format': _formatNameForLog(printFormat),
         },
         error: error,
         stackTrace: stackTrace,
       );
       return null;
     }
+  }
+
+  Future<String?> _printServerReceipt(
+    BuildContext context, {
+    required SalesInvoiceEntity invoice,
+    required ThermalPrinterPaperSize paperSize,
+    required String printerIdentifier,
+    required String? printFormat,
+    required String loadingMessage,
+    required String stagePrefix,
+    required String renderFailureMessage,
+    required Future<String?> Function() warmConnection,
+    required Future<String?> Function(Uint8List imageBytes) printPreviewImage,
+    required Future<String?> Function(Uint8List pdfBytes) printPdfBytes,
+  }) async {
+    return _runWithPrintLoadingDialog(
+      context,
+      message: loadingMessage,
+      operation: () async {
+        final String formatName = _formatNameForLog(printFormat);
+        final Future<String?> warmConnectionFuture = warmConnection();
+        final Uint8List? capturedImage = await _tryLoadCapturedPreviewImage(
+          context,
+          invoice: invoice,
+          paperSize: paperSize,
+          printFormat: printFormat,
+          stagePrefix: stagePrefix,
+        );
+        final String? warmConnectionError = await warmConnectionFuture;
+        if (warmConnectionError != null) {
+          return warmConnectionError;
+        }
+        if (capturedImage != null) {
+          final String? errorMessage = await printPreviewImage(capturedImage);
+          if (errorMessage == null) {
+            appTraceInfo(
+              _logger,
+              AppTraceDomain.print,
+              stage: '${stagePrefix}_preview_capture_print_completed',
+              details: <String, dynamic>{
+                'invoiceId': invoice.id,
+                'printer': printerIdentifier,
+                'format': formatName,
+              },
+            );
+          }
+          return errorMessage;
+        }
+
+        try {
+          final Uint8List pdfBytes = await _printService.fetchServerPdfBytes(
+            invoice,
+            printFormat: printFormat,
+          );
+          final String? errorMessage = await printPdfBytes(pdfBytes);
+          if (errorMessage == null) {
+            appTraceInfo(
+              _logger,
+              AppTraceDomain.print,
+              stage: '${stagePrefix}_server_pdf_print_completed',
+              details: <String, dynamic>{
+                'invoiceId': invoice.id,
+                'printer': printerIdentifier,
+                'format': formatName,
+              },
+            );
+          }
+          return errorMessage;
+        } catch (error, stackTrace) {
+          appTraceError(
+            _logger,
+            AppTraceDomain.print,
+            stage: '${stagePrefix}_server_receipt_render_failed',
+            details: <String, dynamic>{
+              'invoiceId': invoice.id,
+              'printer': printerIdentifier,
+              'format': formatName,
+            },
+            error: error,
+            stackTrace: stackTrace,
+          );
+          return renderFailureMessage;
+        }
+      },
+    );
   }
 
   Future<void> _primeConfiguredSetup(
@@ -1337,13 +1573,29 @@ class PrintActionCoordinator {
         );
       }
 
+      if (_usesNativeStandardReceipt(setup.selectedFormat)) {
+        final ThermalPrinterPaperSize paperSize =
+            setup.interface == PrinterInterface.bluetooth
+            ? setup.thermalPrinter!.paperSize
+            : setup.usbPrinter!.paperSize;
+        tasks.add(
+          _buildNativeReceiptBytes(
+            invoice: invoice,
+            paperSize: paperSize,
+            allowSilentFetch: true,
+          ).then((_) {}),
+        );
+        await Future.wait(tasks, eagerError: false);
+        return;
+      }
+
       final FrappePrintCaptureService? captureService = _printCaptureService;
       final SessionEntity? session = await _loadSession?.call();
       if (captureService != null && session != null && context.mounted) {
         final ThermalPrinterPaperSize paperSize =
             setup.interface == PrinterInterface.bluetooth
-                ? setup.thermalPrinter!.paperSize
-                : setup.usbPrinter!.paperSize;
+            ? setup.thermalPrinter!.paperSize
+            : setup.usbPrinter!.paperSize;
         final String languageCode =
             Localizations.maybeLocaleOf(context)?.languageCode ?? 'en';
         tasks.add(
@@ -1367,19 +1619,21 @@ class PrintActionCoordinator {
     }
   }
 
-  Future<ServerPrintFormatOption?> _selectReceiptServerPrintFormat(
+  Future<ServerPrintFormatOption?> _chooseServerPrintFormat(
     BuildContext context, {
-    required String title,
-    required String description,
-    required Future<String?> Function() loadPreferredFormat,
-    required Future<void> Function(String?) savePreferredFormat,
+    String title = 'Choose Print Format',
+    String description = 'Use a server print format for this sales invoice.',
+    Future<String?> Function()? loadPreferredFormat,
+    Future<void> Function(String?)? savePreferredFormat,
   }) async {
-    final List<ServerPrintFormatOption> printFormats =
-        await _printService.fetchServerPrintFormats();
+    final List<ServerPrintFormatOption> printFormats = await _printService
+        .fetchServerPrintFormats();
     if (!context.mounted) {
       return null;
     }
-    final String? selectedServerValue = await loadPreferredFormat();
+    final String? selectedServerValue = loadPreferredFormat == null
+        ? null
+        : _selectedServerValueForPicker(await loadPreferredFormat());
     if (!context.mounted) {
       return null;
     }
@@ -1394,8 +1648,15 @@ class PrintActionCoordinator {
     if (!context.mounted || selectedFormat == null) {
       return null;
     }
-    await savePreferredFormat(selectedFormat.serverValue);
+    if (savePreferredFormat != null) {
+      await savePreferredFormat(_storedPrintFormatValueFor(selectedFormat));
+    }
     return selectedFormat;
+  }
+
+  String _formatNameForLog(String? printFormat) {
+    final String normalized = (printFormat ?? '').trim();
+    return normalized.isEmpty ? 'Standard' : normalized;
   }
 
   Future<UsbPrinterConfig?> _selectUsbPrinterOnly(BuildContext context) async {
@@ -1404,10 +1665,10 @@ class PrintActionCoordinator {
       return null;
     }
 
-    final UsbPrinterConfig? savedPrinter =
-        await _usbReceiptService.getSavedPrinter();
-    final List<UsbPrinterDevice> discoveredPrinters =
-        await _usbReceiptService.discoverUsbPrinters();
+    final UsbPrinterConfig? savedPrinter = await _usbReceiptService
+        .getSavedPrinter();
+    final List<UsbPrinterDevice> discoveredPrinters = await _usbReceiptService
+        .discoverUsbPrinters();
     if (!context.mounted) {
       return null;
     }
@@ -1422,7 +1683,8 @@ class PrintActionCoordinator {
   Future<UsbPrinterConfig?> _ensureUsbPrinterSelected(
     BuildContext context,
   ) async {
-    final UsbPrinterConfig? savedPrinter = await _usbReceiptService.getSavedPrinter();
+    final UsbPrinterConfig? savedPrinter = await _usbReceiptService
+        .getSavedPrinter();
     if (savedPrinter != null) {
       return savedPrinter;
     }
@@ -1442,9 +1704,7 @@ class PrintActionCoordinator {
       _logger,
       AppTraceDomain.print,
       stage: 'usb_printer_selected',
-      details: <String, dynamic>{
-        'printer': selectedPrinter.vendorProductKey,
-      },
+      details: <String, dynamic>{'printer': selectedPrinter.vendorProductKey},
     );
     return selectedPrinter;
   }
@@ -1455,9 +1715,10 @@ class PrintActionCoordinator {
       return readyError;
     }
 
-    final UsbPrinterConfig? savedPrinter = await _usbReceiptService.getSavedPrinter();
-    final List<UsbPrinterDevice> discoveredPrinters =
-        await _usbReceiptService.discoverUsbPrinters();
+    final UsbPrinterConfig? savedPrinter = await _usbReceiptService
+        .getSavedPrinter();
+    final List<UsbPrinterDevice> discoveredPrinters = await _usbReceiptService
+        .discoverUsbPrinters();
     if (!context.mounted) {
       return null;
     }
@@ -1476,9 +1737,7 @@ class PrintActionCoordinator {
       _logger,
       AppTraceDomain.print,
       stage: 'usb_printer_saved',
-      details: <String, dynamic>{
-        'printer': selectedPrinter.vendorProductKey,
-      },
+      details: <String, dynamic>{'printer': selectedPrinter.vendorProductKey},
     );
     return null;
   }
@@ -1506,19 +1765,13 @@ class PrintActionCoordinator {
       );
     }
     if (selectedOption == SalesInvoicePrintOption.thermalReceipt) {
-      return _handleThermalReceiptAction(
-        context,
-        invoice: invoice,
-      );
+      return _handleThermalReceiptAction(context, invoice: invoice);
     }
     if (selectedOption == SalesInvoicePrintOption.chooseThermalPrinter) {
       return _handleChooseThermalPrinter(context);
     }
     if (selectedOption == SalesInvoicePrintOption.usbReceipt) {
-      return _handleUsbReceiptAction(
-        context,
-        invoice: invoice,
-      );
+      return _handleUsbReceiptAction(context, invoice: invoice);
     }
     return _handleChooseUsbPrinter(context);
   }

@@ -72,10 +72,7 @@ void main() {
           if (path == ApiConstants.stockBalancePath) {
             return <String, dynamic>{
               'data': <Map<String, dynamic>>[
-                <String, dynamic>{
-                  'item_code': 'ITEM-001',
-                  'actual_qty': 5,
-                },
+                <String, dynamic>{'item_code': 'ITEM-001', 'actual_qty': 5},
               ],
             };
           }
@@ -108,7 +105,10 @@ void main() {
           warehouse: 'Stores - BT',
         );
 
-        expect(items.map((item) => item.id), containsAll(<String>['ITEM-001', 'SERV-001']));
+        expect(
+          items.map((item) => item.id),
+          containsAll(<String>['ITEM-001', 'SERV-001']),
+        );
         expect(items.map((item) => item.id), isNot(contains('ITEM-002')));
 
         final warehouseItem = items.firstWhere((item) => item.id == 'ITEM-001');
@@ -137,6 +137,133 @@ void main() {
                 ).captured.single
                 as Map<String, dynamic>;
         expect(priceQuery['filters'] as String, contains('Retail Selling'));
+      },
+    );
+
+    test(
+      'fetchItemsPageWithContext preserves raw page progress when warehouse filtering shrinks visible items',
+      () async {
+        when(
+          () => apiClient.get(
+            any(),
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((Invocation invocation) async {
+          final String path = invocation.positionalArguments.first as String;
+          if (path == ApiConstants.itemPath) {
+            return <String, dynamic>{
+              'data': List<Map<String, dynamic>>.generate(20, (int index) {
+                final int itemNumber = index + 1;
+                final String code =
+                    'ITEM-${itemNumber.toString().padLeft(3, '0')}';
+                return <String, dynamic>{
+                  'name': code,
+                  'item_code': code,
+                  'item_name': 'Warehouse Item $itemNumber',
+                  'item_group': 'Products',
+                  'stock_uom': 'Nos',
+                  'opening_stock': 10,
+                  'is_stock_item': 1,
+                  'standard_rate': 100 + itemNumber,
+                };
+              }),
+            };
+          }
+          if (path == ApiConstants.stockBalancePath) {
+            return <String, dynamic>{
+              'data': <Map<String, dynamic>>[
+                <String, dynamic>{'item_code': 'ITEM-001', 'actual_qty': 3},
+              ],
+            };
+          }
+          if (path == ApiConstants.itemPricePath) {
+            return <String, dynamic>{'data': const <Map<String, dynamic>>[]};
+          }
+          throw StateError('Unexpected GET path: $path');
+        });
+
+        final ItemRemotePageResult page = await dataSource
+            .fetchItemsPageWithContext(
+              const ItemQuery(offset: 0, limit: 20),
+              warehouse: 'Stores - BT',
+            );
+
+        expect(page.items, hasLength(1));
+        expect(page.items.single.id, 'ITEM-001');
+        expect(page.hasMore, isTrue);
+        expect(page.nextOffset, 20);
+      },
+    );
+
+    test(
+      'fetchItemsPageWithContext retries blocked item list fields for POS initial paging',
+      () async {
+        when(
+          () => apiClient.get(
+            any(),
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((Invocation invocation) async {
+          final String path = invocation.positionalArguments.first as String;
+          final Map<String, dynamic> queryParameters =
+              (invocation.namedArguments[#queryParameters]
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
+
+          if (path == ApiConstants.itemPath) {
+            final String fields = queryParameters['fields'] as String? ?? '';
+            if (fields.contains('"barcodes"')) {
+              throw DioException(
+                requestOptions: RequestOptions(path: path),
+                response: Response<dynamic>(
+                  requestOptions: RequestOptions(path: path),
+                  statusCode: 417,
+                  data: <String, dynamic>{
+                    'exc': 'Field not permitted in query: barcodes',
+                  },
+                ),
+                type: DioExceptionType.badResponse,
+              );
+            }
+
+            return <String, dynamic>{
+              'data': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'name': 'ITEM-001',
+                  'item_code': 'ITEM-001',
+                  'item_name': 'Visible Item',
+                  'item_group': 'Products',
+                  'stock_uom': 'Nos',
+                  'opening_stock': 3,
+                  'is_stock_item': 1,
+                  'standard_rate': 1200,
+                },
+              ],
+            };
+          }
+
+          if (path == ApiConstants.stockBalancePath ||
+              path == ApiConstants.itemPricePath) {
+            return <String, dynamic>{'data': const <Map<String, dynamic>>[]};
+          }
+
+          throw StateError('Unexpected GET path: $path');
+        });
+
+        final ItemRemotePageResult page = await dataSource
+            .fetchItemsPageWithContext(const ItemQuery(offset: 0, limit: 20));
+
+        expect(page.items, hasLength(1));
+        expect(page.items.single.id, 'ITEM-001');
+        expect(
+          verify(
+            () => apiClient.get(
+              ApiConstants.itemPath,
+              queryParameters: captureAny(named: 'queryParameters'),
+            ),
+          ).captured,
+          hasLength(2),
+        );
       },
     );
 
@@ -192,11 +319,12 @@ void main() {
           final String path = invocation.positionalArguments.first as String;
           final Map<String, dynamic> queryParameters =
               (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
-            final String filters = (queryParameters['filters'] as String? ?? '');
+            final String filters =
+                (queryParameters['filters'] as String? ?? '');
 
             if (filters.contains('ITEM-BC-001')) {
               return <String, dynamic>{
@@ -292,10 +420,6 @@ void main() {
           ),
         ).thenAnswer((Invocation invocation) async {
           final String path = invocation.positionalArguments.first as String;
-          final Map<String, dynamic> queryParameters =
-              (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
             return <String, dynamic>{'data': const <Map<String, dynamic>>[]};
@@ -330,8 +454,8 @@ void main() {
           final String path = invocation.positionalArguments.first as String;
           final Map<String, dynamic> queryParameters =
               (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
             final String orFilters =
@@ -380,8 +504,7 @@ void main() {
             return <String, dynamic>{'data': const <Map<String, dynamic>>[]};
           }
 
-          if (path ==
-              '/api/method/frappe.desk.search.search_link') {
+          if (path == '/api/method/frappe.desk.search.search_link') {
             return <String, dynamic>{
               'results': <Map<String, dynamic>>[
                 <String, dynamic>{
@@ -423,8 +546,8 @@ void main() {
           final String path = invocation.positionalArguments.first as String;
           final Map<String, dynamic> queryParameters =
               (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
             final String orFilters =
@@ -514,8 +637,8 @@ void main() {
           final String path = invocation.positionalArguments.first as String;
           final Map<String, dynamic> queryParameters =
               (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
             final String filters =
@@ -591,8 +714,8 @@ void main() {
           final String path = invocation.positionalArguments.first as String;
           final Map<String, dynamic> queryParameters =
               (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
             final String filters =
@@ -630,8 +753,7 @@ void main() {
             };
           }
 
-          if (path ==
-                  ApiConstants.stockBalancePath ||
+          if (path == ApiConstants.stockBalancePath ||
               path == ApiConstants.stockBalancePath ||
               path == ApiConstants.itemPricePath) {
             return <String, dynamic>{'data': const <Map<String, dynamic>>[]};
@@ -661,8 +783,8 @@ void main() {
           final String path = invocation.positionalArguments.first as String;
           final Map<String, dynamic> queryParameters =
               (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
             final String filters =
@@ -700,8 +822,7 @@ void main() {
             };
           }
 
-          if (path ==
-                  ApiConstants.stockBalancePath ||
+          if (path == ApiConstants.stockBalancePath ||
               path == ApiConstants.stockBalancePath ||
               path == ApiConstants.itemPricePath) {
             return <String, dynamic>{'data': const <Map<String, dynamic>>[]};
@@ -732,8 +853,8 @@ void main() {
           final String path = invocation.positionalArguments.first as String;
           final Map<String, dynamic> queryParameters =
               (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
             final String filters =
@@ -771,8 +892,7 @@ void main() {
             };
           }
 
-          if (path ==
-                  ApiConstants.stockBalancePath ||
+          if (path == ApiConstants.stockBalancePath ||
               path == ApiConstants.stockBalancePath ||
               path == ApiConstants.itemPricePath) {
             return <String, dynamic>{'data': const <Map<String, dynamic>>[]};
@@ -803,8 +923,8 @@ void main() {
           final String path = invocation.positionalArguments.first as String;
           final Map<String, dynamic> queryParameters =
               (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
             final String filters =
@@ -872,8 +992,8 @@ void main() {
           final String path = invocation.positionalArguments.first as String;
           final Map<String, dynamic> queryParameters =
               (invocation.namedArguments[#queryParameters]
-                      as Map<String, dynamic>?) ??
-                  <String, dynamic>{};
+                  as Map<String, dynamic>?) ??
+              <String, dynamic>{};
 
           if (path == ApiConstants.itemPath) {
             final String orFilters =

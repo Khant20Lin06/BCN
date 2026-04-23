@@ -1,17 +1,15 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import 'package:flutter/painting.dart' as fp;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import 'app_receipt_models.dart';
-import 'receipt_font_loader.dart';
 import 'thermal_printer_config.dart';
+import '../utils/number_display.dart';
 
-typedef EscPosFontLoader = Future<pw.Font> Function();
 typedef EscPosLineImageRenderer =
     Future<img.Image?> Function({
       required String text,
@@ -27,32 +25,45 @@ final escPosTextReceiptServiceProvider = Provider<EscPosTextReceiptService>((
   return EscPosTextReceiptService();
 });
 
+enum EscPosReceiptLayout { standard, standaloneForm }
+
 class EscPosTextReceiptService {
-  EscPosTextReceiptService({
-    EscPosFontLoader? loadRegularFont,
-    EscPosFontLoader? loadBoldFont,
-    EscPosLineImageRenderer? lineImageRenderer,
-  }) : _loadRegularFont =
-           loadRegularFont ?? loadReceiptRegularFont,
-       _loadBoldFont = loadBoldFont ?? loadReceiptBoldFont,
-       _lineImageRenderer = lineImageRenderer;
+  EscPosTextReceiptService({EscPosLineImageRenderer? lineImageRenderer})
+    : _lineImageRenderer = lineImageRenderer;
 
-  final EscPosFontLoader _loadRegularFont;
-  final EscPosFontLoader _loadBoldFont;
   final EscPosLineImageRenderer? _lineImageRenderer;
-
-  Future<pw.Font>? _regularFontFuture;
-  Future<pw.Font>? _boldFontFuture;
 
   Future<List<int>> buildReceiptBytes({
     required AppReceiptDocument receipt,
     required ThermalPrinterPaperSize paperSize,
+    EscPosReceiptLayout layout = EscPosReceiptLayout.standard,
   }) async {
     final CapabilityProfile profile = await CapabilityProfile.load();
     final Generator generator = Generator(
-      paperSize == ThermalPrinterPaperSize.mm80 ? PaperSize.mm80 : PaperSize.mm58,
+      paperSize == ThermalPrinterPaperSize.mm80
+          ? PaperSize.mm80
+          : PaperSize.mm58,
       profile,
     );
+    if (layout == EscPosReceiptLayout.standaloneForm) {
+      return _buildStandaloneFormReceiptBytes(
+        generator,
+        receipt: receipt,
+        paperSize: paperSize,
+      );
+    }
+    return _buildStandardReceiptBytes(
+      generator,
+      receipt: receipt,
+      paperSize: paperSize,
+    );
+  }
+
+  Future<List<int>> _buildStandardReceiptBytes(
+    Generator generator, {
+    required AppReceiptDocument receipt,
+    required ThermalPrinterPaperSize paperSize,
+  }) async {
     final _EscPosTextStyles styles = _EscPosTextStyles.forPaperSize(paperSize);
     final List<int> bytes = <int>[...generator.reset()];
 
@@ -140,18 +151,247 @@ class EscPosTextReceiptService {
     return bytes;
   }
 
+  Future<List<int>> _buildStandaloneFormReceiptBytes(
+    Generator generator, {
+    required AppReceiptDocument receipt,
+    required ThermalPrinterPaperSize paperSize,
+  }) async {
+    final _StandaloneReceiptLayoutProfile profile =
+        _StandaloneReceiptLayoutProfile.forPaperSize(paperSize);
+    final List<int> bytes = <int>[...generator.reset()];
+
+    bytes.addAll(
+      await _appendImageLine(
+        generator,
+        text: receipt.title,
+        paperSize: paperSize,
+        imageStyle: _EscPosImageLineStyle(
+          align: PosAlign.center,
+          bold: true,
+          fontSize: profile.titleFontSize,
+        ),
+        trailingFeedLines: 0,
+      ),
+    );
+
+    if (_hasText(receipt.subtitle)) {
+      bytes.addAll(
+        await _appendImageLine(
+          generator,
+          text: receipt.subtitle!,
+          paperSize: paperSize,
+          imageStyle: _EscPosImageLineStyle(
+            align: PosAlign.center,
+            fontSize: profile.subtitleFontSize,
+          ),
+          trailingFeedLines: 0,
+        ),
+      );
+    }
+
+    if (receipt.metadata.isNotEmpty) {
+      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+      for (final AppReceiptMetaRow row in receipt.metadata) {
+        bytes.addAll(
+          await _appendStandaloneCompositeRow(
+            generator,
+            profile: profile,
+            cells: <_StandaloneCompositeCell>[
+              _StandaloneCompositeCell(
+                text: row.label,
+                widthFactor: profile.metadataLabelWidth,
+                align: PosAlign.left,
+              ),
+              _StandaloneCompositeCell(
+                text: ':',
+                widthFactor: profile.metadataColonWidth,
+                align: PosAlign.center,
+              ),
+              _StandaloneCompositeCell(
+                text: row.value,
+                widthFactor: profile.metadataValueWidth,
+                align: PosAlign.left,
+              ),
+            ],
+            fontSize: profile.bodyFontSize,
+            trailingFeedLines: profile.rowFeedLines,
+          ),
+        );
+      }
+    }
+
+    if (receipt.items.isNotEmpty) {
+      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+      bytes.addAll(
+        await _appendStandaloneCompositeRow(
+          generator,
+          profile: profile,
+          cells: <_StandaloneCompositeCell>[
+            _StandaloneCompositeCell(
+              text: 'Qty.',
+              widthFactor: profile.qtyWidth,
+              align: PosAlign.left,
+              bold: true,
+            ),
+            _StandaloneCompositeCell(
+              text: 'Item Name',
+              widthFactor: profile.itemNameWidth,
+              align: PosAlign.left,
+              bold: true,
+            ),
+            _StandaloneCompositeCell(
+              text: 'Price',
+              widthFactor: profile.priceWidth,
+              align: PosAlign.right,
+              bold: true,
+            ),
+            _StandaloneCompositeCell(
+              text: 'Amount',
+              widthFactor: profile.amountWidth,
+              align: PosAlign.right,
+              bold: true,
+            ),
+          ],
+          fontSize: profile.headerFontSize,
+          trailingFeedLines: profile.rowFeedLines,
+        ),
+      );
+      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+
+      for (final AppReceiptItemRow item in receipt.items) {
+        bytes.addAll(
+          await _appendStandaloneCompositeRow(
+            generator,
+            profile: profile,
+            cells: <_StandaloneCompositeCell>[
+              _StandaloneCompositeCell(
+                text: _extractQuantityDisplay(item.quantityLabel),
+                widthFactor: profile.qtyWidth,
+                align: PosAlign.left,
+              ),
+              _StandaloneCompositeCell(
+                text: item.title,
+                widthFactor: profile.itemNameWidth,
+                align: PosAlign.left,
+              ),
+              _StandaloneCompositeCell(
+                text: _extractPriceDisplay(item),
+                widthFactor: profile.priceWidth,
+                align: PosAlign.right,
+              ),
+              _StandaloneCompositeCell(
+                text: item.amountLabel,
+                widthFactor: profile.amountWidth,
+                align: PosAlign.right,
+              ),
+            ],
+            fontSize: profile.bodyFontSize,
+            trailingFeedLines: profile.rowFeedLines,
+          ),
+        );
+        bytes.addAll(
+          await _appendStandaloneItemDetailLines(
+            generator,
+            profile: profile,
+            item: item,
+          ),
+        );
+      }
+    }
+
+    if (receipt.totals.isNotEmpty) {
+      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+      final String totalQuantity = _calculateStandaloneTotalQuantity(
+        receipt.items,
+      );
+      for (int index = 0; index < receipt.totals.length; index++) {
+        final AppReceiptTotalRow row = receipt.totals[index];
+        bytes.addAll(
+          await _appendStandaloneCompositeRow(
+            generator,
+            profile: profile,
+            cells: <_StandaloneCompositeCell>[
+              _StandaloneCompositeCell(
+                text: index == 0 ? totalQuantity : '',
+                widthFactor: profile.qtyWidth,
+                align: PosAlign.left,
+              ),
+              _StandaloneCompositeCell(
+                text: row.label,
+                widthFactor: profile.itemNameWidth + profile.priceWidth,
+                align: PosAlign.left,
+              ),
+              _StandaloneCompositeCell(
+                text: row.value,
+                widthFactor: profile.amountWidth,
+                align: PosAlign.right,
+              ),
+            ],
+            fontSize: row.emphasize
+                ? profile.totalEmphasisFontSize
+                : profile.bodyFontSize,
+            bold: row.emphasize,
+            trailingFeedLines: profile.rowFeedLines,
+          ),
+        );
+      }
+    }
+
+    if (receipt.footerLines.isNotEmpty) {
+      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+      bytes.addAll(generator.feed(1));
+      for (final String line in receipt.footerLines.where(_hasText)) {
+        bytes.addAll(
+          await _appendImageLine(
+            generator,
+            text: line,
+            paperSize: paperSize,
+            imageStyle: _EscPosImageLineStyle(
+              align: PosAlign.center,
+              fontSize: profile.footerFontSize,
+            ),
+            trailingFeedLines: 0,
+          ),
+        );
+      }
+    }
+
+    bytes.addAll(generator.feed(profile.trailingFeedLines));
+    bytes.addAll(generator.cut());
+    return bytes;
+  }
+
   Future<List<int>> _appendMetadataRow(
     Generator generator, {
     required AppReceiptMetaRow row,
     required ThermalPrinterPaperSize paperSize,
     required _EscPosTextStyles styles,
   }) async {
-    if (_requiresImageFallback(row.label) || _requiresImageFallback(row.value)) {
+    if (styles.useCompactStackedLayout) {
+      return _appendStackedPair(
+        generator,
+        label: row.label,
+        value: row.value,
+        paperSize: paperSize,
+        labelStyle: styles.metadataLabelStyle,
+        valueStyle: styles.metadataValueStyle,
+        labelImageStyle: styles.metadataImageStyle,
+        valueImageStyle: styles.metadataImageStyle.copyWith(
+          align: PosAlign.right,
+        ),
+      );
+    }
+
+    if (_requiresImageFallback(row.label) ||
+        _requiresImageFallback(row.value)) {
       return _appendImageLine(
         generator,
         text: '${row.label}: ${row.value}',
         paperSize: paperSize,
-        imageStyle: styles.metadataImageStyle,
+        imageStyle: _resolveImageStyleForText(
+          '${row.label}: ${row.value}',
+          styles.metadataImageStyle,
+        ),
       );
     }
 
@@ -167,6 +407,246 @@ class EscPosTextReceiptService {
         styles: styles.metadataValueStyle,
       ),
     ]);
+  }
+
+  Future<List<int>> _appendStandaloneCompositeRow(
+    Generator generator, {
+    required _StandaloneReceiptLayoutProfile profile,
+    required List<_StandaloneCompositeCell> cells,
+    required double fontSize,
+    bool bold = false,
+    int trailingFeedLines = 0,
+  }) async {
+    final img.Image? rowImage = await _renderStandaloneCompositeRowImage(
+      profile: profile,
+      cells: cells,
+      fontSize: fontSize,
+      bold: bold,
+    );
+    if (rowImage == null) {
+      return generator.text(
+        cells
+            .map((_StandaloneCompositeCell cell) => cell.text)
+            .where((String text) => text.isNotEmpty)
+            .join('  '),
+      );
+    }
+    return <int>[
+      ...generator.image(rowImage, align: PosAlign.center),
+      if (trailingFeedLines > 0) ...generator.feed(trailingFeedLines),
+    ];
+  }
+
+  Future<List<int>> _appendStandaloneItemDetailLines(
+    Generator generator, {
+    required _StandaloneReceiptLayoutProfile profile,
+    required AppReceiptItemRow item,
+  }) async {
+    final List<String> visibleLines = _visibleStandaloneDetailLines(item);
+    if (visibleLines.isEmpty) {
+      return const <int>[];
+    }
+
+    final List<int> bytes = <int>[];
+    for (final String detailLine in visibleLines) {
+      bytes.addAll(
+        await _appendStandaloneCompositeRow(
+          generator,
+          profile: profile,
+          cells: <_StandaloneCompositeCell>[
+            _StandaloneCompositeCell(
+              text: '',
+              widthFactor: profile.qtyWidth,
+              align: PosAlign.left,
+            ),
+            _StandaloneCompositeCell(
+              text: detailLine,
+              widthFactor:
+                  profile.itemNameWidth +
+                  profile.priceWidth +
+                  profile.amountWidth,
+              align: PosAlign.left,
+            ),
+          ],
+          fontSize: profile.footerFontSize,
+          trailingFeedLines: profile.rowFeedLines,
+        ),
+      );
+    }
+    return bytes;
+  }
+
+  Future<List<int>> _appendStackedPair(
+    Generator generator, {
+    required String label,
+    required String value,
+    required ThermalPrinterPaperSize paperSize,
+    required PosStyles labelStyle,
+    required PosStyles valueStyle,
+    required _EscPosImageLineStyle labelImageStyle,
+    required _EscPosImageLineStyle valueImageStyle,
+  }) async {
+    return <int>[
+      ...await _appendSmartLine(
+        generator,
+        text: label,
+        paperSize: paperSize,
+        styles: labelStyle,
+        imageStyle: labelImageStyle,
+      ),
+      ...await _appendSmartLine(
+        generator,
+        text: value,
+        paperSize: paperSize,
+        styles: valueStyle,
+        imageStyle: valueImageStyle,
+      ),
+    ];
+  }
+
+  Future<List<int>> _appendStandaloneDivider(
+    Generator generator, {
+    required _StandaloneReceiptLayoutProfile profile,
+  }) async {
+    final img.Image divider = _renderStandaloneDividerImage(profile: profile);
+    return <int>[...generator.image(divider, align: PosAlign.center)];
+  }
+
+  img.Image _renderStandaloneDividerImage({
+    required _StandaloneReceiptLayoutProfile profile,
+  }) {
+    final img.Image canvas = img.Image(
+      width: profile.canvasWidth,
+      height: 12,
+      numChannels: 4,
+    );
+    img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
+
+    final int startX = profile.horizontalPadding.round();
+    final int endX = canvas.width - profile.horizontalPadding.round() - 1;
+    const int dashLength = 8;
+    const int gapLength = 5;
+    const int lineHeight = 1;
+    const int lineY = 6;
+
+    for (int x = startX; x <= endX; x += dashLength + gapLength) {
+      final int dashEnd = (x + dashLength).clamp(startX, endX);
+      for (int drawX = x; drawX <= dashEnd; drawX++) {
+        for (int drawY = lineY; drawY < lineY + lineHeight; drawY++) {
+          canvas.setPixel(drawX, drawY, img.ColorRgb8(0, 0, 0));
+        }
+      }
+    }
+
+    return canvas;
+  }
+
+  Future<img.Image?> _renderStandaloneCompositeRowImage({
+    required _StandaloneReceiptLayoutProfile profile,
+    required List<_StandaloneCompositeCell> cells,
+    required double fontSize,
+    required bool bold,
+  }) async {
+    final int canvasWidth = profile.canvasWidth;
+    final double horizontalPadding = profile.horizontalPadding;
+    final double verticalPadding = profile.verticalPadding;
+    final double cellGap = profile.cellGap;
+    final double contentWidth =
+        canvasWidth - (horizontalPadding * 2) - (cellGap * (cells.length - 1));
+    if (contentWidth <= 0) {
+      return null;
+    }
+
+    final List<fp.TextPainter> painters = <fp.TextPainter>[];
+    final List<double> cellWidths = <double>[];
+
+    for (final _StandaloneCompositeCell cell in cells) {
+      final double width = contentWidth * cell.widthFactor;
+      cellWidths.add(width);
+      final bool containsMyanmar = _containsMyanmarScript(cell.text);
+      final fp.TextPainter painter = fp.TextPainter(
+        text: fp.TextSpan(
+          text: cell.text,
+          style: fp.TextStyle(
+            color: const ui.Color(0xFF000000),
+            fontSize: containsMyanmar
+                ? fontSize * profile.myanmarScale
+                : fontSize * profile.latinScale,
+            height: containsMyanmar ? 1.26 : 1.12,
+            fontFamily: containsMyanmar ? 'NotoSansMyanmar' : null,
+            fontWeight: cell.bold || bold
+                ? fp.FontWeight.w700
+                : fp.FontWeight.w500,
+            fontFamilyFallback: const <String>[
+              'NotoSansMyanmar',
+              'Noto Sans Myanmar',
+              'Pyidaungsu',
+              'Myanmar Text',
+              'Roboto',
+              'sans-serif',
+            ],
+          ),
+        ),
+        textDirection: ui.TextDirection.ltr,
+        textAlign: _toFlutterTextAlign(cell.align),
+        locale: const ui.Locale('my'),
+      )..layout(maxWidth: width.clamp(8, canvasWidth.toDouble()));
+      painters.add(painter);
+    }
+
+    final double rowHeight = painters.fold<double>(
+      0,
+      (double current, fp.TextPainter painter) =>
+          painter.height > current ? painter.height : current,
+    );
+    final int canvasHeight = (rowHeight + (verticalPadding * 2)).ceil().clamp(
+      24,
+      300,
+    );
+
+    final ui.PictureRecorder recorder = ui.PictureRecorder();
+    final ui.Canvas canvas = ui.Canvas(
+      recorder,
+      ui.Rect.fromLTWH(0, 0, canvasWidth.toDouble(), canvasHeight.toDouble()),
+    );
+    canvas.drawRect(
+      ui.Rect.fromLTWH(0, 0, canvasWidth.toDouble(), canvasHeight.toDouble()),
+      ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+    );
+
+    double dx = horizontalPadding;
+    for (int index = 0; index < painters.length; index++) {
+      final fp.TextPainter painter = painters[index];
+      final _StandaloneCompositeCell cell = cells[index];
+      final double width = cellWidths[index];
+      final double paintX = switch (cell.align) {
+        PosAlign.left => dx,
+        PosAlign.center => dx + ((width - painter.width) / 2),
+        PosAlign.right => dx + width - painter.width,
+      };
+      final double paintY =
+          verticalPadding + ((rowHeight - painter.height) / 2);
+      painter.paint(canvas, ui.Offset(paintX, paintY));
+      dx += width + cellGap;
+    }
+
+    final ui.Image rendered = await recorder.endRecording().toImage(
+      canvasWidth,
+      canvasHeight,
+    );
+    final ByteData? pngByteData = await rendered.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    rendered.dispose();
+    final Uint8List? pngBytes = pngByteData?.buffer.asUint8List();
+    if (pngBytes == null) {
+      return null;
+    }
+    final img.Image? decoded = img.decodePng(pngBytes);
+    if (decoded == null) {
+      return null;
+    }
+    return _cropVerticalWhitespace(decoded);
   }
 
   Future<List<int>> _appendItemRow(
@@ -193,7 +673,10 @@ class EscPosTextReceiptService {
           generator,
           text: '${item.quantityLabel}   ${item.amountLabel}',
           paperSize: paperSize,
-          imageStyle: styles.itemDetailImageStyle,
+          imageStyle: _resolveImageStyleForText(
+            '${item.quantityLabel}   ${item.amountLabel}',
+            styles.itemDetailImageStyle,
+          ),
         ),
       );
     } else {
@@ -246,14 +729,38 @@ class EscPosTextReceiptService {
     required ThermalPrinterPaperSize paperSize,
     required _EscPosTextStyles styles,
   }) async {
-    if (_requiresImageFallback(row.label) || _requiresImageFallback(row.value)) {
+    if (styles.useCompactStackedLayout) {
+      final PosStyles valueStyle = row.emphasize
+          ? styles.totalEmphasisStyle.copyWith(align: PosAlign.right)
+          : styles.totalStyle.copyWith(align: PosAlign.right);
+      final _EscPosImageLineStyle valueImageStyle = row.emphasize
+          ? styles.totalEmphasisImageStyle.copyWith(align: PosAlign.right)
+          : styles.totalImageStyle.copyWith(align: PosAlign.right);
+      return _appendStackedPair(
+        generator,
+        label: row.label,
+        value: row.value,
+        paperSize: paperSize,
+        labelStyle: styles.totalStyle,
+        valueStyle: valueStyle,
+        labelImageStyle: styles.totalImageStyle,
+        valueImageStyle: valueImageStyle,
+      );
+    }
+
+    if (_requiresImageFallback(row.label) ||
+        _requiresImageFallback(row.value)) {
+      final String combined = '${row.label}: ${row.value}';
       return _appendImageLine(
         generator,
-        text: '${row.label}: ${row.value}',
+        text: combined,
         paperSize: paperSize,
-        imageStyle: row.emphasize
-            ? styles.totalEmphasisImageStyle
-            : styles.totalImageStyle,
+        imageStyle: _resolveImageStyleForText(
+          combined,
+          row.emphasize
+              ? styles.totalEmphasisImageStyle
+              : styles.totalImageStyle,
+        ),
       );
     }
 
@@ -261,11 +768,7 @@ class EscPosTextReceiptService {
         ? styles.totalEmphasisStyle
         : styles.totalStyle;
     return generator.row(<PosColumn>[
-      PosColumn(
-        text: row.label,
-        width: 7,
-        styles: lineStyle,
-      ),
+      PosColumn(text: row.label, width: 7, styles: lineStyle),
       PosColumn(
         text: row.value,
         width: 5,
@@ -289,7 +792,7 @@ class EscPosTextReceiptService {
         generator,
         text: text,
         paperSize: paperSize,
-        imageStyle: imageStyle,
+        imageStyle: _resolveImageStyleForText(text, imageStyle),
       );
     }
     return generator.text(text, styles: styles, linesAfter: 0);
@@ -300,6 +803,7 @@ class EscPosTextReceiptService {
     required String text,
     required ThermalPrinterPaperSize paperSize,
     required _EscPosImageLineStyle imageStyle,
+    int trailingFeedLines = 1,
   }) async {
     final EscPosLineImageRenderer? lineImageRenderer = _lineImageRenderer;
     final img.Image? lineImage = lineImageRenderer != null
@@ -320,7 +824,7 @@ class EscPosTextReceiptService {
     }
     return <int>[
       ...generator.image(lineImage, align: imageStyle.align),
-      ...generator.feed(1),
+      if (trailingFeedLines > 0) ...generator.feed(trailingFeedLines),
     ];
   }
 
@@ -329,56 +833,84 @@ class EscPosTextReceiptService {
     required ThermalPrinterPaperSize paperSize,
     required _EscPosImageLineStyle imageStyle,
   }) async {
-    final pw.Font regularFont = await (_regularFontFuture ??=
-        _loadRegularFont.call());
-    final pw.Font boldFont = await (_boldFontFuture ??= _loadBoldFont.call());
-    final PdfPageFormat pageFormat = paperSize == ThermalPrinterPaperSize.mm80
-        ? PdfPageFormat(PdfPageFormat.roll80.width, imageStyle.pageHeight)
-        : PdfPageFormat(PdfPageFormat.roll57.width, imageStyle.pageHeight);
-    final pw.Document document = pw.Document();
-    document.addPage(
-      pw.Page(
-        pageFormat: pageFormat,
-        margin: pw.EdgeInsets.zero,
-        build: (_) {
-          return pw.Container(
-            color: PdfColors.white,
-            width: double.infinity,
-            height: double.infinity,
-            padding: pw.EdgeInsets.symmetric(
-              horizontal: 6,
-              vertical: 4,
-            ),
-            child: pw.Align(
-              alignment: _toPdfAlignment(imageStyle.align),
-              child: pw.Text(
-                text,
-                textAlign: _toPdfTextAlign(imageStyle.align),
-                style: pw.TextStyle(
-                  font: imageStyle.bold ? boldFont : regularFont,
-                  fontSize: imageStyle.fontSize,
-                  fontWeight: imageStyle.bold
-                      ? pw.FontWeight.bold
-                      : pw.FontWeight.normal,
-                ),
-              ),
-            ),
-          );
-        },
+    final bool containsMyanmar = _containsMyanmarScript(text);
+    final double horizontalPadding = paperSize == ThermalPrinterPaperSize.mm80
+        ? 18
+        : 14;
+    final double verticalPadding = paperSize == ThermalPrinterPaperSize.mm80
+        ? 10
+        : 9;
+    final int canvasWidth = paperSize == ThermalPrinterPaperSize.mm80
+        ? 560
+        : 380;
+    final double effectiveFontSize = containsMyanmar
+        ? imageStyle.fontSize * 1.42
+        : imageStyle.fontSize;
+    final double effectiveLineHeight = containsMyanmar ? 1.3 : 1.18;
+
+    final fp.TextPainter textPainter = fp.TextPainter(
+      text: fp.TextSpan(
+        text: text,
+        style: fp.TextStyle(
+          color: const ui.Color(0xFF000000),
+          fontSize: effectiveFontSize,
+          height: effectiveLineHeight,
+          fontFamily: containsMyanmar ? 'NotoSansMyanmar' : null,
+          fontWeight: imageStyle.bold ? fp.FontWeight.w700 : fp.FontWeight.w500,
+          fontFamilyFallback: const <String>[
+            'NotoSansMyanmar',
+            'Noto Sans Myanmar',
+            'Pyidaungsu',
+            'Myanmar Text',
+            'Roboto',
+            'sans-serif',
+          ],
+        ),
       ),
+      textDirection: ui.TextDirection.ltr,
+      textAlign: _toFlutterTextAlign(imageStyle.align),
+      locale: const ui.Locale('my'),
+      textWidthBasis: fp.TextWidthBasis.longestLine,
+    )..layout(maxWidth: canvasWidth - (horizontalPadding * 2));
+
+    final int canvasHeight = (textPainter.height + (verticalPadding * 2))
+        .ceil()
+        .clamp(24, 240);
+    final ui.PictureRecorder recorder = ui.PictureRecorder();
+    final ui.Canvas canvas = ui.Canvas(
+      recorder,
+      ui.Rect.fromLTWH(0, 0, canvasWidth.toDouble(), canvasHeight.toDouble()),
     );
 
-    final Uint8List pdfBytes = Uint8List.fromList(await document.save());
-    await for (final PdfRaster page in Printing.raster(pdfBytes, dpi: imageStyle.dpi)) {
-      final Uint8List pngBytes = await page.toPng();
-      final img.Image? decoded = img.decodePng(pngBytes);
-      if (decoded == null) {
-        continue;
-      }
-      return _cropToInkBounds(decoded);
-    }
+    canvas.drawRect(
+      ui.Rect.fromLTWH(0, 0, canvasWidth.toDouble(), canvasHeight.toDouble()),
+      ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+    );
 
-    return null;
+    final double dx = switch (imageStyle.align) {
+      PosAlign.left => horizontalPadding,
+      PosAlign.center => (canvasWidth - textPainter.width) / 2,
+      PosAlign.right => canvasWidth - horizontalPadding - textPainter.width,
+    };
+    textPainter.paint(canvas, ui.Offset(dx, verticalPadding));
+
+    final ui.Image rendered = await recorder.endRecording().toImage(
+      canvasWidth,
+      canvasHeight,
+    );
+    final ByteData? pngByteData = await rendered.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    rendered.dispose();
+    final Uint8List? pngBytes = pngByteData?.buffer.asUint8List();
+    if (pngBytes == null) {
+      return null;
+    }
+    final img.Image? decoded = img.decodePng(pngBytes);
+    if (decoded == null) {
+      return null;
+    }
+    return _cropToInkBounds(decoded);
   }
 
   img.Image _cropToInkBounds(img.Image source) {
@@ -416,13 +948,17 @@ class EscPosTextReceiptService {
       return source;
     }
 
-    const int padding = 6;
+    const int padding = 10;
     final int cropX = (minX - padding).clamp(0, source.width - 1);
     final int cropY = (minY - padding).clamp(0, source.height - 1);
-    final int cropWidth =
-        (maxX - minX + 1 + padding * 2).clamp(1, source.width - cropX);
-    final int cropHeight =
-        (maxY - minY + 1 + padding * 2).clamp(1, source.height - cropY);
+    final int cropWidth = (maxX - minX + 1 + padding * 2).clamp(
+      1,
+      source.width - cropX,
+    );
+    final int cropHeight = (maxY - minY + 1 + padding * 2).clamp(
+      1,
+      source.height - cropY,
+    );
 
     return img.copyCrop(
       source,
@@ -431,6 +967,156 @@ class EscPosTextReceiptService {
       width: cropWidth,
       height: cropHeight,
     );
+  }
+
+  img.Image _cropVerticalWhitespace(img.Image source) {
+    int minY = source.height;
+    int maxY = -1;
+
+    for (int y = 0; y < source.height; y++) {
+      for (int x = 0; x < source.width; x++) {
+        final img.Pixel pixel = source.getPixel(x, y);
+        final bool hasInk =
+            pixel.r.toInt() < 245 ||
+            pixel.g.toInt() < 245 ||
+            pixel.b.toInt() < 245;
+        if (!hasInk) {
+          continue;
+        }
+        if (y < minY) {
+          minY = y;
+        }
+        if (y > maxY) {
+          maxY = y;
+        }
+      }
+    }
+
+    if (maxY < 0) {
+      return source;
+    }
+
+    const int padding = 2;
+    final int cropY = (minY - padding).clamp(0, source.height - 1);
+    final int cropHeight = (maxY - minY + 1 + (padding * 2)).clamp(
+      1,
+      source.height - cropY,
+    );
+
+    return img.copyCrop(
+      source,
+      x: 0,
+      y: cropY,
+      width: source.width,
+      height: cropHeight,
+    );
+  }
+
+  String _extractQuantityDisplay(String quantityLabel) {
+    final double? quantity = _extractQuantityValue(quantityLabel);
+    if (quantity == null) {
+      return quantityLabel.trim();
+    }
+    return NumberDisplay.decimal(quantity);
+  }
+
+  String _extractPriceDisplay(AppReceiptItemRow item) {
+    if (_hasText(item.subtitle)) {
+      return _cleanStandalonePriceText(item.subtitle!);
+    }
+
+    for (final String candidate in item.detailLines.where(_hasText)) {
+      if (_looksLikeStandalonePriceLine(candidate)) {
+        return _cleanStandalonePriceText(candidate);
+      }
+    }
+
+    return '';
+  }
+
+  List<String> _visibleStandaloneDetailLines(AppReceiptItemRow item) {
+    final List<String> detailLines = item.detailLines
+        .where(_hasText)
+        .map((String line) => line.trim())
+        .toList(growable: false);
+    if (detailLines.isEmpty) {
+      return const <String>[];
+    }
+    if (_hasText(item.subtitle)) {
+      return detailLines;
+    }
+
+    bool skippedPriceLine = false;
+    final List<String> visibleLines = <String>[];
+    for (final String detailLine in detailLines) {
+      if (!skippedPriceLine && _looksLikeStandalonePriceLine(detailLine)) {
+        skippedPriceLine = true;
+        continue;
+      }
+      visibleLines.add(detailLine);
+    }
+    return visibleLines;
+  }
+
+  String _calculateStandaloneTotalQuantity(Iterable<AppReceiptItemRow> items) {
+    double total = 0;
+    bool hasQuantity = false;
+    for (final AppReceiptItemRow item in items) {
+      final double? quantity = _extractQuantityValue(item.quantityLabel);
+      if (quantity == null) {
+        continue;
+      }
+      total += quantity;
+      hasQuantity = true;
+    }
+    if (!hasQuantity) {
+      return '';
+    }
+    return NumberDisplay.decimal(total);
+  }
+
+  double? _extractQuantityValue(String quantityLabel) {
+    final Match? match = RegExp(
+      r'-?\d[\d,]*(?:\.\d+)?|-?\d+(?:,\d+)?',
+    ).firstMatch(quantityLabel);
+    final String rawValue = match?.group(0)?.trim() ?? '';
+    if (rawValue.isEmpty) {
+      return null;
+    }
+
+    String normalizedValue;
+    if (rawValue.contains(',') && !rawValue.contains('.')) {
+      final List<String> commaParts = rawValue.split(',');
+      final bool looksLikeDecimalComma =
+          commaParts.length == 2 &&
+          commaParts.first.isNotEmpty &&
+          commaParts.last.length <= 2;
+      normalizedValue = looksLikeDecimalComma
+          ? rawValue.replaceFirst(',', '.')
+          : rawValue.replaceAll(',', '');
+    } else {
+      normalizedValue = rawValue.replaceAll(',', '');
+    }
+
+    return double.tryParse(normalizedValue);
+  }
+
+  bool _looksLikeStandalonePriceLine(String text) {
+    return RegExp(
+      r'^(unit|price|rate)\b',
+      caseSensitive: false,
+    ).hasMatch(text.trim());
+  }
+
+  String _cleanStandalonePriceText(String text) {
+    return text
+        .trim()
+        .replaceFirst(
+          RegExp(r'^(unit|price|rate)\s*', caseSensitive: false),
+          '',
+        )
+        .replaceFirst(RegExp(r'^[:\-]\s*'), '')
+        .trim();
   }
 
   bool _requiresImageFallback(String text) {
@@ -442,27 +1128,39 @@ class EscPosTextReceiptService {
     return false;
   }
 
-  static bool _hasText(String? value) => (value ?? '').trim().isNotEmpty;
-
-  pw.Alignment _toPdfAlignment(PosAlign align) {
-    switch (align) {
-      case PosAlign.center:
-        return pw.Alignment.center;
-      case PosAlign.right:
-        return pw.Alignment.centerRight;
-      case PosAlign.left:
-        return pw.Alignment.centerLeft;
+  _EscPosImageLineStyle _resolveImageStyleForText(
+    String text,
+    _EscPosImageLineStyle imageStyle,
+  ) {
+    if (!_containsMyanmarScript(text)) {
+      return imageStyle;
     }
+    return imageStyle.copyWith(fontSize: imageStyle.fontSize * 1.22);
   }
 
-  pw.TextAlign _toPdfTextAlign(PosAlign align) {
+  bool _containsMyanmarScript(String text) {
+    for (final int rune in text.runes) {
+      final bool isMyanmarBlock =
+          (rune >= 0x1000 && rune <= 0x109F) ||
+          (rune >= 0xA9E0 && rune <= 0xA9FF) ||
+          (rune >= 0xAA60 && rune <= 0xAA7F);
+      if (isMyanmarBlock) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static bool _hasText(String? value) => (value ?? '').trim().isNotEmpty;
+
+  fp.TextAlign _toFlutterTextAlign(PosAlign align) {
     switch (align) {
       case PosAlign.center:
-        return pw.TextAlign.center;
+        return fp.TextAlign.center;
       case PosAlign.right:
-        return pw.TextAlign.right;
+        return fp.TextAlign.right;
       case PosAlign.left:
-        return pw.TextAlign.left;
+        return fp.TextAlign.left;
     }
   }
 }
@@ -489,6 +1187,7 @@ class _EscPosTextStyles {
     required this.totalEmphasisImageStyle,
     required this.footerImageStyle,
     required this.labelColumnWidth,
+    required this.useCompactStackedLayout,
   });
 
   final PosStyles titleStyle;
@@ -511,6 +1210,7 @@ class _EscPosTextStyles {
   final _EscPosImageLineStyle totalEmphasisImageStyle;
   final _EscPosImageLineStyle footerImageStyle;
   final int labelColumnWidth;
+  final bool useCompactStackedLayout;
 
   factory _EscPosTextStyles.forPaperSize(ThermalPrinterPaperSize paperSize) {
     if (paperSize == ThermalPrinterPaperSize.mm80) {
@@ -521,71 +1221,49 @@ class _EscPosTextStyles {
           width: PosTextSize.size2,
           height: PosTextSize.size2,
         ),
-        subtitleStyle: const PosStyles(
-          align: PosAlign.center,
-        ),
-        metadataLabelStyle: const PosStyles(
-          bold: true,
-        ),
-        metadataValueStyle: const PosStyles(
-          align: PosAlign.right,
-        ),
-        itemTitleStyle: const PosStyles(
-          bold: true,
-        ),
+        subtitleStyle: const PosStyles(align: PosAlign.center),
+        metadataLabelStyle: const PosStyles(bold: true),
+        metadataValueStyle: const PosStyles(align: PosAlign.right),
+        itemTitleStyle: const PosStyles(bold: true),
         itemQuantityStyle: const PosStyles(),
-        itemAmountStyle: const PosStyles(
-          align: PosAlign.right,
-          bold: true,
-        ),
-        itemDetailStyle: const PosStyles(
-          fontType: PosFontType.fontB,
-        ),
-        totalStyle: const PosStyles(
-          bold: true,
-        ),
+        itemAmountStyle: const PosStyles(align: PosAlign.right, bold: true),
+        itemDetailStyle: const PosStyles(fontType: PosFontType.fontB),
+        totalStyle: const PosStyles(bold: true),
         totalEmphasisStyle: const PosStyles(
           bold: true,
           width: PosTextSize.size2,
           height: PosTextSize.size2,
         ),
-        footerStyle: const PosStyles(
+        footerStyle: const PosStyles(align: PosAlign.center),
+        titleImageStyle: const _EscPosImageLineStyle(
           align: PosAlign.center,
+          bold: true,
+          fontSize: 18,
         ),
-      titleImageStyle: const _EscPosImageLineStyle(
-        align: PosAlign.center,
-        bold: true,
-        fontSize: 18,
-        pageHeight: 60,
-        dpi: 210,
-      ),
-      subtitleImageStyle: const _EscPosImageLineStyle(
-        align: PosAlign.center,
-        fontSize: 11.5,
-      ),
-      metadataImageStyle: const _EscPosImageLineStyle(
-        fontSize: 11.5,
-      ),
-      itemTitleImageStyle: const _EscPosImageLineStyle(
-        bold: true,
-        fontSize: 13.5,
-      ),
-      itemDetailImageStyle: const _EscPosImageLineStyle(
-        fontSize: 11.2,
-      ),
-      totalImageStyle: const _EscPosImageLineStyle(
-        bold: true,
-        fontSize: 12.4,
-      ),
-      totalEmphasisImageStyle: const _EscPosImageLineStyle(
-        bold: true,
-        fontSize: 14.8,
-      ),
-      footerImageStyle: const _EscPosImageLineStyle(
-        align: PosAlign.center,
-        fontSize: 11,
-      ),
+        subtitleImageStyle: const _EscPosImageLineStyle(
+          align: PosAlign.center,
+          fontSize: 11.5,
+        ),
+        metadataImageStyle: const _EscPosImageLineStyle(fontSize: 11.5),
+        itemTitleImageStyle: const _EscPosImageLineStyle(
+          bold: true,
+          fontSize: 13.5,
+        ),
+        itemDetailImageStyle: const _EscPosImageLineStyle(fontSize: 11.2),
+        totalImageStyle: const _EscPosImageLineStyle(
+          bold: true,
+          fontSize: 12.4,
+        ),
+        totalEmphasisImageStyle: const _EscPosImageLineStyle(
+          bold: true,
+          fontSize: 14.8,
+        ),
+        footerImageStyle: const _EscPosImageLineStyle(
+          align: PosAlign.center,
+          fontSize: 11,
+        ),
         labelColumnWidth: 4,
+        useCompactStackedLayout: false,
       );
     }
 
@@ -596,66 +1274,45 @@ class _EscPosTextStyles {
         width: PosTextSize.size2,
         height: PosTextSize.size2,
       ),
-      subtitleStyle: const PosStyles(
-        align: PosAlign.center,
-        bold: true,
-      ),
+      subtitleStyle: const PosStyles(align: PosAlign.center, bold: true),
       metadataLabelStyle: const PosStyles(
         bold: true,
+        fontType: PosFontType.fontB,
       ),
       metadataValueStyle: const PosStyles(
         align: PosAlign.right,
         fontType: PosFontType.fontB,
       ),
-      itemTitleStyle: const PosStyles(
-        bold: true,
-      ),
-      itemQuantityStyle: const PosStyles(
-        fontType: PosFontType.fontB,
-      ),
-      itemAmountStyle: const PosStyles(
-        align: PosAlign.right,
-        bold: true,
-      ),
-      itemDetailStyle: const PosStyles(
-        fontType: PosFontType.fontB,
-      ),
-      totalStyle: const PosStyles(
-        bold: true,
-      ),
+      itemTitleStyle: const PosStyles(bold: true),
+      itemQuantityStyle: const PosStyles(fontType: PosFontType.fontB),
+      itemAmountStyle: const PosStyles(align: PosAlign.right, bold: true),
+      itemDetailStyle: const PosStyles(fontType: PosFontType.fontB),
+      totalStyle: const PosStyles(bold: true, fontType: PosFontType.fontB),
       totalEmphasisStyle: const PosStyles(
         bold: true,
-        width: PosTextSize.size2,
+        width: PosTextSize.size1,
         height: PosTextSize.size2,
       ),
       footerStyle: const PosStyles(
         align: PosAlign.center,
+        fontType: PosFontType.fontB,
       ),
       titleImageStyle: const _EscPosImageLineStyle(
         align: PosAlign.center,
         bold: true,
         fontSize: 17,
-        pageHeight: 58,
-        dpi: 210,
       ),
       subtitleImageStyle: const _EscPosImageLineStyle(
         align: PosAlign.center,
         fontSize: 11.2,
       ),
-      metadataImageStyle: const _EscPosImageLineStyle(
-        fontSize: 11.4,
-      ),
+      metadataImageStyle: const _EscPosImageLineStyle(fontSize: 11.4),
       itemTitleImageStyle: const _EscPosImageLineStyle(
         bold: true,
         fontSize: 13.2,
       ),
-      itemDetailImageStyle: const _EscPosImageLineStyle(
-        fontSize: 10.9,
-      ),
-      totalImageStyle: const _EscPosImageLineStyle(
-        bold: true,
-        fontSize: 11.8,
-      ),
+      itemDetailImageStyle: const _EscPosImageLineStyle(fontSize: 10.9),
+      totalImageStyle: const _EscPosImageLineStyle(bold: true, fontSize: 11.8),
       totalEmphasisImageStyle: const _EscPosImageLineStyle(
         bold: true,
         fontSize: 14.2,
@@ -664,7 +1321,8 @@ class _EscPosTextStyles {
         align: PosAlign.center,
         fontSize: 10.8,
       ),
-      labelColumnWidth: 5,
+      labelColumnWidth: 4,
+      useCompactStackedLayout: true,
     );
   }
 }
@@ -674,18 +1332,139 @@ class _EscPosImageLineStyle {
     this.align = PosAlign.left,
     this.bold = false,
     required this.fontSize,
-    this.pageHeight = 46,
-    this.dpi = 200,
   });
 
   final PosAlign align;
   final bool bold;
   final double fontSize;
-  final double pageHeight;
-  final double dpi;
 
-  PosStyles get fallbackTextStyle => PosStyles(
-    align: align,
-    bold: bold,
-  );
+  _EscPosImageLineStyle copyWith({
+    PosAlign? align,
+    bool? bold,
+    double? fontSize,
+  }) {
+    return _EscPosImageLineStyle(
+      align: align ?? this.align,
+      bold: bold ?? this.bold,
+      fontSize: fontSize ?? this.fontSize,
+    );
+  }
+
+  PosStyles get fallbackTextStyle => PosStyles(align: align, bold: bold);
+}
+
+class _StandaloneReceiptLayoutProfile {
+  const _StandaloneReceiptLayoutProfile({
+    required this.canvasWidth,
+    required this.titleFontSize,
+    required this.subtitleFontSize,
+    required this.headerFontSize,
+    required this.bodyFontSize,
+    required this.totalEmphasisFontSize,
+    required this.footerFontSize,
+    required this.horizontalPadding,
+    required this.verticalPadding,
+    required this.cellGap,
+    required this.metadataLabelWidth,
+    required this.metadataColonWidth,
+    required this.metadataValueWidth,
+    required this.qtyWidth,
+    required this.itemNameWidth,
+    required this.priceWidth,
+    required this.amountWidth,
+    required this.latinScale,
+    required this.myanmarScale,
+    required this.rowFeedLines,
+    required this.trailingFeedLines,
+  });
+
+  final int canvasWidth;
+  final double titleFontSize;
+  final double subtitleFontSize;
+  final double headerFontSize;
+  final double bodyFontSize;
+  final double totalEmphasisFontSize;
+  final double footerFontSize;
+  final double horizontalPadding;
+  final double verticalPadding;
+  final double cellGap;
+  final double metadataLabelWidth;
+  final double metadataColonWidth;
+  final double metadataValueWidth;
+  final double qtyWidth;
+  final double itemNameWidth;
+  final double priceWidth;
+  final double amountWidth;
+  final double latinScale;
+  final double myanmarScale;
+  final int rowFeedLines;
+  final int trailingFeedLines;
+
+  factory _StandaloneReceiptLayoutProfile.forPaperSize(
+    ThermalPrinterPaperSize paperSize,
+  ) {
+    if (paperSize == ThermalPrinterPaperSize.mm80) {
+      return const _StandaloneReceiptLayoutProfile(
+        canvasWidth: 520,
+        titleFontSize: 18.0,
+        subtitleFontSize: 12.2,
+        headerFontSize: 12.2,
+        bodyFontSize: 13.0,
+        totalEmphasisFontSize: 14.2,
+        footerFontSize: 11.4,
+        horizontalPadding: 14,
+        verticalPadding: 4,
+        cellGap: 6,
+        metadataLabelWidth: 0.22,
+        metadataColonWidth: 0.04,
+        metadataValueWidth: 0.74,
+        qtyWidth: 0.08,
+        itemNameWidth: 0.48,
+        priceWidth: 0.20,
+        amountWidth: 0.24,
+        latinScale: 1.10,
+        myanmarScale: 1.18,
+        rowFeedLines: 0,
+        trailingFeedLines: 3,
+      );
+    }
+
+    return const _StandaloneReceiptLayoutProfile(
+      canvasWidth: 340,
+      titleFontSize: 18.2,
+      subtitleFontSize: 12.2,
+      headerFontSize: 12.2,
+      bodyFontSize: 13.2,
+      totalEmphasisFontSize: 14.6,
+      footerFontSize: 11.2,
+      horizontalPadding: 10,
+      verticalPadding: 3,
+      cellGap: 4,
+      metadataLabelWidth: 0.26,
+      metadataColonWidth: 0.05,
+      metadataValueWidth: 0.69,
+      qtyWidth: 0.09,
+      itemNameWidth: 0.45,
+      priceWidth: 0.20,
+      amountWidth: 0.26,
+      latinScale: 1.16,
+      myanmarScale: 1.24,
+      rowFeedLines: 0,
+      trailingFeedLines: 2,
+    );
+  }
+}
+
+class _StandaloneCompositeCell {
+  const _StandaloneCompositeCell({
+    required this.text,
+    required this.widthFactor,
+    required this.align,
+    this.bold = false,
+  });
+
+  final String text;
+  final double widthFactor;
+  final PosAlign align;
+  final bool bold;
 }

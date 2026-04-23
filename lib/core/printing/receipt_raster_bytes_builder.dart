@@ -12,7 +12,7 @@ Future<List<int>> buildEscPosReceiptBytesFromPdf({
   bool preferCompatibilityMode = false,
 }) async {
   final List<img.Image> preparedPages = <img.Image>[];
-  final int targetWidth = paperSize == ThermalPrinterPaperSize.mm80 ? 576 : 384;
+  final int targetWidth = paperSize.printablePixelWidth;
 
   await for (final PdfRaster page in Printing.raster(pdfBytes, dpi: 320)) {
     final Uint8List pngBytes = await page.toPng();
@@ -46,7 +46,7 @@ Future<List<int>> buildEscPosReceiptBytesFromImage({
     return const <int>[];
   }
 
-  final int targetWidth = paperSize == ThermalPrinterPaperSize.mm80 ? 576 : 384;
+  final int targetWidth = paperSize.printablePixelWidth;
   final img.Image prepared = prepareReceiptRasterImageForEscPos(
     source: decoded,
     targetWidth: targetWidth,
@@ -102,7 +102,7 @@ Iterable<img.Image> _sliceReceiptImage(
   img.Image source, {
   required ThermalPrinterPaperSize paperSize,
 }) sync* {
-  final int maxSliceHeight = paperSize == ThermalPrinterPaperSize.mm80 ? 960 : 720;
+  final int maxSliceHeight = paperSize.maxRasterSliceHeight;
   if (source.height <= maxSliceHeight) {
     yield source;
     return;
@@ -218,16 +218,10 @@ img.Image _trimWhiteMargins(img.Image source) {
 }
 
 _ReceiptRasterProfile _rasterProfileFor(ThermalPrinterPaperSize paperSize) {
-  return switch (paperSize) {
-    ThermalPrinterPaperSize.mm80 => const _ReceiptRasterProfile(
-      verticalScale: 1.08,
-      binaryThreshold: 198,
-    ),
-    ThermalPrinterPaperSize.mm58 => const _ReceiptRasterProfile(
-      verticalScale: 1.13,
-      binaryThreshold: 192,
-    ),
-  };
+  return _ReceiptRasterProfile(
+    verticalScale: paperSize.rasterVerticalScale,
+    binaryThreshold: paperSize.rasterBinaryThreshold,
+  );
 }
 
 img.Image _prepareReadableReceiptText(

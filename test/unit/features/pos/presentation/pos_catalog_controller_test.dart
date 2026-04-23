@@ -5,6 +5,7 @@ import 'package:frappe_mobile_item_app/core/constants/api_constants.dart';
 import 'package:frappe_mobile_item_app/core/error/failure.dart';
 import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
 import 'package:frappe_mobile_item_app/core/utils/either.dart';
+import 'package:frappe_mobile_item_app/core/utils/paginated.dart';
 import 'package:frappe_mobile_item_app/features/items/domain/entities/item_entity.dart';
 import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_item_groups_usecase.dart';
 import 'package:frappe_mobile_item_app/features/items/domain/value_objects/item_query.dart';
@@ -16,7 +17,8 @@ import '../../../../test_helpers/pos_test_fixtures.dart';
 
 class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
 
-class _MockPosCatalogRepository extends Mock implements PosCatalogRepositoryImpl {}
+class _MockPosCatalogRepository extends Mock
+    implements PosCatalogRepositoryImpl {}
 
 class _MockGetItemGroupsUseCase extends Mock implements GetItemGroupsUseCase {}
 
@@ -45,9 +47,9 @@ void main() {
     test(
       'loadInitial resolves exact barcode search into a single visible POS item',
       () async {
-        when(
-          () => getItemGroupsUseCase.execute(),
-        ).thenAnswer((_) async => const Right<Failure, List<String>>(<String>[]));
+        when(() => getItemGroupsUseCase.execute()).thenAnswer(
+          (_) async => const Right<Failure, List<String>>(<String>[]),
+        );
         when(
           () => apiClient.get(
             '/api/method/frappe.desk.search.search_link',
@@ -56,10 +58,7 @@ void main() {
         ).thenAnswer((_) async {
           return <String, dynamic>{
             'message': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'value': 'IT - 677',
-                'item_code': 'IT - 677',
-              },
+              <String, dynamic>{'value': 'IT - 677', 'item_code': 'IT - 677'},
             ],
           };
         });
@@ -121,10 +120,7 @@ void main() {
         ).thenAnswer((_) async {
           return <String, dynamic>{
             'message': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'value': 'IT - 677',
-                'item_code': 'IT - 677',
-              },
+              <String, dynamic>{'value': 'IT - 677', 'item_code': 'IT - 677'},
             ],
           };
         });
@@ -162,10 +158,7 @@ void main() {
         ).thenAnswer((_) async {
           return <String, dynamic>{
             'message': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'value': 'ITEM-001',
-                'item_code': 'ITEM-001',
-              },
+              <String, dynamic>{'value': 'ITEM-001', 'item_code': 'ITEM-001'},
             ],
           };
         });
@@ -262,6 +255,76 @@ void main() {
         expect(result.found, isFalse);
         expect(result.itemId, isNull);
         expect(result.unavailableInSelectedWarehouse, isFalse);
+      },
+    );
+  });
+
+  group('PosCatalogController pagination', () {
+    test(
+      'loadNextPage follows repository nextOffset instead of the visible item count',
+      () async {
+        when(() => getItemGroupsUseCase.execute()).thenAnswer(
+          (_) async => const Right<Failure, List<String>>(<String>[]),
+        );
+        when(
+          () => repository.getCachedFirstPage(
+            any(),
+            priceList: any(named: 'priceList'),
+            warehouse: any(named: 'warehouse'),
+          ),
+        ).thenAnswer((_) async => const <ItemEntity>[]);
+        when(
+          () => repository.getItems(
+            any(),
+            priceList: any(named: 'priceList'),
+            warehouse: any(named: 'warehouse'),
+          ),
+        ).thenAnswer((Invocation invocation) async {
+          final ItemQuery query =
+              invocation.positionalArguments.first as ItemQuery;
+          if (query.offset == 0) {
+            return Right<Failure, Paginated<ItemEntity>>(
+              Paginated<ItemEntity>(
+                items: <ItemEntity>[
+                  buildTestItem(id: 'ITEM-001', itemName: 'Visible Item 1'),
+                ],
+                hasMore: true,
+                nextOffset: 20,
+              ),
+            );
+          }
+          if (query.offset == 20) {
+            return Right<Failure, Paginated<ItemEntity>>(
+              Paginated<ItemEntity>(
+                items: <ItemEntity>[
+                  buildTestItem(id: 'ITEM-021', itemName: 'Visible Item 21'),
+                ],
+                hasMore: false,
+                nextOffset: 21,
+              ),
+            );
+          }
+          return Right<Failure, Paginated<ItemEntity>>(
+            Paginated<ItemEntity>(
+              items: const <ItemEntity>[],
+              hasMore: false,
+              nextOffset: query.offset,
+            ),
+          );
+        });
+
+        await controller.loadInitial();
+
+        expect(controller.state.items, hasLength(1));
+        expect(controller.state.hasMore, isTrue);
+        expect(controller.state.query.offset, 20);
+
+        await controller.loadNextPage();
+
+        expect(controller.state.items, hasLength(2));
+        expect(controller.state.items.last.id, 'ITEM-021');
+        expect(controller.state.hasMore, isFalse);
+        expect(controller.state.query.offset, 21);
       },
     );
   });

@@ -5,26 +5,30 @@ import 'package:frappe_mobile_item_app/features/sales_invoices/domain/entities/s
 
 void main() {
   group('SalesInvoiceReceiptMapper', () {
-    test('maps sales invoice data into shared receipt rows', () {
+    test('maps sales invoice data into receipt-form style rows', () {
       const SalesInvoiceReceiptMapper mapper = SalesInvoiceReceiptMapper();
       final SalesInvoiceEntity invoice = SalesInvoiceEntity(
         id: 'ACC-SINV-2026-0201',
         docstatus: 1,
         customer: 'Walk In',
         postingDate: DateTime(2026, 4, 5),
+        dueDate: DateTime(2026, 4, 7),
         currency: 'MMK',
         priceList: 'Retail Selling',
         sourceWarehouse: 'Stores - BT',
         updateStock: true,
         isPos: true,
         paymentMode: 'Cash',
-        paymentAmount: 12000,
+        cashBankAccount: 'Cash - BT',
+        paymentAmount: 10500,
+        outstandingAmount: 1500,
         grandTotal: 12000,
         status: 'Paid',
         isReturn: false,
         items: <SalesInvoiceLineEntity>[
           SalesInvoiceLineEntity(
-            itemCode: 'á€€á€±á€¬á€ºá€–á€® Coffee Mix',
+            itemCode: 'ITEM-COFFEE-001',
+            itemName: 'Coffee Mix Deluxe',
             qty: 2,
             rate: 6000,
             warehouse: 'Stores - BT',
@@ -46,18 +50,38 @@ void main() {
         ),
         isTrue,
       );
-      expect(receipt.items, hasLength(1));
-      expect(receipt.items.first.title, 'á€€á€±á€¬á€ºá€–á€® Coffee Mix');
-      expect(receipt.items.first.quantityLabel, 'Qty 2 Nos');
       expect(
-        receipt.items.first.detailLines,
-        contains('Batch BATCH-001 | Serial SN-001'),
-      );
-      expect(receipt.items.first.detailLines, contains('Expiry 05/04/2028'));
-      expect(
-        receipt.totals.any((row) => row.label == 'Grand Total'),
+        receipt.metadata.any(
+          (row) => row.label == 'Due Date' && row.value == '07/04/2026',
+        ),
         isTrue,
       );
+      expect(
+        receipt.metadata.any(
+          (row) => row.label == 'Cash/Bank' && row.value == 'Cash - BT',
+        ),
+        isTrue,
+      );
+      expect(
+        receipt.metadata.any(
+          (row) => row.label == 'Outstanding' && row.value == 'MMK 1,500.00',
+        ),
+        isTrue,
+      );
+      expect(receipt.items, hasLength(1));
+      expect(receipt.items.first.title, 'Coffee Mix Deluxe');
+      expect(receipt.items.first.quantityLabel, 'Qty 2 Nos');
+      expect(receipt.items.first.subtitle, 'Unit MMK 6,000.00');
+      expect(receipt.items.first.detailLines, contains('Batch BATCH-001'));
+      expect(receipt.items.first.detailLines, contains('Serial SN-001'));
+      expect(receipt.items.first.detailLines, contains('Expiry 05/04/2028'));
+      expect(
+        receipt.items.first.detailLines.any(
+          (String line) => line.contains('|'),
+        ),
+        isFalse,
+      );
+      expect(receipt.totals.any((row) => row.label == 'Grand Total'), isTrue);
       expect(receipt.footerLines, contains('Thank you'));
     });
   });

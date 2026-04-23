@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,6 +37,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   ];
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _didRunInitialPermissionPreflight = false;
 
   @override
   void initState() {
@@ -85,14 +88,56 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       _printFormats = formats;
       _isLoading = false;
     });
+
+    _triggerPermissionPreflight(
+      initialLoad: true,
+      savedUsbPrinter: savedUsbPrinter,
+    );
+  }
+
+  void _triggerPermissionPreflight({
+    bool initialLoad = false,
+    UsbPrinterConfig? savedUsbPrinter,
+  }) {
+    if (initialLoad && _didRunInitialPermissionPreflight) {
+      return;
+    }
+    if (initialLoad) {
+      _didRunInitialPermissionPreflight = true;
+    }
+    unawaited(
+      _runPermissionPreflight(savedUsbPrinter: savedUsbPrinter),
+    );
+  }
+
+  Future<void> _runPermissionPreflight({
+    UsbPrinterConfig? savedUsbPrinter,
+  }) async {
+    if (!mounted) {
+      return;
+    }
+
+    if (_selectedInterface == PrinterInterface.bluetooth) {
+      final ThermalReceiptService thermalService = ref.read(
+        thermalReceiptServiceProvider,
+      );
+      await thermalService.ensureBluetoothReady(forDiscovery: true);
+      return;
+    }
+
+    final UsbPrinterConfig? targetPrinter = savedUsbPrinter ?? _usbPrinter;
+    if (targetPrinter == null) {
+      return;
+    }
+
+    final UsbReceiptService usbService = ref.read(usbReceiptServiceProvider);
+    await usbService.warmConnection(printer: targetPrinter);
   }
 
   ThermalPrinterPaperSize get _selectedPaperSize =>
       _selectedInterface == PrinterInterface.bluetooth
       ? _thermalPaperSize
       : _usbPaperSize;
-
-  String get _selectedPaperSizeHelperText => _selectedPaperSize.helperText;
 
   String? get _selectedFormatValue => _selectedInterface == PrinterInterface.bluetooth
       ? _thermalFormat
@@ -463,25 +508,21 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                           spacing: 8,
                           children: ThermalPrinterPaperSize.values
                               .map(
-                                (ThermalPrinterPaperSize paperSize) => ChoiceChip(
-                                  label: Text(paperSize.label),
-                                  selected: _selectedPaperSize == paperSize,
-                                  onSelected: (bool selected) {
-                                    if (!selected) {
-                                      return;
-                                    }
-                                    _setSelectedPaperSize(paperSize);
-                                  },
+                                (ThermalPrinterPaperSize paperSize) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 0),
+                                  child: ChoiceChip(
+                                    label: Text(paperSize.label),
+                                    selected: _selectedPaperSize == paperSize,
+                                    onSelected: (bool selected) {
+                                      if (!selected) {
+                                        return;
+                                      }
+                                      _setSelectedPaperSize(paperSize);
+                                    },
+                                  ),
                                 ),
                               )
                               .toList(growable: false),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _selectedPaperSizeHelperText,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
                         ),
                       ],
                     ),
@@ -515,6 +556,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                                     setState(() {
                                       _selectedInterface = value;
                                     });
+                                    _triggerPermissionPreflight();
                                   },
                                 ),
                               )

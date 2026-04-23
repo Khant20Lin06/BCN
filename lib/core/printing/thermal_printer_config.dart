@@ -11,12 +11,75 @@ enum ThermalPrinterPaperSize {
     }
   }
 
+  String get profileTitle {
+    switch (this) {
+      case ThermalPrinterPaperSize.mm58:
+        return '58 mm Compact';
+      case ThermalPrinterPaperSize.mm80:
+        return '80 mm Wide';
+    }
+  }
+
+  String get profileBadge {
+    switch (this) {
+      case ThermalPrinterPaperSize.mm58:
+        return 'Portable printer';
+      case ThermalPrinterPaperSize.mm80:
+        return 'Counter printer';
+    }
+  }
+
   String get helperText {
     switch (this) {
       case ThermalPrinterPaperSize.mm58:
         return 'Best for compact handheld printers. Text is tighter, so use this only for true 58 mm paper.';
       case ThermalPrinterPaperSize.mm80:
         return 'Best for clearer text and wider layouts. Choose this whenever the printer uses 80 mm paper.';
+    }
+  }
+
+  String get layoutSummary {
+    switch (this) {
+      case ThermalPrinterPaperSize.mm58:
+        return 'Uses a tighter receipt layout, compact spacing, and stronger scaling so content still fits narrow paper.';
+      case ThermalPrinterPaperSize.mm80:
+        return 'Uses a wider layout, more breathing room between columns, and a less compressed render profile.';
+    }
+  }
+
+  int get printablePixelWidth {
+    switch (this) {
+      case ThermalPrinterPaperSize.mm58:
+        return 384;
+      case ThermalPrinterPaperSize.mm80:
+        return 576;
+    }
+  }
+
+  int get maxRasterSliceHeight {
+    switch (this) {
+      case ThermalPrinterPaperSize.mm58:
+        return 720;
+      case ThermalPrinterPaperSize.mm80:
+        return 960;
+    }
+  }
+
+  double get rasterVerticalScale {
+    switch (this) {
+      case ThermalPrinterPaperSize.mm58:
+        return 1.13;
+      case ThermalPrinterPaperSize.mm80:
+        return 1.08;
+    }
+  }
+
+  int get rasterBinaryThreshold {
+    switch (this) {
+      case ThermalPrinterPaperSize.mm58:
+        return 192;
+      case ThermalPrinterPaperSize.mm80:
+        return 198;
     }
   }
 

@@ -13,6 +13,18 @@ import '../dtos/frappe_list_response_dto.dart';
 import '../dtos/item_dto.dart';
 import '../mappers/item_mapper.dart';
 
+class ItemRemotePageResult {
+  const ItemRemotePageResult({
+    required this.items,
+    required this.hasMore,
+    required this.nextOffset,
+  });
+
+  final List<ItemDto> items;
+  final bool hasMore;
+  final int nextOffset;
+}
+
 class ItemRemoteDataSource {
   const ItemRemoteDataSource({
     required FrappeApiClient apiClient,
@@ -38,40 +50,41 @@ class ItemRemoteDataSource {
     String? priceList,
     String? warehouse,
   }) async {
+    final ItemRemotePageResult page = await fetchItemsPageWithContext(
+      query,
+      priceList: priceList,
+      warehouse: warehouse,
+    );
+    return page.items;
+  }
+
+  Future<ItemRemotePageResult> fetchItemsPageWithContext(
+    ItemQuery query, {
+    String? priceList,
+    String? warehouse,
+  }) async {
     final List<String> fields = List<String>.from(ApiConstants.itemListFields);
     final Set<String> blockedSearchFields = <String>{};
     while (true) {
       try {
         final String search = (query.search ?? '').trim();
-        final List<ItemDto> items = search.isEmpty
-            ? await _fetchPagedItems(
-                query,
-                fields,
-                blockedSearchFields: blockedSearchFields,
-              )
-            : await _fetchSearchItems(
-                query,
-                fields,
-                blockedSearchFields: blockedSearchFields,
-              );
-        final _ItemStockLookupResult stockLookup = await _fetchActualQtyMap(
-          items,
+        if (search.isEmpty) {
+          return await _fetchPagedItemsPage(
+            query,
+            fields,
+            priceList: priceList,
+            warehouse: warehouse,
+            blockedSearchFields: blockedSearchFields,
+          );
+        }
+        return await _fetchSearchItemsPage(
+          query,
+          fields,
+          search: search,
+          priceList: priceList,
           warehouse: warehouse,
+          blockedSearchFields: blockedSearchFields,
         );
-        final Map<String, _ItemPriceData> priceByCode =
-            await _fetchItemPriceMap(items, priceList: priceList);
-        final List<ItemDto> merged = List<ItemDto>.from(
-          _filterWarehouseVisibleItems(
-            _mergeItemStockQty(
-              _mergeItemPrices(items, priceByCode),
-              stockLookup.qtyByCode,
-              warehouseScoped: stockLookup.warehouseScoped,
-            ),
-            warehouseScoped: stockLookup.warehouseScoped,
-          ),
-        );
-        _sortItems(merged, query);
-        return merged;
       } on DioException catch (error) {
         final String? blockedField = _extractBlockedField(error);
         if (blockedField == null) {
@@ -101,7 +114,9 @@ class ItemRemoteDataSource {
     String? priceList,
     String? warehouse,
   }) async {
-    final List<String> fields = List<String>.from(ApiConstants.itemDetailFields);
+    final List<String> fields = List<String>.from(
+      ApiConstants.itemDetailFields,
+    );
     while (true) {
       try {
         final Map<String, dynamic> json = await _apiClient.get(
@@ -206,7 +221,8 @@ class ItemRemoteDataSource {
 
     final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
     final Set<String> values = <String>{};
-    for (final Map<String, dynamic> row in raw.whereType<Map<String, dynamic>>()) {
+    for (final Map<String, dynamic> row
+        in raw.whereType<Map<String, dynamic>>()) {
       final String name = (row['name'] as String? ?? '').trim();
       final String brand = (row['brand'] as String? ?? '').trim();
       final String value = brand.isNotEmpty ? brand : name;
@@ -268,8 +284,7 @@ class ItemRemoteDataSource {
 
   Future<List<ItemDto>> _fetchPagedItems(
     ItemQuery query,
-    List<String> fields,
-    {
+    List<String> fields, {
     Set<String> blockedSearchFields = const <String>{},
   }) async {
     final Map<String, dynamic> json = await _apiClient.get(
@@ -283,13 +298,113 @@ class ItemRemoteDataSource {
     return _parseItemsFromListResponse(json);
   }
 
-  Future<List<ItemDto>> _fetchSearchItems(
+  Future<ItemRemotePageResult> _fetchPagedItemsPage(
     ItemQuery query,
-    List<String> fields,
-    {
+    List<String> fields, {
+    String? priceList,
+    String? warehouse,
     Set<String> blockedSearchFields = const <String>{},
   }) async {
-    final String search = (query.search ?? '').trim();
+    final List<ItemDto> rawItems = await _fetchPagedItems(
+      query,
+      fields,
+      blockedSearchFields: blockedSearchFields,
+    );
+    final List<ItemDto> visibleItems = await _buildVisibleItems(
+      rawItems,
+      query,
+      priceList: priceList,
+      warehouse: warehouse,
+    );
+    return ItemRemotePageResult(
+      items: visibleItems,
+      hasMore: rawItems.length == query.limit,
+      nextOffset: query.offset + rawItems.length,
+    );
+  }
+
+  Future<ItemRemotePageResult> _fetchSearchItemsPage(
+    ItemQuery query,
+    List<String> fields, {
+    required String search,
+    String? priceList,
+    String? warehouse,
+    Set<String> blockedSearchFields = const <String>{},
+  }) async {
+    final List<ItemDto> candidateItems = await _fetchSearchCandidateItems(
+      query,
+      search,
+      fields,
+      blockedSearchFields: blockedSearchFields,
+    );
+    final List<ItemDto> visibleItems = await _buildVisibleItems(
+      candidateItems,
+      query,
+      priceList: priceList,
+      warehouse: warehouse,
+    );
+    return _paginateVisibleItems(visibleItems, query);
+  }
+
+  Future<List<ItemDto>> _buildVisibleItems(
+    List<ItemDto> items,
+    ItemQuery query, {
+    String? priceList,
+    String? warehouse,
+  }) async {
+    if (items.isEmpty) {
+      return const <ItemDto>[];
+    }
+    final _ItemStockLookupResult stockLookup = await _fetchActualQtyMap(
+      items,
+      warehouse: warehouse,
+    );
+    final Map<String, _ItemPriceData> priceByCode = await _fetchItemPriceMap(
+      items,
+      priceList: priceList,
+    );
+    final List<ItemDto> merged = List<ItemDto>.from(
+      _filterWarehouseVisibleItems(
+        _mergeItemStockQty(
+          _mergeItemPrices(items, priceByCode),
+          stockLookup.qtyByCode,
+          warehouseScoped: stockLookup.warehouseScoped,
+        ),
+        warehouseScoped: stockLookup.warehouseScoped,
+      ),
+    );
+    _sortItems(merged, query);
+    return merged;
+  }
+
+  ItemRemotePageResult _paginateVisibleItems(
+    List<ItemDto> items,
+    ItemQuery query,
+  ) {
+    if (items.length <= query.offset) {
+      return ItemRemotePageResult(
+        items: const <ItemDto>[],
+        hasMore: false,
+        nextOffset: query.offset,
+      );
+    }
+    final List<ItemDto> pageItems = items
+        .skip(query.offset)
+        .take(query.limit)
+        .toList(growable: false);
+    return ItemRemotePageResult(
+      items: pageItems,
+      hasMore: items.length > query.offset + pageItems.length,
+      nextOffset: query.offset + pageItems.length,
+    );
+  }
+
+  Future<List<ItemDto>> _fetchSearchCandidateItems(
+    ItemQuery query,
+    String search,
+    List<String> fields, {
+    Set<String> blockedSearchFields = const <String>{},
+  }) async {
     final bool strictIdentifierSearch = _shouldRestrictToExactIdentifierResults(
       search,
     );
@@ -304,14 +419,7 @@ class ItemRemoteDataSource {
       for (final ItemDto item in exactMatches) {
         merged[item.id] = item;
       }
-      final List<ItemDto> exactResults = merged.values.toList(growable: false);
-      if (exactResults.length <= query.offset) {
-        return const <ItemDto>[];
-      }
-      return exactResults
-          .skip(query.offset)
-          .take(query.limit)
-          .toList(growable: false);
+      return merged.values.toList(growable: false);
     }
 
     final List<ItemDto> websiteMatches = await _fetchSearchLinkMatchedItems(
@@ -345,16 +453,9 @@ class ItemRemoteDataSource {
     }
 
     final List<ItemDto> results = merged.values.toList(growable: false);
-    final List<ItemDto> filteredResults = strictIdentifierSearch
+    return strictIdentifierSearch
         ? _filterExactIdentifierMatches(results, search)
         : results;
-    if (filteredResults.length <= query.offset) {
-      return const <ItemDto>[];
-    }
-    return filteredResults
-        .skip(query.offset)
-        .take(query.limit)
-        .toList(growable: false);
   }
 
   Future<List<ItemDto>> _fetchWebsiteExactSearchItems(
@@ -498,8 +599,7 @@ class ItemRemoteDataSource {
 
   Map<String, dynamic> _buildListQueryParams(
     ItemQuery query,
-    List<String> fields,
-    {
+    List<String> fields, {
     Set<String> blockedSearchFields = const <String>{},
   }) {
     final Map<String, dynamic> params = <String, dynamic>{
@@ -614,26 +714,28 @@ class ItemRemoteDataSource {
       return items;
     }
 
-    return items.where((ItemDto item) {
-      final String id = item.id.trim().toLowerCase();
-      final String itemCode = (item.itemCode ?? '').trim().toLowerCase();
-      final String barcode = (item.barcode ?? '').trim().toLowerCase();
-      final String normalizedItemCode = _normalizeLooseIdentifier(
-        item.itemCode,
-      );
-      final String normalizedBarcode = _normalizeLooseIdentifier(
-        item.barcode,
-      );
-      return id == lowered ||
-          itemCode == lowered ||
-          barcode == lowered ||
-          (normalizedSearch.isNotEmpty &&
-              normalizedItemCode.isNotEmpty &&
-              normalizedItemCode == normalizedSearch) ||
-          (normalizedSearch.isNotEmpty &&
-              normalizedBarcode.isNotEmpty &&
-              normalizedBarcode == normalizedSearch);
-    }).toList(growable: false);
+    return items
+        .where((ItemDto item) {
+          final String id = item.id.trim().toLowerCase();
+          final String itemCode = (item.itemCode ?? '').trim().toLowerCase();
+          final String barcode = (item.barcode ?? '').trim().toLowerCase();
+          final String normalizedItemCode = _normalizeLooseIdentifier(
+            item.itemCode,
+          );
+          final String normalizedBarcode = _normalizeLooseIdentifier(
+            item.barcode,
+          );
+          return id == lowered ||
+              itemCode == lowered ||
+              barcode == lowered ||
+              (normalizedSearch.isNotEmpty &&
+                  normalizedItemCode.isNotEmpty &&
+                  normalizedItemCode == normalizedSearch) ||
+              (normalizedSearch.isNotEmpty &&
+                  normalizedBarcode.isNotEmpty &&
+                  normalizedBarcode == normalizedSearch);
+        })
+        .toList(growable: false);
   }
 
   List<String> _buildExactLookupVariants(String search) {
@@ -671,10 +773,7 @@ class ItemRemoteDataSource {
       AppTraceDomain.report,
       stage: stage,
       scope: 'ITEM-BARCODE',
-      details: <String, dynamic>{
-        'search': search,
-        ...?details,
-      },
+      details: <String, dynamic>{'search': search, ...?details},
     );
   }
 
@@ -767,9 +866,9 @@ class ItemRemoteDataSource {
   }
 
   Future<Map<String, _ItemPriceData>> _fetchItemPriceMap(
-    List<ItemDto> items,
-    {String? priceList}
-  ) async {
+    List<ItemDto> items, {
+    String? priceList,
+  }) async {
     final Set<String> codes = items
         .map((ItemDto item) {
           final String code = (item.itemCode ?? '').trim();
@@ -892,12 +991,7 @@ class ItemRemoteDataSource {
           <dynamic>['Bin', 'item_code', 'in', chunk],
         ];
         if (normalizedWarehouse.isNotEmpty) {
-          filters.add(<dynamic>[
-            'Bin',
-            'warehouse',
-            '=',
-            normalizedWarehouse,
-          ]);
+          filters.add(<dynamic>['Bin', 'warehouse', '=', normalizedWarehouse]);
         }
         final Map<String, dynamic> json = await _apiClient.get(
           ApiConstants.stockBalancePath,
@@ -922,7 +1016,11 @@ class ItemRemoteDataSource {
           if (qty == null) {
             continue;
           }
-          qtyByCode.update(code, (double value) => value + qty, ifAbsent: () => qty);
+          qtyByCode.update(
+            code,
+            (double value) => value + qty,
+            ifAbsent: () => qty,
+          );
         }
       } catch (_) {
         return const _ItemStockLookupResult(qtyByCode: <String, double>{});
@@ -983,11 +1081,9 @@ class ItemRemoteDataSource {
 
   List<ItemDto> _mergeItemStockQty(
     List<ItemDto> items,
-    Map<String, double> actualQtyByCode,
-    {
+    Map<String, double> actualQtyByCode, {
     required bool warehouseScoped,
-  }
-  ) {
+  }) {
     if (actualQtyByCode.isEmpty && !warehouseScoped) {
       return items;
     }
@@ -1041,13 +1137,15 @@ class ItemRemoteDataSource {
     if (!warehouseScoped) {
       return items;
     }
-    return items.where((ItemDto item) {
-      if (!_toBool(item.maintainStock)) {
-        return true;
-      }
-      final double qty = item.actualQty?.toDouble() ?? 0;
-      return qty > 0;
-    }).toList(growable: false);
+    return items
+        .where((ItemDto item) {
+          if (!_toBool(item.maintainStock)) {
+            return true;
+          }
+          final double qty = item.actualQty?.toDouble() ?? 0;
+          return qty > 0;
+        })
+        .toList(growable: false);
   }
 
   int _compareNullableDouble(num? a, num? b, {required bool ascending}) {
@@ -1155,10 +1253,7 @@ class ItemRemoteDataSource {
 }
 
 class _SearchLinkItemKeys {
-  const _SearchLinkItemKeys({
-    required this.names,
-    required this.itemCodes,
-  });
+  const _SearchLinkItemKeys({required this.names, required this.itemCodes});
 
   final Set<String> names;
   final Set<String> itemCodes;

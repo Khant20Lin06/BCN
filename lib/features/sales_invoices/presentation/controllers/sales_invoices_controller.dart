@@ -1820,6 +1820,7 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
       .map(
         (Map<String, dynamic> row) => SalesInvoiceLineEntity(
           itemCode: (row['item_code'] as String? ?? '').trim(),
+          itemName: (row['item_name'] as String? ?? '').trim(),
           qty: _toDouble(row['qty']) ?? 1,
           rate: _toDouble(row['rate']),
           warehouse: (row['warehouse'] as String? ?? '').trim(),
