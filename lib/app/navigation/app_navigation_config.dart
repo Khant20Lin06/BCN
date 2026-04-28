@@ -71,8 +71,10 @@ class AppNavigationConfig {
   static const String standaloneReceiptRoute = '/standalone-receipt';
   static const String themeStudioRoute = '/theme-studio';
   static const String availableBatchReportRoute = '/available-batch-report';
-  static const String bcnSalesSummaryByItemRoute =
-      '/bcn-sales-summary-by-item';
+  static const String bcnPaymentLedgerRoute = '/bcn-payment-ledger';
+  static const String bcnSalesAnalysisByQtyRoute = '/bcn-sales-analysis-by-qty';
+  static const String bcnSalesSummaryByItemRoute = '/bcn-sales-summary-by-item';
+  static const String bcnSalesSummaryV2Route = '/bcn-sales-summary-v2';
   static const String bcnStockBalanceWithPricesRoute =
       '/bcn-stock-balance-with-prices';
   static const String bcnSalesTotalByCustomerWithInvoiceRoute =
@@ -267,11 +269,31 @@ class AppNavigationConfig {
         icon: Icons.assessment_outlined,
       );
 
+  static const AppNavigationItem bcnPaymentLedgerDrawerItem = AppNavigationItem(
+    routePath: bcnPaymentLedgerRoute,
+    label: 'BCN Payment Ledger',
+    icon: Icons.account_balance_wallet_outlined,
+  );
+
+  static const AppNavigationItem bcnSalesAnalysisByQtyDrawerItem =
+      AppNavigationItem(
+        routePath: bcnSalesAnalysisByQtyRoute,
+        label: 'BCN Sales Analysis by Qty',
+        icon: Icons.query_stats_rounded,
+      );
+
   static const AppNavigationItem bcnSalesSummaryByItemDrawerItem =
       AppNavigationItem(
         routePath: bcnSalesSummaryByItemRoute,
         label: 'BCN Sales Summary by Item',
         icon: Icons.bar_chart_outlined,
+      );
+
+  static const AppNavigationItem bcnSalesSummaryV2DrawerItem =
+      AppNavigationItem(
+        routePath: bcnSalesSummaryV2Route,
+        label: 'BCN Sales Summary V2',
+        icon: Icons.table_chart_outlined,
       );
 
   static const AppNavigationItem bcnStockBalanceWithPricesDrawerItem =
@@ -288,32 +310,33 @@ class AppNavigationConfig {
         icon: Icons.people_alt_outlined,
       );
 
-  static const List<AppNavigationItem> reportDrawerItems =
-      <AppNavigationItem>[
-        availableBatchReportDrawerItem,
-        bcnSalesSummaryByItemDrawerItem,
-        bcnStockBalanceWithPricesDrawerItem,
-        bcnSalesTotalByCustomerWithInvoiceDrawerItem,
-      ];
+  static const List<AppNavigationItem> reportDrawerItems = <AppNavigationItem>[
+    availableBatchReportDrawerItem,
+    bcnPaymentLedgerDrawerItem,
+    bcnSalesAnalysisByQtyDrawerItem,
+    bcnSalesSummaryByItemDrawerItem,
+    bcnSalesSummaryV2DrawerItem,
+    bcnStockBalanceWithPricesDrawerItem,
+    bcnSalesTotalByCustomerWithInvoiceDrawerItem,
+  ];
 
-  static const Map<String, String> browserListRouteToDoctype =
-      <String, String>{
-        'items': 'item',
-        'item-groups': 'item-group',
-        'brands': 'brand',
-        'batches': 'batch',
-        'warehouses': 'warehouse',
-        'territories': 'territory',
-        'suppliers': 'supplier',
-        'purchase-invoices': 'purchase-invoice',
-        'mode-of-payments': 'mode-of-payment',
-        'customers': 'customer',
-        'sales-invoices': 'sales-invoice',
-        'item-prices': 'item-price',
-        'stock-balances': 'bin',
-        'expense-types': 'bcn-expense-type',
-        'expense-entries': 'bcn-expense-entry',
-        'expenses': 'bcn-expense-entry',
-        'profile': 'user',
-      };
+  static const Map<String, String> browserListRouteToDoctype = <String, String>{
+    'items': 'item',
+    'item-groups': 'item-group',
+    'brands': 'brand',
+    'batches': 'batch',
+    'warehouses': 'warehouse',
+    'territories': 'territory',
+    'suppliers': 'supplier',
+    'purchase-invoices': 'purchase-invoice',
+    'mode-of-payments': 'mode-of-payment',
+    'customers': 'customer',
+    'sales-invoices': 'sales-invoice',
+    'item-prices': 'item-price',
+    'stock-balances': 'bin',
+    'expense-types': 'bcn-expense-type',
+    'expense-entries': 'bcn-expense-entry',
+    'expenses': 'bcn-expense-entry',
+    'profile': 'user',
+  };
 }

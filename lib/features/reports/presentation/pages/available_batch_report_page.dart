@@ -37,6 +37,8 @@ class _AvailableBatchReportPageState
 
   late final TextEditingController _searchController;
   late final TextEditingController _companyController;
+  late final TextEditingController _warehouseController;
+  late final TextEditingController _itemGroupController;
   late final TextEditingController _dateController;
   late final ScrollController _rowsScrollController;
   bool _filtersLoading = true;
@@ -53,6 +55,8 @@ class _AvailableBatchReportPageState
     super.initState();
     _searchController = TextEditingController();
     _companyController = TextEditingController();
+    _warehouseController = TextEditingController();
+    _itemGroupController = TextEditingController();
     _dateController = TextEditingController();
     _rowsScrollController = ScrollController()..addListener(_handleRowsScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -69,6 +73,8 @@ class _AvailableBatchReportPageState
     }
     _searchController.dispose();
     _companyController.dispose();
+    _warehouseController.dispose();
+    _itemGroupController.dispose();
     _dateController.dispose();
     super.dispose();
   }
@@ -136,10 +142,7 @@ class _AvailableBatchReportPageState
   }) async {
     await ref
         .read(availableBatchReportControllerProvider.notifier)
-        .loadWithFilters(
-          forceRefresh: forceRefresh,
-          filters: _buildFilters(),
-        );
+        .loadWithFilters(forceRefresh: forceRefresh, filters: _buildFilters());
     if (!mounted) {
       return;
     }
@@ -194,9 +197,7 @@ class _AvailableBatchReportPageState
       if (exportResult.opened) {
         context.showAppSuccess('Excel exported successfully.');
       } else {
-        context.showAppSuccess(
-          'Excel exported to ${exportResult.filePath}.',
-        );
+        context.showAppSuccess('Excel exported to ${exportResult.filePath}.');
       }
     } catch (_) {
       if (!mounted) {
@@ -222,10 +223,8 @@ class _AvailableBatchReportPageState
           ref: ref,
           session: session,
           doctype: doctype,
-          onRefresh: () => _loadReport(
-            forceRefresh: true,
-            resetVisibleRows: false,
-          ),
+          onRefresh: () =>
+              _loadReport(forceRefresh: true, resetVisibleRows: false),
         ),
       );
     }
@@ -244,7 +243,8 @@ class _AvailableBatchReportPageState
     if (_visibleRowCount >= _currentRowCount) {
       return;
     }
-    final double threshold = _rowsScrollController.position.maxScrollExtent - 180;
+    final double threshold =
+        _rowsScrollController.position.maxScrollExtent - 180;
     if (_rowsScrollController.position.pixels >= threshold) {
       unawaited(_loadMoreRows());
     }
@@ -260,7 +260,10 @@ class _AvailableBatchReportPageState
       return;
     }
     setState(() {
-      _visibleRowCount = math.min(_visibleRowCount + _pageSize, _currentRowCount);
+      _visibleRowCount = math.min(
+        _visibleRowCount + _pageSize,
+        _currentRowCount,
+      );
       _isLoadingMoreRows = false;
     });
   }
@@ -271,19 +274,21 @@ class _AvailableBatchReportPageState
       return result.rows;
     }
 
-    return result.rows.where((List<dynamic> row) {
-      for (
-        int columnIndex = 0;
-        columnIndex < result.columns.length && columnIndex < row.length;
-        columnIndex++
-      ) {
-        final String value = _formatValue(row[columnIndex]).toLowerCase();
-        if (value.contains(query)) {
-          return true;
-        }
-      }
-      return false;
-    }).toList(growable: false);
+    return result.rows
+        .where((List<dynamic> row) {
+          for (
+            int columnIndex = 0;
+            columnIndex < result.columns.length && columnIndex < row.length;
+            columnIndex++
+          ) {
+            final String value = _formatValue(row[columnIndex]).toLowerCase();
+            if (value.contains(query)) {
+              return true;
+            }
+          }
+          return false;
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -325,7 +330,8 @@ class _AvailableBatchReportPageState
   Widget _buildHeader(FrappeReportState state) {
     final bool showSpinner =
         _filtersLoading || state.status == FrappeReportStatus.loading;
-    final bool canExport = (state.result?.rows.isNotEmpty ?? false) && !_exporting;
+    final bool canExport =
+        (state.result?.rows.isNotEmpty ?? false) && !_exporting;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
@@ -381,13 +387,21 @@ class _AvailableBatchReportPageState
   Widget _buildVisibleFilters() {
     return ReportFilterPanel(
       showCompany: true,
+      showWarehouse: false,
+      showItemGroup: false,
       showDate: true,
       showFromDate: false,
       showToDate: false,
       companyController: _companyController,
       companyOptions: _companyOptions,
+      warehouseController: _warehouseController,
+      warehouseOptions: const <String>[],
+      itemGroupController: _itemGroupController,
+      itemGroupOptions: const <String>[],
       dateController: _dateController,
       onCompanySelected: (_) => _loadReport(forceRefresh: true),
+      onWarehouseSelected: (_) {},
+      onItemGroupSelected: (_) {},
       onDateTap: _pickDate,
     );
   }
@@ -419,7 +433,9 @@ class _AvailableBatchReportPageState
     }
 
     if (result == null) {
-      return const ReportEmptyState(child: Text('No report data available yet.'));
+      return const ReportEmptyState(
+        child: Text('No report data available yet.'),
+      );
     }
 
     if (result.rows.isEmpty) {
@@ -447,9 +463,7 @@ class _AvailableBatchReportPageState
                 ),
               ),
             ),
-          Expanded(
-            child: _buildTableList(context, result, filteredRows),
-          ),
+          Expanded(child: _buildTableList(context, result, filteredRows)),
         ],
       ),
     );

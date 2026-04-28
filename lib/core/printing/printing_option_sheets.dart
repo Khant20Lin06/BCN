@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 enum SalesInvoicePrintOption {
   printA4Pdf,
   sharePdf,
-  browserPrint,
   thermalReceipt,
   chooseThermalPrinter,
   usbReceipt,
@@ -38,22 +37,9 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
               ListTile(
                 leading: const Icon(Icons.share_outlined),
                 title: const Text('Share PDF'),
-                subtitle: const Text(
-                  'Share the server PDF with another app.',
-                ),
-                onTap: () => Navigator.of(
-                  context,
-                ).pop(SalesInvoicePrintOption.sharePdf),
-              ),
-              ListTile(
-                leading: const Icon(Icons.open_in_browser_outlined),
-                title: const Text('Preview in App'),
-                subtitle: const Text(
-                  'Open the Frappe printview page inside the app.',
-                ),
-                onTap: () => Navigator.of(
-                  context,
-                ).pop(SalesInvoicePrintOption.browserPrint),
+                subtitle: const Text('Share the server PDF with another app.'),
+                onTap: () =>
+                    Navigator.of(context).pop(SalesInvoicePrintOption.sharePdf),
               ),
               ListTile(
                 leading: const Icon(Icons.receipt_long_outlined),
@@ -89,8 +75,9 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
                 subtitle: const Text(
                   'Use the saved USB printer, then choose a server print format for the receipt.',
                 ),
-                onTap: () =>
-                    Navigator.of(context).pop(SalesInvoicePrintOption.usbReceipt),
+                onTap: () => Navigator.of(
+                  context,
+                ).pop(SalesInvoicePrintOption.usbReceipt),
               ),
               ListTile(
                 leading: const Icon(Icons.usb_outlined),

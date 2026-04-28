@@ -7,30 +7,46 @@ class ReportFilterPanel extends StatelessWidget {
   const ReportFilterPanel({
     super.key,
     required this.showCompany,
+    required this.showWarehouse,
+    required this.showItemGroup,
     required this.showDate,
     required this.showFromDate,
     required this.showToDate,
     required this.companyController,
     required this.companyOptions,
+    required this.warehouseController,
+    required this.warehouseOptions,
+    required this.itemGroupController,
+    required this.itemGroupOptions,
     this.dateController,
     this.fromDateController,
     this.toDateController,
     required this.onCompanySelected,
+    required this.onWarehouseSelected,
+    required this.onItemGroupSelected,
     this.onDateTap,
     this.onFromDateTap,
     this.onToDateTap,
   });
 
   final bool showCompany;
+  final bool showWarehouse;
+  final bool showItemGroup;
   final bool showDate;
   final bool showFromDate;
   final bool showToDate;
   final TextEditingController companyController;
   final List<String> companyOptions;
+  final TextEditingController warehouseController;
+  final List<String> warehouseOptions;
+  final TextEditingController itemGroupController;
+  final List<String> itemGroupOptions;
   final TextEditingController? dateController;
   final TextEditingController? fromDateController;
   final TextEditingController? toDateController;
   final ValueChanged<String> onCompanySelected;
+  final ValueChanged<String> onWarehouseSelected;
+  final ValueChanged<String> onItemGroupSelected;
   final VoidCallback? onDateTap;
   final VoidCallback? onFromDateTap;
   final VoidCallback? onToDateTap;
@@ -58,6 +74,34 @@ class ReportFilterPanel extends StatelessWidget {
             ),
             const SizedBox(height: 10),
           ],
+          if (showWarehouse || showItemGroup) ...<Widget>[
+            Row(
+              children: <Widget>[
+                if (showWarehouse)
+                  Expanded(
+                    child: AppSearchableMenuField(
+                      controller: warehouseController,
+                      hintText: 'Warehouse',
+                      options: warehouseOptions,
+                      onSelected: (String? value) =>
+                          onWarehouseSelected(value ?? ''),
+                    ),
+                  ),
+                if (showWarehouse && showItemGroup) const SizedBox(width: 10),
+                if (showItemGroup)
+                  Expanded(
+                    child: AppSearchableMenuField(
+                      controller: itemGroupController,
+                      hintText: 'Item Group',
+                      options: itemGroupOptions,
+                      onSelected: (String? value) =>
+                          onItemGroupSelected(value ?? ''),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
           if (showFromDate || showToDate)
             Row(
               children: <Widget>[
@@ -69,8 +113,7 @@ class ReportFilterPanel extends StatelessWidget {
                       onTap: onFromDateTap!,
                     ),
                   ),
-                if (showFromDate && showToDate)
-                  const SizedBox(width: 10),
+                if (showFromDate && showToDate) const SizedBox(width: 10),
                 if (showToDate)
                   Expanded(
                     child: _ReportDateField(

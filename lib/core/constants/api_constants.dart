@@ -45,6 +45,8 @@ class ApiConstants {
       '/api/method/frappe.desk.query_report.run';
   static const String frappeClientGetListPath =
       '/api/method/frappe.client.get_list';
+  static const String frappeClientGetSinglePath =
+      '/api/method/frappe.client.get_single';
   static const String itemGroupPath = '/api/resource/Item Group';
   static const String uomPath = '/api/resource/UOM';
   static const String hasRolePath = '/api/resource/Has Role';
@@ -229,6 +231,7 @@ class ApiConstants {
     'name',
     'docstatus',
     'customer',
+    'customer_name',
     'company',
     'posting_date',
     'due_date',

@@ -163,12 +163,15 @@ class StandaloneReceiptPrintService {
   Future<List<int>> _buildEscPosBytes({
     required AppReceiptFormInput input,
     required ThermalPrinterPaperSize paperSize,
-  }) {
+  }) async {
     final receipt = _mapper.map(input);
+    final bool useImageFallback =
+        await _storageService.getPreferredEscPosImageFallbackEnabled() ?? true;
     return _escPosTextReceiptService.buildReceiptBytes(
       receipt: receipt,
       paperSize: paperSize,
       layout: EscPosReceiptLayout.standaloneForm,
+      useImageFallback: useImageFallback,
     );
   }
 }

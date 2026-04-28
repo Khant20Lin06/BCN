@@ -52,6 +52,9 @@ void main() {
     escPosTextReceiptService = _MockEscPosTextReceiptService();
     thermalReceiptService = _MockThermalReceiptService();
     usbReceiptService = _MockUsbReceiptService();
+    when(
+      () => storageService.getPreferredEscPosImageFallbackEnabled(),
+    ).thenAnswer((_) async => true);
     service = StandaloneReceiptPrintService(
       storageService: storageService,
       escPosTextReceiptService: escPosTextReceiptService,
@@ -82,6 +85,7 @@ void main() {
             receipt: any(named: 'receipt'),
             paperSize: printer.paperSize,
             layout: EscPosReceiptLayout.standaloneForm,
+            useImageFallback: true,
           ),
         ).thenAnswer((_) async => bytes);
         when(
@@ -105,6 +109,7 @@ void main() {
             receipt: any(named: 'receipt'),
             paperSize: printer.paperSize,
             layout: EscPosReceiptLayout.standaloneForm,
+            useImageFallback: true,
           ),
         ).called(1);
         verify(

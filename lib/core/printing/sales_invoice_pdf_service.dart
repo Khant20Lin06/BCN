@@ -39,7 +39,8 @@ class SalesInvoicePdfService {
 
   static const String _salesInvoiceDoctype = 'Sales Invoice';
   static const Duration _printFormatCacheLifetime = Duration(minutes: 5);
-  static const Duration _pdfCacheLifetime = Duration(minutes: 2);
+  static const Duration _pdfCacheLifetime = Duration(seconds: 90);
+  static const int _maxCachedPdfDocuments = 2;
   static const Duration _printFormatTimeout = Duration(seconds: 20);
   static const Duration _pdfTimeout = Duration(seconds: 45);
 
@@ -47,8 +48,8 @@ class SalesInvoicePdfService {
   final Talker? logger;
   final Map<String, _CachedPrintFormats> _printFormatCache =
       <String, _CachedPrintFormats>{};
-  final Map<String, _CachedPdfDocument> _pdfCache =
-      <String, _CachedPdfDocument>{};
+  final LinkedHashMap<String, _CachedPdfDocument> _pdfCache =
+      LinkedHashMap<String, _CachedPdfDocument>();
 
   Future<List<ServerPrintFormatOption>> fetchServerPrintFormats({
     String doctype = 'Sales Invoice',
@@ -188,10 +189,9 @@ class SalesInvoicePdfService {
   }) async {
     final String normalizedPrintFormat = (printFormat ?? '').trim();
     final String cacheKey = '${invoice.id}|$normalizedPrintFormat';
-    final _CachedPdfDocument? cachedPdf = _pdfCache[cacheKey];
-    if (cachedPdf != null &&
-        _isFresh(cachedPdf.capturedAt, _pdfCacheLifetime)) {
-      return cachedPdf.bytes;
+    final Uint8List? cachedPdf = _readFreshCachedPdf(cacheKey);
+    if (cachedPdf != null) {
+      return cachedPdf;
     }
 
     final Response<dynamic> response = await _apiClient.getRaw(
@@ -214,11 +214,19 @@ class SalesInvoicePdfService {
       throw StateError('Server did not return a PDF document.');
     }
 
-    _pdfCache[cacheKey] = _CachedPdfDocument(
-      bytes: pdfBytes,
-      capturedAt: DateTime.now(),
-    );
+    _storeCachedPdf(cacheKey, pdfBytes);
     return pdfBytes;
+  }
+
+  void clearCachedPdf({required String invoiceId}) {
+    final String normalizedInvoiceId = invoiceId.trim();
+    if (normalizedInvoiceId.isEmpty) {
+      return;
+    }
+    _pdfCache.removeWhere(
+      (String key, _CachedPdfDocument _) =>
+          key.startsWith('$normalizedInvoiceId|'),
+    );
   }
 
   Future<String?> _performPdfClientAction({
@@ -345,6 +353,45 @@ class SalesInvoicePdfService {
   String _normalizeDoctype(String doctype) {
     final String normalized = doctype.trim();
     return normalized.isEmpty ? _salesInvoiceDoctype : normalized;
+  }
+
+  Uint8List? _readFreshCachedPdf(String cacheKey) {
+    _prunePdfCache();
+    final _CachedPdfDocument? cachedPdf = _pdfCache.remove(cacheKey);
+    if (cachedPdf == null) {
+      return null;
+    }
+    if (!_isFresh(cachedPdf.capturedAt, _pdfCacheLifetime)) {
+      return null;
+    }
+    _pdfCache[cacheKey] = cachedPdf;
+    return cachedPdf.bytes;
+  }
+
+  void _storeCachedPdf(String cacheKey, Uint8List pdfBytes) {
+    _prunePdfCache();
+    _pdfCache.remove(cacheKey);
+    _pdfCache[cacheKey] = _CachedPdfDocument(
+      bytes: pdfBytes,
+      capturedAt: DateTime.now(),
+    );
+    while (_pdfCache.length > _maxCachedPdfDocuments) {
+      _pdfCache.remove(_pdfCache.keys.first);
+    }
+  }
+
+  void _prunePdfCache() {
+    final DateTime now = DateTime.now();
+    final List<String> expiredKeys = _pdfCache.entries
+        .where(
+          (MapEntry<String, _CachedPdfDocument> entry) =>
+              now.difference(entry.value.capturedAt) >= _pdfCacheLifetime,
+        )
+        .map((MapEntry<String, _CachedPdfDocument> entry) => entry.key)
+        .toList(growable: false);
+    for (final String key in expiredKeys) {
+      _pdfCache.remove(key);
+    }
   }
 
   bool _isFresh(DateTime? capturedAt, Duration lifetime) {

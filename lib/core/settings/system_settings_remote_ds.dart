@@ -10,10 +10,12 @@ class SystemSettingsRemoteDataSource {
   static const Duration _cacheTtl = Duration(minutes: 5);
   static _TimedCacheEntry<int>? _linkFieldResultsLimitCache;
   static _TimedCacheEntry<String>? _dateFormatCache;
+  static _TimedCacheEntry<String?>? _retailPrintFooterCache;
 
   static void clearRuntimeCache() {
     _linkFieldResultsLimitCache = null;
     _dateFormatCache = null;
+    _retailPrintFooterCache = null;
   }
 
   Future<int> fetchLinkFieldResultsLimit() async {
@@ -61,6 +63,46 @@ class SystemSettingsRemoteDataSource {
     }
   }
 
+  Future<String?> fetchRetailPrintFooter({
+    SessionEntity? sessionOverride,
+  }) async {
+    final _TimedCacheEntry<String?>? cached = _retailPrintFooterCache;
+    if (cached != null && !cached.isExpired(_cacheTtl)) {
+      return cached.value;
+    }
+
+    try {
+      final Map<String, dynamic> json = await _apiClient.get(
+        '/api/method/frappe.client.get_single_value',
+        sessionOverride: sessionOverride,
+        queryParameters: <String, dynamic>{
+          'doctype': 'BCN Retail Mobile Settings',
+          'field': 'print_footer',
+        },
+      );
+      final String? footer = _normalizeOptionalText(json['message']);
+      _retailPrintFooterCache = _TimedCacheEntry<String?>(footer);
+      return footer;
+    } catch (_) {
+      try {
+        final Map<String, dynamic> json = await _apiClient.get(
+          ApiConstants.frappeClientGetSinglePath,
+          sessionOverride: sessionOverride,
+          queryParameters: <String, dynamic>{
+            'doctype': 'BCN Retail Mobile Settings',
+          },
+        );
+        final Map<String, dynamic>? message =
+            json['message'] as Map<String, dynamic>?;
+        final String? footer = _normalizeOptionalText(message?['print_footer']);
+        _retailPrintFooterCache = _TimedCacheEntry<String?>(footer);
+        return footer;
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+
   int _normalizeLimit(dynamic rawValue) {
     if (rawValue is int) {
       return rawValue.clamp(1, 100);
@@ -79,6 +121,14 @@ class SystemSettingsRemoteDataSource {
     final String normalized = (rawValue ?? '').toString().trim();
     if (normalized.isEmpty) {
       return 'dd/mm/yyyy';
+    }
+    return normalized;
+  }
+
+  String? _normalizeOptionalText(dynamic rawValue) {
+    final String normalized = (rawValue ?? '').toString().trim();
+    if (normalized.isEmpty) {
+      return null;
     }
     return normalized;
   }

@@ -12,6 +12,7 @@ import '../../domain/entities/frappe_report_filter_seed.dart';
 import '../../domain/entities/frappe_report_result.dart';
 import '../controllers/frappe_report_controller.dart';
 import '../services/report_excel_export_service.dart';
+import '../services/report_pdf_export_service.dart';
 import '../state/frappe_report_state.dart';
 import '../widgets/report_empty_state.dart';
 import '../widgets/report_filter_panel.dart';
@@ -29,6 +30,8 @@ class FrappeReportPage extends ConsumerStatefulWidget {
 class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   late final TextEditingController _searchController;
   late final TextEditingController _companyController;
+  late final TextEditingController _warehouseController;
+  late final TextEditingController _itemGroupController;
   late final TextEditingController _dateController;
   late final TextEditingController _fromDateController;
   late final TextEditingController _toDateController;
@@ -36,12 +39,16 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   bool _exporting = false;
   FrappeReportFilterSeed? _filterSeed;
   List<String> _companyOptions = const <String>[];
+  List<String> _warehouseOptions = const <String>[];
+  List<String> _itemGroupOptions = const <String>[];
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
     _companyController = TextEditingController();
+    _warehouseController = TextEditingController();
+    _itemGroupController = TextEditingController();
     _dateController = TextEditingController();
     _fromDateController = TextEditingController();
     _toDateController = TextEditingController();
@@ -54,6 +61,8 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   void dispose() {
     _searchController.dispose();
     _companyController.dispose();
+    _warehouseController.dispose();
+    _itemGroupController.dispose();
     _dateController.dispose();
     _fromDateController.dispose();
     _toDateController.dispose();
@@ -71,7 +80,11 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
       }
       _filterSeed = seed;
       _companyOptions = seed.companyOptions;
+      _warehouseOptions = seed.warehouseOptions;
+      _itemGroupOptions = seed.itemGroupOptions;
       _companyController.text = seed.defaultCompany ?? '';
+      _warehouseController.text = seed.defaultWarehouse ?? '';
+      _itemGroupController.text = seed.defaultItemGroup ?? '';
       _dateController.text = AppDateFormat.formatDisplayDate(seed.defaultDate);
       _fromDateController.text = AppDateFormat.formatDisplayDate(
         seed.defaultFromDate,
@@ -94,6 +107,10 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     return <String, dynamic>{
       if ((_companyController.text).trim().isNotEmpty)
         'company': _companyController.text.trim(),
+      if ((_warehouseController.text).trim().isNotEmpty)
+        'warehouse': _warehouseController.text.trim(),
+      if ((_itemGroupController.text).trim().isNotEmpty)
+        'item_group': _itemGroupController.text.trim(),
       if ((_dateController.text).trim().isNotEmpty)
         'date': AppDateFormat.toServerDateString(
           _dateController.text.trim(),
@@ -115,10 +132,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   Future<void> _loadReport({bool forceRefresh = false}) async {
     await ref
         .read(frappeReportControllerProvider(widget.definition.slug).notifier)
-        .loadWithFilters(
-          forceRefresh: forceRefresh,
-          filters: _buildFilters(),
-        );
+        .loadWithFilters(forceRefresh: forceRefresh, filters: _buildFilters());
   }
 
   Future<void> _pickDate(TextEditingController controller) async {
@@ -162,9 +176,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
       if (exportResult.opened) {
         context.showAppSuccess('Excel exported successfully.');
       } else {
-        context.showAppSuccess(
-          'Excel exported to ${exportResult.filePath}.',
-        );
+        context.showAppSuccess('Excel exported to ${exportResult.filePath}.');
       }
     } catch (_) {
       if (!mounted) {
@@ -178,25 +190,63 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     }
   }
 
+  Future<void> _exportPdfReport(FrappeReportResult result) async {
+    final List<List<dynamic>> rows = _filteredRows(result);
+    if (rows.isEmpty || _exporting) {
+      return;
+    }
+    setState(() => _exporting = true);
+    try {
+      final exportResult = await ref
+          .read(reportPdfExportServiceProvider)
+          .export(
+            title: widget.definition.title,
+            columns: result.columns,
+            rows: rows,
+            summary: result.summary,
+            filters: _buildFilters(),
+          );
+      if (!mounted) {
+        return;
+      }
+      if (exportResult.opened) {
+        context.showAppSuccess('PDF exported successfully.');
+      } else {
+        context.showAppSuccess('PDF exported to ${exportResult.filePath}.');
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      context.showAppError('Unable to export this report to PDF.');
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      }
+    }
+  }
+
   List<List<dynamic>> _filteredRows(FrappeReportResult result) {
     final String query = _searchController.text.trim().toLowerCase();
     if (query.isEmpty) {
       return result.rows;
     }
 
-    return result.rows.where((List<dynamic> row) {
-      for (
-        int columnIndex = 0;
-        columnIndex < result.columns.length && columnIndex < row.length;
-        columnIndex++
-      ) {
-        final String value = _formatValue(row[columnIndex]).toLowerCase();
-        if (value.contains(query)) {
-          return true;
-        }
-      }
-      return false;
-    }).toList(growable: false);
+    return result.rows
+        .where((List<dynamic> row) {
+          for (
+            int columnIndex = 0;
+            columnIndex < result.columns.length && columnIndex < row.length;
+            columnIndex++
+          ) {
+            final String value = _formatValue(row[columnIndex]).toLowerCase();
+            if (value.contains(query)) {
+              return true;
+            }
+          }
+          return false;
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -223,7 +273,11 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => ref
-                .read(frappeReportControllerProvider(widget.definition.slug).notifier)
+                .read(
+                  frappeReportControllerProvider(
+                    widget.definition.slug,
+                  ).notifier,
+                )
                 .refresh(),
             child: _buildBody(context, state),
           ),
@@ -238,6 +292,8 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
       return false;
     }
     return seed.showCompany ||
+        seed.showWarehouse ||
+        seed.showItemGroup ||
         seed.showDate ||
         seed.showFromDate ||
         seed.showToDate;
@@ -246,7 +302,72 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   Widget _buildHeader(BuildContext context, FrappeReportState state) {
     final bool showSpinner =
         _filtersLoading || state.status == FrappeReportStatus.loading;
-    final bool canExport = (state.result?.rows.isNotEmpty ?? false) && !_exporting;
+    final bool canExport =
+        (state.result?.rows.isNotEmpty ?? false) && !_exporting;
+    final String reportName = widget.definition.reportName.trim();
+    final bool useOverflowExportMenu =
+        reportName == 'BCN Sales Analysis by Qty' ||
+        reportName == 'BCN Sales Summary V2';
+    final bool swapHeaderActions = useOverflowExportMenu;
+
+    final Widget exportButton = IconButton(
+      tooltip: 'Export to Excel',
+      onPressed: canExport ? () => _exportReport(state.result!) : null,
+      icon: _exporting
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            )
+          : const Icon(Icons.table_view_rounded),
+    );
+    final Widget refreshButton = IconButton(
+      tooltip: 'Refresh',
+      onPressed: showSpinner ? null : () => _loadReport(forceRefresh: true),
+      icon: showSpinner
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            )
+          : const Icon(Icons.refresh_rounded),
+    );
+    final Widget exportMenuButton = _exporting
+        ? const SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2.2),
+              ),
+            ),
+          )
+        : PopupMenuButton<String>(
+            tooltip: 'Export options',
+            enabled: canExport,
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (String value) {
+              if (value == 'excel') {
+                _exportReport(state.result!);
+                return;
+              }
+              if (value == 'pdf') {
+                _exportPdfReport(state.result!);
+              }
+            },
+            itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(
+                value: 'excel',
+                child: Text('Excel'),
+              ),
+              PopupMenuItem<String>(
+                value: 'pdf',
+                child: Text('PDF'),
+              ),
+            ],
+          );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
@@ -270,30 +391,14 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'Export to Excel',
-            onPressed: canExport ? () => _exportReport(state.result!) : null,
-            icon: _exporting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2.2),
-                  )
-                : const Icon(Icons.table_view_rounded),
-          ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: showSpinner
-                ? null
-                : () => _loadReport(forceRefresh: true),
-            icon: showSpinner
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2.2),
-                  )
-                : const Icon(Icons.refresh_rounded),
-          ),
+          if (swapHeaderActions) ...<Widget>[
+            refreshButton,
+            useOverflowExportMenu ? exportMenuButton : exportButton,
+          ],
+          if (!swapHeaderActions) ...<Widget>[
+            useOverflowExportMenu ? exportMenuButton : exportButton,
+            refreshButton,
+          ],
         ],
       ),
     );
@@ -307,15 +412,23 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
 
     return ReportFilterPanel(
       showCompany: seed.showCompany,
+      showWarehouse: seed.showWarehouse,
+      showItemGroup: seed.showItemGroup,
       showDate: seed.showDate,
       showFromDate: seed.showFromDate,
       showToDate: seed.showToDate,
       companyController: _companyController,
       companyOptions: _companyOptions,
+      warehouseController: _warehouseController,
+      warehouseOptions: _warehouseOptions,
+      itemGroupController: _itemGroupController,
+      itemGroupOptions: _itemGroupOptions,
       dateController: _dateController,
       fromDateController: _fromDateController,
       toDateController: _toDateController,
       onCompanySelected: (_) => _loadReport(forceRefresh: true),
+      onWarehouseSelected: (_) => _loadReport(forceRefresh: true),
+      onItemGroupSelected: (_) => _loadReport(forceRefresh: true),
       onDateTap: () => _pickDate(_dateController),
       onFromDateTap: () => _pickDate(_fromDateController),
       onToDateTap: () => _pickDate(_toDateController),
@@ -349,7 +462,9 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     }
 
     if (result == null) {
-      return const ReportEmptyState(child: Text('No report data available yet.'));
+      return const ReportEmptyState(
+        child: Text('No report data available yet.'),
+      );
     }
 
     if (result.rows.isEmpty) {
@@ -377,13 +492,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
                 ),
               ),
             ),
-          Expanded(
-            child: _buildTableList(
-              context,
-              result,
-              filteredRows,
-            ),
-          ),
+          Expanded(child: _buildTableList(context, result, filteredRows)),
         ],
       ),
     );

@@ -10,7 +10,8 @@ void main() {
       final SalesInvoiceEntity invoice = SalesInvoiceEntity(
         id: 'ACC-SINV-2026-0201',
         docstatus: 1,
-        customer: 'Walk In',
+        customer: 'CUST-WALKIN-0001',
+        customerName: 'Walk In',
         postingDate: DateTime(2026, 4, 5),
         dueDate: DateTime(2026, 4, 7),
         currency: 'MMK',
@@ -83,6 +84,33 @@ void main() {
       );
       expect(receipt.totals.any((row) => row.label == 'Grand Total'), isTrue);
       expect(receipt.footerLines, contains('Thank you'));
+    });
+
+    test('uses configured footer lines when provided', () {
+      const SalesInvoiceReceiptMapper mapper = SalesInvoiceReceiptMapper();
+      final SalesInvoiceEntity invoice = SalesInvoiceEntity(
+        id: 'ACC-SINV-2026-0202',
+        docstatus: 1,
+        customer: 'CUST-WALKIN-0002',
+        customerName: 'Walk In',
+        currency: 'MMK',
+        priceList: 'Retail Selling',
+        sourceWarehouse: 'Stores - BT',
+        updateStock: true,
+        isPos: true,
+        paymentMode: 'Cash',
+        paymentAmount: 5000,
+        grandTotal: 5000,
+        status: 'Paid',
+        isReturn: false,
+      );
+
+      final receipt = mapper.map(
+        invoice,
+        footerLines: const <String>['Thank you', 'Visit again'],
+      );
+
+      expect(receipt.footerLines, const <String>['Thank you', 'Visit again']);
     });
   });
 }

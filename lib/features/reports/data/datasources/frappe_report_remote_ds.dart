@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
@@ -42,6 +43,8 @@ class FrappeReportRemoteDataSource {
 
   static const Duration _metadataCacheTtl = Duration(minutes: 15);
   static const Duration _reportCacheTtl = Duration(minutes: 2);
+  static const String _searchLinkPath =
+      '/api/method/frappe.desk.search.search_link';
 
   static final Map<String, _CachedReportMetadataValue> _metadataCache =
       <String, _CachedReportMetadataValue>{};
@@ -50,7 +53,10 @@ class FrappeReportRemoteDataSource {
   static _CachedReportRuntimeDefaultsValue? _runtimeDefaultsCache;
   static const Set<String> _tracedReports = <String>{
     'Available Batch Report',
+    'BCN Payment Ledger',
+    'BCN Sales Analysis by Qty',
     'BCN Sales Summary by Item',
+    'BCN Sales Summary V2',
   };
 
   final FrappeApiClient _apiClient;
@@ -75,6 +81,7 @@ class FrappeReportRemoteDataSource {
           forceRefresh: forceRefresh,
           overrideFilters: overrideFilters,
         );
+      case AppReportDataMode.paymentLedgerList:
       case AppReportDataMode.stockBalanceWithPricesList:
       case AppReportDataMode.salesTotalByCustomerWithInvoiceList:
         break;
@@ -138,6 +145,7 @@ class FrappeReportRemoteDataSource {
         return _buildAvailableBatchFilterSeed(definition.reportName);
       case AppReportDataMode.salesSummaryByItemList:
         return _buildBcnSalesSummaryByItemFilterSeed(definition.reportName);
+      case AppReportDataMode.paymentLedgerList:
       case AppReportDataMode.stockBalanceWithPricesList:
       case AppReportDataMode.salesTotalByCustomerWithInvoiceList:
         break;
@@ -231,25 +239,45 @@ class FrappeReportRemoteDataSource {
   Future<FrappeReportFilterSeed> _buildBcnSalesSummaryByItemFilterSeed(
     String reportName,
   ) async {
+    final bool isSalesSummaryV2 = reportName.trim() == 'BCN Sales Summary V2';
     final _ReportRuntimeDefaults defaults = await _fetchRuntimeDefaults(
       reportName: reportName,
     );
     final List<String> companyOptions = await _fetchCompanyOptions(
       reportName: reportName,
     );
+    final List<String> warehouseOptions = await _fetchWarehouseOptions(
+      reportName: reportName,
+    );
+    final List<String> itemGroupOptions = await _fetchItemGroupOptions(
+      reportName: reportName,
+    );
     final Set<String> mergedCompanies = <String>{
       ...companyOptions.where((String value) => value.trim().isNotEmpty),
       if ((defaults.company ?? '').trim().isNotEmpty) defaults.company!.trim(),
     };
+    final Set<String> mergedWarehouses = <String>{
+      ...warehouseOptions.where((String value) => value.trim().isNotEmpty),
+      if ((defaults.warehouse ?? '').trim().isNotEmpty)
+        defaults.warehouse!.trim(),
+    };
     final DateTime today = DateTime.now();
     return FrappeReportFilterSeed(
       companyOptions: mergedCompanies.toList(growable: false),
+      warehouseOptions: mergedWarehouses.toList(growable: false),
+      itemGroupOptions: itemGroupOptions,
       defaultCompany: (defaults.company ?? '').trim().isNotEmpty
           ? defaults.company!.trim()
+          : null,
+      defaultWarehouse:
+          !isSalesSummaryV2 && (defaults.warehouse ?? '').trim().isNotEmpty
+          ? defaults.warehouse!.trim()
           : null,
       defaultFromDate: today,
       defaultToDate: today,
       showCompany: true,
+      showWarehouse: !isSalesSummaryV2,
+      showItemGroup: true,
       showFromDate: true,
       showToDate: true,
     );
@@ -309,10 +337,35 @@ class FrappeReportRemoteDataSource {
               : error.toString(),
         },
       );
-      throw AppException(
-        message: message,
-        statusCode: statusCode,
-      );
+      throw AppException(message: message, statusCode: statusCode);
+    }
+  }
+
+  Future<FrappeReportMetadata> fetchReportMetadata(String reportName) {
+    return _fetchReportMetadata(reportName);
+  }
+
+  Future<List<String>> fetchLinkOptions({
+    required String reportName,
+    required String doctype,
+    String? company,
+  }) {
+    switch (doctype.trim()) {
+      case 'Company':
+        return _fetchCompanyOptions(reportName: reportName);
+      case 'Warehouse':
+        return _fetchWarehouseOptions(reportName: reportName);
+      case 'Item Group':
+        return _fetchItemGroupOptions(reportName: reportName);
+      case 'Account':
+        return _fetchAccountOptions(reportName: reportName);
+      case 'Mode of Payment':
+        return _fetchModeOfPaymentOptions(
+          reportName: reportName,
+          company: company,
+        );
+      default:
+        return Future<List<String>>.value(const <String>[]);
     }
   }
 
@@ -397,8 +450,7 @@ class FrappeReportRemoteDataSource {
           stage: 'available_batch_candidate_${index + 1}_failed',
           extra: <String, dynamic>{
             'filters': candidate,
-            'message':
-                extractUsefulServerMessage(error) ?? error.toString(),
+            'message': extractUsefulServerMessage(error) ?? error.toString(),
           },
         );
       }
@@ -406,7 +458,8 @@ class FrappeReportRemoteDataSource {
     if (lastResult == null && lastError != null) {
       throw _toReportException(lastError);
     }
-    final FrappeReportResult result = lastResult ??
+    final FrappeReportResult result =
+        lastResult ??
         const FrappeReportResult(
           columns: <FrappeReportColumn>[],
           rows: <List<dynamic>>[],
@@ -421,6 +474,8 @@ class FrappeReportRemoteDataSource {
     bool forceRefresh = false,
     Map<String, dynamic>? overrideFilters,
   }) async {
+    final bool isSalesSummaryV2 =
+        definition.reportName.trim() == 'BCN Sales Summary V2';
     final FrappeReportMetadata metadata = await _fetchReportMetadata(
       definition.reportName,
     );
@@ -445,12 +500,33 @@ class FrappeReportRemoteDataSource {
         overrideFilters?['to_date']?.toString(),
         today,
       ]),
+      if (!isSalesSummaryV2)
+        'warehouse': _firstNonEmpty(<String?>[
+          overrideFilters?['warehouse']?.toString(),
+          defaults.warehouse,
+        ]),
       if (_hasFilterValue(overrideFilters?['item_code']))
         'item_code': overrideFilters!['item_code'].toString().trim(),
       if (_hasFilterValue(overrideFilters?['item']))
         'item': overrideFilters!['item'].toString().trim(),
       if (_hasFilterValue(overrideFilters?['item_group']))
         'item_group': overrideFilters!['item_group'].toString().trim(),
+      if (_hasFilterValue(overrideFilters?['brand']))
+        'brand': overrideFilters!['brand'].toString().trim(),
+      if (isSalesSummaryV2)
+        'base_on':
+            _firstNonEmpty(<String?>[
+              overrideFilters?['base_on']?.toString(),
+              'Item Code',
+            ]) ??
+            'Item Code',
+      if (isSalesSummaryV2)
+        'options':
+            _firstNonEmpty(<String?>[
+              overrideFilters?['options']?.toString(),
+              'All',
+            ]) ??
+            'All',
       if (_hasFilterValue(overrideFilters?['report_type']))
         'report_type': overrideFilters!['report_type'].toString().trim(),
       if (_hasFilterValue(overrideFilters?['group_by']))
@@ -476,7 +552,10 @@ class FrappeReportRemoteDataSource {
     }
 
     final List<Map<String, dynamic>> candidates =
-        _buildBcnSalesSummaryCandidates(filters);
+        _buildBcnSalesSummaryCandidates(
+          filters,
+          isSalesSummaryV2: isSalesSummaryV2,
+        );
     FrappeReportResult? lastResult;
     Object? lastError;
     for (int index = 0; index < candidates.length; index++) {
@@ -504,8 +583,7 @@ class FrappeReportRemoteDataSource {
           stage: 'bcn_sales_summary_candidate_${index + 1}_failed',
           extra: <String, dynamic>{
             'filters': candidate,
-            'message':
-                extractUsefulServerMessage(error) ?? error.toString(),
+            'message': extractUsefulServerMessage(error) ?? error.toString(),
           },
         );
       }
@@ -513,7 +591,8 @@ class FrappeReportRemoteDataSource {
     if (lastResult == null && lastError != null) {
       throw _toReportException(lastError);
     }
-    final FrappeReportResult result = lastResult ??
+    final FrappeReportResult result =
+        lastResult ??
         const FrappeReportResult(
           columns: <FrappeReportColumn>[],
           rows: <List<dynamic>>[],
@@ -580,8 +659,9 @@ class FrappeReportRemoteDataSource {
   }
 
   List<Map<String, dynamic>> _buildBcnSalesSummaryCandidates(
-    Map<String, dynamic> baseFilters,
-  ) {
+    Map<String, dynamic> baseFilters, {
+    bool isSalesSummaryV2 = false,
+  }) {
     final List<Map<String, dynamic>> candidates = <Map<String, dynamic>>[];
     void addCandidate(Map<String, dynamic> filters) {
       final String key = jsonEncode(filters);
@@ -595,6 +675,21 @@ class FrappeReportRemoteDataSource {
 
     final Map<String, dynamic> base = Map<String, dynamic>.from(baseFilters);
     addCandidate(base);
+
+    if (isSalesSummaryV2) {
+      final List<Map<String, dynamic>> displayDateVariants = candidates
+          .map(
+            (Map<String, dynamic> candidate) => _withDisplayDateFilters(
+              candidate,
+              const <String>['from_date', 'to_date'],
+            ),
+          )
+          .toList(growable: false);
+      for (final Map<String, dynamic> candidate in displayDateVariants) {
+        addCandidate(candidate);
+      }
+      return candidates;
+    }
 
     final Map<String, dynamic> withReportType = <String, dynamic>{
       ...base,
@@ -672,9 +767,9 @@ class FrappeReportRemoteDataSource {
 
   Future<Map<String, dynamic>> _resolveHiddenFilters(
     AppReportDefinition definition,
-    FrappeReportMetadata metadata,
-    {Map<String, dynamic>? overrideFilters,}
-  ) async {
+    FrappeReportMetadata metadata, {
+    Map<String, dynamic>? overrideFilters,
+  }) async {
     final Map<String, dynamic> resolved = <String, dynamic>{};
 
     for (final FrappeReportFilterMetadata filter in metadata.filters) {
@@ -753,14 +848,15 @@ class FrappeReportRemoteDataSource {
           'snippet': _payloadSnippet(response.data),
         },
       );
-      return _parseReportResult(json['message'] ?? json['data'] ?? json);
+      return _parseReportResult(_selectRunReportPayload(json));
     } on DioException catch (getError) {
       await _traceReportEvent(
         reportName,
         stage: 'run_get_failed',
         extra: <String, dynamic>{
           'status': getError.response?.statusCode,
-          'message': extractUsefulServerMessage(getError) ?? getError.toString(),
+          'message':
+              extractUsefulServerMessage(getError) ?? getError.toString(),
           'snippet': _payloadSnippet(getError.response?.data),
         },
       );
@@ -787,7 +883,7 @@ class FrappeReportRemoteDataSource {
             'snippet': _payloadSnippet(response.data),
           },
         );
-        return _parseReportResult(json['message'] ?? json['data'] ?? json);
+        return _parseReportResult(_selectRunReportPayload(json));
       } on DioException catch (postError) {
         final String message =
             extractUsefulServerMessage(postError) ??
@@ -804,7 +900,8 @@ class FrappeReportRemoteDataSource {
         );
         throw AppException(
           message: message,
-          statusCode: postError.response?.statusCode ?? getError.response?.statusCode,
+          statusCode:
+              postError.response?.statusCode ?? getError.response?.statusCode,
         );
       }
     }
@@ -822,9 +919,7 @@ class FrappeReportRemoteDataSource {
         statusCode: error.response?.statusCode,
       );
     }
-    return AppException(
-      message: error.toString(),
-    );
+    return AppException(message: error.toString());
   }
 
   void _ensureRequiredFiltersResolved(
@@ -850,7 +945,10 @@ class FrappeReportRemoteDataSource {
     );
   }
 
-  FrappeReportMetadata _parseReportMetadata(String reportName, dynamic payload) {
+  FrappeReportMetadata _parseReportMetadata(
+    String reportName,
+    dynamic payload,
+  ) {
     if (payload is! Map) {
       return FrappeReportMetadata(
         reportName: reportName,
@@ -977,11 +1075,13 @@ class FrappeReportRemoteDataSource {
             ),
           ],
         );
-        case 'BCN Sales Summary by Item':
-          return const FrappeReportMetadata(
-            reportName: 'BCN Sales Summary by Item',
-            filters: <FrappeReportFilterMetadata>[
-              FrappeReportFilterMetadata(
+      case 'BCN Sales Analysis by Qty':
+      case 'BCN Sales Summary by Item':
+      case 'BCN Sales Summary V2':
+        return FrappeReportMetadata(
+          reportName: reportName,
+          filters: const <FrappeReportFilterMetadata>[
+            FrappeReportFilterMetadata(
               fieldname: 'company',
               label: 'Company',
               fieldtype: 'Link',
@@ -996,15 +1096,56 @@ class FrappeReportRemoteDataSource {
               required: true,
               hidden: true,
             ),
-              FrappeReportFilterMetadata(
-                fieldname: 'to_date',
-                label: 'To Date',
-                fieldtype: 'Date',
-                required: true,
-                hidden: true,
-              ),
-            ],
-          );
+            FrappeReportFilterMetadata(
+              fieldname: 'to_date',
+              label: 'To Date',
+              fieldtype: 'Date',
+              required: true,
+              hidden: true,
+            ),
+          ],
+        );
+      case 'BCN Payment Ledger':
+        return const FrappeReportMetadata(
+          reportName: 'BCN Payment Ledger',
+          filters: <FrappeReportFilterMetadata>[
+            FrappeReportFilterMetadata(
+              fieldname: 'company',
+              label: 'Company',
+              fieldtype: 'Link',
+              options: 'Company',
+              required: true,
+              hidden: true,
+            ),
+            FrappeReportFilterMetadata(
+              fieldname: 'from_date',
+              label: 'From Date',
+              fieldtype: 'Date',
+              required: true,
+              hidden: true,
+            ),
+            FrappeReportFilterMetadata(
+              fieldname: 'to_date',
+              label: 'To Date',
+              fieldtype: 'Date',
+              required: true,
+              hidden: true,
+            ),
+            FrappeReportFilterMetadata(
+              fieldname: 'mode_of_payment',
+              label: 'Mode of Payment',
+              fieldtype: 'MultiSelectList',
+              options: 'Mode of Payment',
+              required: true,
+            ),
+            FrappeReportFilterMetadata(
+              fieldname: 'options',
+              label: 'Views',
+              fieldtype: 'Select',
+              options: '\nCategorized By Mode of Payment',
+            ),
+          ],
+        );
       case 'BCN Stock Balance with Prices':
         return const FrappeReportMetadata(
           reportName: 'BCN Stock Balance with Prices',
@@ -1262,7 +1403,9 @@ class FrappeReportRemoteDataSource {
     return const _ReportRuntimeDefaults();
   }
 
-  Future<List<String>> _fetchCompanyOptions({required String reportName}) async {
+  Future<List<String>> _fetchCompanyOptions({
+    required String reportName,
+  }) async {
     try {
       await _traceReportRequest(
         reportName,
@@ -1348,6 +1491,221 @@ class FrappeReportRemoteDataSource {
     }
   }
 
+  Future<List<String>> _fetchItemGroupOptions({
+    required String reportName,
+  }) async {
+    try {
+      await _traceReportRequest(
+        reportName,
+        stage: 'item_group_lookup',
+        method: 'GET',
+        path: ApiConstants.itemGroupPath,
+        queryParameters: const <String, dynamic>{
+          'order_by': 'name asc',
+          'limit_page_length': 200,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.itemGroupPath,
+            fields: const <String>['name'],
+            queryParameters: const <String, dynamic>{
+              'order_by': 'name asc',
+              'limit_page_length': 200,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceReportEvent(
+        reportName,
+        stage: 'item_group_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchAccountOptions({
+    required String reportName,
+  }) async {
+    try {
+      await _traceReportRequest(
+        reportName,
+        stage: 'account_lookup',
+        method: 'GET',
+        path: ApiConstants.accountPath,
+        queryParameters: <String, dynamic>{
+          'filters': jsonEncode(<List<dynamic>>[
+            <dynamic>['Account', 'is_group', '=', 0],
+            <dynamic>['Account', 'disabled', '=', 0],
+          ]),
+          'order_by': 'name asc',
+          'limit_page_length': 300,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.accountPath,
+            fields: const <String>['name'],
+            queryParameters: <String, dynamic>{
+              'filters': jsonEncode(<List<dynamic>>[
+                <dynamic>['Account', 'is_group', '=', 0],
+                <dynamic>['Account', 'disabled', '=', 0],
+              ]),
+              'order_by': 'name asc',
+              'limit_page_length': 300,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceReportEvent(
+        reportName,
+        stage: 'account_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchModeOfPaymentOptions({
+    required String reportName,
+    String? company,
+  }) async {
+    try {
+      final Map<String, dynamic> filters = <String, dynamic>{
+        'type': <dynamic>[
+          'in',
+          <String>['Cash', 'Bank'],
+        ],
+      };
+      final String normalizedCompany = (company ?? '').trim();
+      if (normalizedCompany.isNotEmpty) {
+        filters['company'] = normalizedCompany;
+      }
+      await _traceReportRequest(
+        reportName,
+        stage: 'mode_of_payment_lookup',
+        method: 'GET',
+        path: _searchLinkPath,
+        queryParameters: <String, dynamic>{
+          'doctype': 'Mode of Payment',
+          'txt': '',
+          'page_length': 200,
+          'ignore_user_permissions': 0,
+          'filters': jsonEncode(filters),
+        },
+      );
+      final Map<String, dynamic> response = await _apiClient.get(
+        _searchLinkPath,
+        queryParameters: <String, dynamic>{
+          'doctype': 'Mode of Payment',
+          'txt': '',
+          'page_length': 200,
+          'ignore_user_permissions': 0,
+          'filters': jsonEncode(filters),
+        },
+      );
+      final List<String> searchLinkOptions = _parseSearchLinkOptions(response);
+      if (searchLinkOptions.isNotEmpty) {
+        return searchLinkOptions;
+      }
+
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.modeOfPaymentPath,
+            fields: const <String>[
+              'name',
+              'mode_of_payment',
+              'type',
+              'enabled',
+            ],
+            queryParameters: <String, dynamic>{
+              'order_by': 'name asc',
+              'limit_page_length': 200,
+            },
+          );
+      return rows
+          .where((Map<String, dynamic> row) {
+            final String type = _asTrimmedString(row['type']);
+            if (type.isNotEmpty && type != 'Cash' && type != 'Bank') {
+              return false;
+            }
+            final dynamic enabled = row['enabled'];
+            if (enabled == null) {
+              return true;
+            }
+            return _asBool(enabled);
+          })
+          .map((Map<String, dynamic> row) {
+            final String modeOfPayment = _asTrimmedString(
+              row['mode_of_payment'],
+            );
+            if (modeOfPayment.isNotEmpty) {
+              return modeOfPayment;
+            }
+            return _asTrimmedString(row['name']);
+          })
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceReportEvent(
+        reportName,
+        stage: 'mode_of_payment_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  List<String> _parseSearchLinkOptions(Map<String, dynamic> json) {
+    final dynamic root = json['message'] ?? json['results'] ?? json['data'];
+    if (root is! List) {
+      return const <String>[];
+    }
+
+    final Set<String> values = <String>{};
+    for (final dynamic row in root) {
+      if (row is Map<String, dynamic>) {
+        final String primary = _cleanSearchLinkText(
+          row['value'] as String? ?? row['name'] as String?,
+        );
+        if (primary.isNotEmpty) {
+          values.add(primary);
+        }
+        continue;
+      }
+      if (row is List && row.isNotEmpty) {
+        final String primary = _cleanSearchLinkText('${row.first}');
+        if (primary.isNotEmpty) {
+          values.add(primary);
+        }
+      }
+    }
+    return values.toList(growable: false);
+  }
+
+  String _cleanSearchLinkText(String? value) {
+    return (value ?? '')
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
   bool _shouldTraceReport(String reportName) =>
       _tracedReports.contains(reportName.trim());
 
@@ -1402,9 +1760,9 @@ class FrappeReportRemoteDataSource {
     Map<String, dynamic>? queryParameters,
   }) async {
     final session = await _storageService.getSession();
-    final String? preferredBaseUrl = await _storageService.getPreferredBaseUrl();
-    final String baseUrl =
-        (session?.baseUrl ?? preferredBaseUrl ?? '').trim();
+    final String? preferredBaseUrl = await _storageService
+        .getPreferredBaseUrl();
+    final String baseUrl = (session?.baseUrl ?? preferredBaseUrl ?? '').trim();
     final Map<String, String> query = <String, String>{};
     queryParameters?.forEach((String key, dynamic value) {
       if (value != null) {
@@ -1420,14 +1778,15 @@ class FrappeReportRemoteDataSource {
     }
 
     final Uri baseUri = Uri.parse(baseUrl);
-    final Uri resolved = baseUri.resolve(path).replace(
-      queryParameters: query.isEmpty ? null : query,
-    );
+    final Uri resolved = baseUri
+        .resolve(path)
+        .replace(queryParameters: query.isEmpty ? null : query);
     return resolved.toString();
   }
 
   FrappeReportResult _parseReportResult(dynamic payload) {
-    final Map<String, dynamic> map = _asStringDynamicMap(payload) ?? <String, dynamic>{};
+    final Map<String, dynamic> map =
+        _asStringDynamicMap(payload) ?? <String, dynamic>{};
     final List<FrappeReportColumn> columns = _parseColumns(map['columns']);
     final List<List<dynamic>> rows = _parseRows(
       map['result'] ?? map['data'] ?? map['rows'],
@@ -1438,14 +1797,10 @@ class FrappeReportRemoteDataSource {
     );
 
     return FrappeReportResult(
-      columns: columns.isNotEmpty
-          ? columns
-          : _deriveColumnsFromRows(rows),
+      columns: columns.isNotEmpty ? columns : _deriveColumnsFromRows(rows),
       rows: rows,
       summary: summary,
-      statusMessage: _asTrimmedString(
-        map['message'],
-      ).isNotEmpty
+      statusMessage: _asTrimmedString(map['message']).isNotEmpty
           ? _asTrimmedString(map['message'])
           : null,
     );
@@ -1537,8 +1892,7 @@ class FrappeReportRemoteDataSource {
       return const <FrappeReportSummaryItem>[];
     }
 
-    final List<FrappeReportSummaryItem> summary =
-        <FrappeReportSummaryItem>[];
+    final List<FrappeReportSummaryItem> summary = <FrappeReportSummaryItem>[];
     for (final dynamic entry in raw) {
       final Map<String, dynamic>? row = _asStringDynamicMap(entry);
       if (row == null) {
@@ -1677,7 +2031,47 @@ class FrappeReportRemoteDataSource {
     if (value is String) {
       return value.trim().isNotEmpty;
     }
+    if (value is Iterable) {
+      return value.isNotEmpty;
+    }
+    if (value is Map) {
+      return value.isNotEmpty;
+    }
     return true;
+  }
+
+  @visibleForTesting
+  static dynamic selectRunReportPayload(Map<String, dynamic> json) {
+    final dynamic message = json['message'];
+    if (_looksLikeReportPayload(message)) {
+      return message;
+    }
+
+    final dynamic data = json['data'];
+    if (_looksLikeReportPayload(data)) {
+      return data;
+    }
+
+    if (_looksLikeReportPayload(json)) {
+      return json;
+    }
+
+    return message ?? data ?? json;
+  }
+
+  dynamic _selectRunReportPayload(Map<String, dynamic> json) {
+    return selectRunReportPayload(json);
+  }
+
+  static bool _looksLikeReportPayload(dynamic payload) {
+    if (payload is! Map) {
+      return false;
+    }
+    return payload.containsKey('columns') ||
+        payload.containsKey('result') ||
+        payload.containsKey('rows') ||
+        payload.containsKey('report_summary') ||
+        payload.containsKey('summary');
   }
 
   bool _asBool(dynamic value) {
@@ -1796,10 +2190,7 @@ class _CachedReportRuntimeDefaultsValue {
 }
 
 class _ReportRuntimeDefaults {
-  const _ReportRuntimeDefaults({
-    this.company,
-    this.warehouse,
-  });
+  const _ReportRuntimeDefaults({this.company, this.warehouse});
 
   final String? company;
   final String? warehouse;

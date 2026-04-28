@@ -8,17 +8,13 @@ import '../../../test_helpers/session_test_fixtures.dart';
 void main() {
   group('RoleNavigationPolicy', () {
     test('users with item access land on items first', () {
-      final session = buildSession(
-        roles: const <String>['BCN Eazy POS Admin'],
-      );
+      final session = buildSession(roles: const <String>['BCN Eazy POS Admin']);
 
       expect(RoleNavigationPolicy.firstAllowedHome(session), '/items');
     });
 
     test('system manager lands on items first like admin', () {
-      final session = buildSession(
-        roles: const <String>['System Manager'],
-      );
+      final session = buildSession(roles: const <String>['System Manager']);
 
       expect(RoleNavigationPolicy.firstAllowedHome(session), '/items');
     });
@@ -31,16 +27,19 @@ void main() {
       expect(RoleNavigationPolicy.firstAllowedHome(session), '/pos');
     });
 
-    test('falls back to first readable non-POS module when POS is not allowed', () {
-      final session = buildSession(
-        roles: const <String>['Customer Support'],
-        permissions: const <String, PermissionFlags>{
-          'customers': readOnlyPermission,
-        },
-      );
+    test(
+      'falls back to first readable non-POS module when POS is not allowed',
+      () {
+        final session = buildSession(
+          roles: const <String>['Customer Support'],
+          permissions: const <String, PermissionFlags>{
+            'customers': readOnlyPermission,
+          },
+        );
 
-      expect(RoleNavigationPolicy.firstAllowedHome(session), '/customers');
-    });
+        expect(RoleNavigationPolicy.firstAllowedHome(session), '/customers');
+      },
+    );
 
     test('falls back to batches when it is the first readable module', () {
       final session = buildSession(
@@ -60,39 +59,51 @@ void main() {
 
       final visibleTabs = RoleNavigationPolicy.visibleShellTabs(session);
 
-      expect(
-        visibleTabs.map((item) => item.label).toList(),
-        <String>['POS', 'Customers', 'Territory', 'Stock', 'Expenses'],
-      );
+      expect(visibleTabs.map((item) => item.label).toList(), <String>[
+        'POS',
+        'Customers',
+        'Territory',
+        'Stock',
+        'Expenses',
+      ]);
     });
 
-    test('cashier expenses shell tab opens create route and stays selected for list route', () {
-      final session = buildSession(
-        roles: const <String>['BCN Eazy POS Cashier'],
-      );
+    test(
+      'cashier expenses shell tab opens create route and stays selected for list route',
+      () {
+        final session = buildSession(
+          roles: const <String>['BCN Eazy POS Cashier'],
+        );
 
-      final expensesTab = RoleNavigationPolicy
-          .visibleShellTabs(session)
-          .firstWhere((item) => item.label == 'Expenses');
+        final expensesTab = RoleNavigationPolicy.visibleShellTabs(
+          session,
+        ).firstWhere((item) => item.label == 'Expenses');
 
-      expect(expensesTab.routePath, '/expenses');
-      expect(expensesTab.matches('/expense-entries'), isTrue);
-    });
+        expect(expensesTab.routePath, '/expenses');
+        expect(expensesTab.matches('/expense-entries'), isTrue);
+      },
+    );
 
-    test('admin drawer items include Items, POS, Theme Studio, and reports', () {
-      final session = buildSession(
-        roles: const <String>['BCN Eazy POS Admin'],
-      );
+    test(
+      'admin drawer items include Items, POS, Theme Studio, and reports',
+      () {
+        final session = buildSession(
+          roles: const <String>['BCN Eazy POS Admin'],
+        );
 
-      final visibleItems = RoleNavigationPolicy.visibleDrawerItems(session);
-      final labels = visibleItems.map((item) => item.label).toList();
+        final visibleItems = RoleNavigationPolicy.visibleDrawerItems(session);
+        final labels = visibleItems.map((item) => item.label).toList();
 
-      expect(labels.first, 'Items');
-      expect(labels, contains('Batches'));
-      expect(labels, contains('POS'));
-      expect(labels, contains('Theme Studio'));
-      expect(labels, contains('Available Batch Report'));
-    });
+        expect(labels.first, 'Items');
+        expect(labels, contains('Batches'));
+        expect(labels, contains('POS'));
+        expect(labels, contains('Theme Studio'));
+        expect(labels, contains('Available Batch Report'));
+        expect(labels, contains('BCN Payment Ledger'));
+        expect(labels, contains('BCN Sales Analysis by Qty'));
+        expect(labels, contains('BCN Sales Summary V2'));
+      },
+    );
 
     test('browser mapping uses username for profile route', () {
       final browserPath = RoleNavigationPolicy.browserPathForLocation(

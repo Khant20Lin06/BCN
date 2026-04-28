@@ -31,14 +31,18 @@ class EscPosTextReceiptService {
   EscPosTextReceiptService({EscPosLineImageRenderer? lineImageRenderer})
     : _lineImageRenderer = lineImageRenderer;
 
+  static Future<CapabilityProfile>? _cachedCapabilityProfile;
+
   final EscPosLineImageRenderer? _lineImageRenderer;
 
   Future<List<int>> buildReceiptBytes({
     required AppReceiptDocument receipt,
     required ThermalPrinterPaperSize paperSize,
     EscPosReceiptLayout layout = EscPosReceiptLayout.standard,
+    bool useImageFallback = true,
   }) async {
-    final CapabilityProfile profile = await CapabilityProfile.load();
+    final CapabilityProfile profile = await (_cachedCapabilityProfile ??=
+        CapabilityProfile.load());
     final Generator generator = Generator(
       paperSize == ThermalPrinterPaperSize.mm80
           ? PaperSize.mm80
@@ -50,12 +54,14 @@ class EscPosTextReceiptService {
         generator,
         receipt: receipt,
         paperSize: paperSize,
+        useImageFallback: useImageFallback,
       );
     }
     return _buildStandardReceiptBytes(
       generator,
       receipt: receipt,
       paperSize: paperSize,
+      useImageFallback: useImageFallback,
     );
   }
 
@@ -63,6 +69,7 @@ class EscPosTextReceiptService {
     Generator generator, {
     required AppReceiptDocument receipt,
     required ThermalPrinterPaperSize paperSize,
+    required bool useImageFallback,
   }) async {
     final _EscPosTextStyles styles = _EscPosTextStyles.forPaperSize(paperSize);
     final List<int> bytes = <int>[...generator.reset()];
@@ -74,6 +81,7 @@ class EscPosTextReceiptService {
         paperSize: paperSize,
         styles: styles.titleStyle,
         imageStyle: styles.titleImageStyle,
+        useImageFallback: useImageFallback,
       ),
     );
 
@@ -85,6 +93,7 @@ class EscPosTextReceiptService {
           paperSize: paperSize,
           styles: styles.subtitleStyle,
           imageStyle: styles.subtitleImageStyle,
+          useImageFallback: useImageFallback,
         ),
       );
     }
@@ -98,6 +107,7 @@ class EscPosTextReceiptService {
             row: row,
             paperSize: paperSize,
             styles: styles,
+            useImageFallback: useImageFallback,
           ),
         );
       }
@@ -112,6 +122,7 @@ class EscPosTextReceiptService {
             item: item,
             paperSize: paperSize,
             styles: styles,
+            useImageFallback: useImageFallback,
           ),
         );
       }
@@ -126,6 +137,7 @@ class EscPosTextReceiptService {
             row: row,
             paperSize: paperSize,
             styles: styles,
+            useImageFallback: useImageFallback,
           ),
         );
       }
@@ -141,6 +153,7 @@ class EscPosTextReceiptService {
             paperSize: paperSize,
             styles: styles.footerStyle,
             imageStyle: styles.footerImageStyle,
+            useImageFallback: useImageFallback,
           ),
         );
       }
@@ -155,6 +168,7 @@ class EscPosTextReceiptService {
     Generator generator, {
     required AppReceiptDocument receipt,
     required ThermalPrinterPaperSize paperSize,
+    required bool useImageFallback,
   }) async {
     final _StandaloneReceiptLayoutProfile profile =
         _StandaloneReceiptLayoutProfile.forPaperSize(paperSize);
@@ -170,6 +184,7 @@ class EscPosTextReceiptService {
           bold: true,
           fontSize: profile.titleFontSize,
         ),
+        useImageFallback: useImageFallback,
         trailingFeedLines: 0,
       ),
     );
@@ -184,13 +199,20 @@ class EscPosTextReceiptService {
             align: PosAlign.center,
             fontSize: profile.subtitleFontSize,
           ),
+          useImageFallback: useImageFallback,
           trailingFeedLines: 0,
         ),
       );
     }
 
     if (receipt.metadata.isNotEmpty) {
-      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+      bytes.addAll(
+        await _appendStandaloneDivider(
+          generator,
+          profile: profile,
+          useImageFallback: useImageFallback,
+        ),
+      );
       for (final AppReceiptMetaRow row in receipt.metadata) {
         bytes.addAll(
           await _appendStandaloneCompositeRow(
@@ -214,6 +236,7 @@ class EscPosTextReceiptService {
               ),
             ],
             fontSize: profile.bodyFontSize,
+            useImageFallback: useImageFallback,
             trailingFeedLines: profile.rowFeedLines,
           ),
         );
@@ -221,7 +244,13 @@ class EscPosTextReceiptService {
     }
 
     if (receipt.items.isNotEmpty) {
-      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+      bytes.addAll(
+        await _appendStandaloneDivider(
+          generator,
+          profile: profile,
+          useImageFallback: useImageFallback,
+        ),
+      );
       bytes.addAll(
         await _appendStandaloneCompositeRow(
           generator,
@@ -253,10 +282,17 @@ class EscPosTextReceiptService {
             ),
           ],
           fontSize: profile.headerFontSize,
+          useImageFallback: useImageFallback,
           trailingFeedLines: profile.rowFeedLines,
         ),
       );
-      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+      bytes.addAll(
+        await _appendStandaloneDivider(
+          generator,
+          profile: profile,
+          useImageFallback: useImageFallback,
+        ),
+      );
 
       for (final AppReceiptItemRow item in receipt.items) {
         bytes.addAll(
@@ -286,6 +322,7 @@ class EscPosTextReceiptService {
               ),
             ],
             fontSize: profile.bodyFontSize,
+            useImageFallback: useImageFallback,
             trailingFeedLines: profile.rowFeedLines,
           ),
         );
@@ -294,13 +331,20 @@ class EscPosTextReceiptService {
             generator,
             profile: profile,
             item: item,
+            useImageFallback: useImageFallback,
           ),
         );
       }
     }
 
     if (receipt.totals.isNotEmpty) {
-      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+      bytes.addAll(
+        await _appendStandaloneDivider(
+          generator,
+          profile: profile,
+          useImageFallback: useImageFallback,
+        ),
+      );
       final String totalQuantity = _calculateStandaloneTotalQuantity(
         receipt.items,
       );
@@ -331,6 +375,7 @@ class EscPosTextReceiptService {
                 ? profile.totalEmphasisFontSize
                 : profile.bodyFontSize,
             bold: row.emphasize,
+            useImageFallback: useImageFallback,
             trailingFeedLines: profile.rowFeedLines,
           ),
         );
@@ -338,7 +383,13 @@ class EscPosTextReceiptService {
     }
 
     if (receipt.footerLines.isNotEmpty) {
-      bytes.addAll(await _appendStandaloneDivider(generator, profile: profile));
+      bytes.addAll(
+        await _appendStandaloneDivider(
+          generator,
+          profile: profile,
+          useImageFallback: useImageFallback,
+        ),
+      );
       bytes.addAll(generator.feed(1));
       for (final String line in receipt.footerLines.where(_hasText)) {
         bytes.addAll(
@@ -350,6 +401,7 @@ class EscPosTextReceiptService {
               align: PosAlign.center,
               fontSize: profile.footerFontSize,
             ),
+            useImageFallback: useImageFallback,
             trailingFeedLines: 0,
           ),
         );
@@ -366,6 +418,7 @@ class EscPosTextReceiptService {
     required AppReceiptMetaRow row,
     required ThermalPrinterPaperSize paperSize,
     required _EscPosTextStyles styles,
+    required bool useImageFallback,
   }) async {
     if (styles.useCompactStackedLayout) {
       return _appendStackedPair(
@@ -379,11 +432,13 @@ class EscPosTextReceiptService {
         valueImageStyle: styles.metadataImageStyle.copyWith(
           align: PosAlign.right,
         ),
+        useImageFallback: useImageFallback,
       );
     }
 
-    if (_requiresImageFallback(row.label) ||
-        _requiresImageFallback(row.value)) {
+    if (useImageFallback &&
+        (_requiresImageFallback(row.label) ||
+            _requiresImageFallback(row.value))) {
       return _appendImageLine(
         generator,
         text: '${row.label}: ${row.value}',
@@ -392,17 +447,18 @@ class EscPosTextReceiptService {
           '${row.label}: ${row.value}',
           styles.metadataImageStyle,
         ),
+        useImageFallback: useImageFallback,
       );
     }
 
     return generator.row(<PosColumn>[
       PosColumn(
-        text: row.label,
+        text: useImageFallback ? row.label : _safePrinterText(row.label),
         width: styles.labelColumnWidth,
         styles: styles.metadataLabelStyle,
       ),
       PosColumn(
-        text: row.value,
+        text: useImageFallback ? row.value : _safePrinterText(row.value),
         width: 12 - styles.labelColumnWidth,
         styles: styles.metadataValueStyle,
       ),
@@ -414,9 +470,22 @@ class EscPosTextReceiptService {
     required _StandaloneReceiptLayoutProfile profile,
     required List<_StandaloneCompositeCell> cells,
     required double fontSize,
+    required bool useImageFallback,
     bool bold = false,
     int trailingFeedLines = 0,
   }) async {
+    if (!_shouldRenderStandaloneCompositeAsImage(
+      cells,
+      useImageFallback: useImageFallback,
+    )) {
+      return _appendStandaloneTextCompositeRow(
+        generator,
+        cells: cells,
+        bold: bold,
+        fontSize: fontSize,
+        trailingFeedLines: trailingFeedLines,
+      );
+    }
     final img.Image? rowImage = await _renderStandaloneCompositeRowImage(
       profile: profile,
       cells: cells,
@@ -437,10 +506,23 @@ class EscPosTextReceiptService {
     ];
   }
 
+  bool _shouldRenderStandaloneCompositeAsImage(
+    List<_StandaloneCompositeCell> cells, {
+    required bool useImageFallback,
+  }) {
+    if (!useImageFallback) {
+      return false;
+    }
+    // Keep the standalone receipt layout fully image-based when the user
+    // enables Myanmar font support so column widths stay visually consistent.
+    return true;
+  }
+
   Future<List<int>> _appendStandaloneItemDetailLines(
     Generator generator, {
     required _StandaloneReceiptLayoutProfile profile,
     required AppReceiptItemRow item,
+    required bool useImageFallback,
   }) async {
     final List<String> visibleLines = _visibleStandaloneDetailLines(item);
     if (visibleLines.isEmpty) {
@@ -469,11 +551,67 @@ class EscPosTextReceiptService {
             ),
           ],
           fontSize: profile.footerFontSize,
+          useImageFallback: useImageFallback,
           trailingFeedLines: profile.rowFeedLines,
         ),
       );
     }
     return bytes;
+  }
+
+  List<int> _appendStandaloneTextCompositeRow(
+    Generator generator, {
+    required List<_StandaloneCompositeCell> cells,
+    required double fontSize,
+    required bool bold,
+    required int trailingFeedLines,
+  }) {
+    final List<int> widths = _standaloneColumnWidths(
+      cells.map((_StandaloneCompositeCell cell) => cell.widthFactor).toList(),
+    );
+    final bool useFontB = fontSize <= 12.4;
+    final List<PosColumn> columns = <PosColumn>[];
+    for (int index = 0; index < cells.length; index++) {
+      final _StandaloneCompositeCell cell = cells[index];
+      columns.add(
+        PosColumn(
+          text: _safePrinterText(cell.text),
+          width: widths[index],
+          styles: PosStyles(
+            align: cell.align,
+            bold: bold || cell.bold,
+            fontType: useFontB ? PosFontType.fontB : PosFontType.fontA,
+          ),
+        ),
+      );
+    }
+
+    return <int>[
+      ...generator.row(columns),
+      if (trailingFeedLines > 0) ...generator.feed(trailingFeedLines),
+    ];
+  }
+
+  List<int> _standaloneColumnWidths(List<double> widthFactors) {
+    final List<int> widths = widthFactors
+        .map((double factor) => (factor * 12).round().clamp(1, 12))
+        .toList(growable: false);
+    int total = widths.fold<int>(0, (int sum, int value) => sum + value);
+    int index = widths.length - 1;
+    while (total != 12 && widths.isNotEmpty) {
+      if (total > 12 && widths[index] > 1) {
+        widths[index] = widths[index] - 1;
+        total -= 1;
+      } else if (total < 12 && widths[index] < 12) {
+        widths[index] = widths[index] + 1;
+        total += 1;
+      }
+      index -= 1;
+      if (index < 0) {
+        index = widths.length - 1;
+      }
+    }
+    return widths;
   }
 
   Future<List<int>> _appendStackedPair(
@@ -485,6 +623,7 @@ class EscPosTextReceiptService {
     required PosStyles valueStyle,
     required _EscPosImageLineStyle labelImageStyle,
     required _EscPosImageLineStyle valueImageStyle,
+    required bool useImageFallback,
   }) async {
     return <int>[
       ...await _appendSmartLine(
@@ -493,6 +632,7 @@ class EscPosTextReceiptService {
         paperSize: paperSize,
         styles: labelStyle,
         imageStyle: labelImageStyle,
+        useImageFallback: useImageFallback,
       ),
       ...await _appendSmartLine(
         generator,
@@ -500,6 +640,7 @@ class EscPosTextReceiptService {
         paperSize: paperSize,
         styles: valueStyle,
         imageStyle: valueImageStyle,
+        useImageFallback: useImageFallback,
       ),
     ];
   }
@@ -507,7 +648,11 @@ class EscPosTextReceiptService {
   Future<List<int>> _appendStandaloneDivider(
     Generator generator, {
     required _StandaloneReceiptLayoutProfile profile,
+    required bool useImageFallback,
   }) async {
+    if (!useImageFallback) {
+      return generator.hr(linesAfter: 0);
+    }
     final img.Image divider = _renderStandaloneDividerImage(profile: profile);
     return <int>[...generator.image(divider, align: PosAlign.center)];
   }
@@ -654,6 +799,7 @@ class EscPosTextReceiptService {
     required AppReceiptItemRow item,
     required ThermalPrinterPaperSize paperSize,
     required _EscPosTextStyles styles,
+    required bool useImageFallback,
   }) async {
     final List<int> bytes = <int>[];
     bytes.addAll(
@@ -663,11 +809,13 @@ class EscPosTextReceiptService {
         paperSize: paperSize,
         styles: styles.itemTitleStyle,
         imageStyle: styles.itemTitleImageStyle,
+        useImageFallback: useImageFallback,
       ),
     );
 
-    if (_requiresImageFallback(item.quantityLabel) ||
-        _requiresImageFallback(item.amountLabel)) {
+    if (useImageFallback &&
+        (_requiresImageFallback(item.quantityLabel) ||
+            _requiresImageFallback(item.amountLabel))) {
       bytes.addAll(
         await _appendImageLine(
           generator,
@@ -677,18 +825,23 @@ class EscPosTextReceiptService {
             '${item.quantityLabel}   ${item.amountLabel}',
             styles.itemDetailImageStyle,
           ),
+          useImageFallback: useImageFallback,
         ),
       );
     } else {
       bytes.addAll(
         generator.row(<PosColumn>[
           PosColumn(
-            text: item.quantityLabel,
+            text: useImageFallback
+                ? item.quantityLabel
+                : _safePrinterText(item.quantityLabel),
             width: 7,
             styles: styles.itemQuantityStyle,
           ),
           PosColumn(
-            text: item.amountLabel,
+            text: useImageFallback
+                ? item.amountLabel
+                : _safePrinterText(item.amountLabel),
             width: 5,
             styles: styles.itemAmountStyle,
           ),
@@ -704,6 +857,7 @@ class EscPosTextReceiptService {
           paperSize: paperSize,
           styles: styles.itemDetailStyle,
           imageStyle: styles.itemDetailImageStyle,
+          useImageFallback: useImageFallback,
         ),
       );
     }
@@ -716,6 +870,7 @@ class EscPosTextReceiptService {
           paperSize: paperSize,
           styles: styles.itemDetailStyle,
           imageStyle: styles.itemDetailImageStyle,
+          useImageFallback: useImageFallback,
         ),
       );
     }
@@ -728,6 +883,7 @@ class EscPosTextReceiptService {
     required AppReceiptTotalRow row,
     required ThermalPrinterPaperSize paperSize,
     required _EscPosTextStyles styles,
+    required bool useImageFallback,
   }) async {
     if (styles.useCompactStackedLayout) {
       final PosStyles valueStyle = row.emphasize
@@ -745,11 +901,13 @@ class EscPosTextReceiptService {
         valueStyle: valueStyle,
         labelImageStyle: styles.totalImageStyle,
         valueImageStyle: valueImageStyle,
+        useImageFallback: useImageFallback,
       );
     }
 
-    if (_requiresImageFallback(row.label) ||
-        _requiresImageFallback(row.value)) {
+    if (useImageFallback &&
+        (_requiresImageFallback(row.label) ||
+            _requiresImageFallback(row.value))) {
       final String combined = '${row.label}: ${row.value}';
       return _appendImageLine(
         generator,
@@ -761,6 +919,7 @@ class EscPosTextReceiptService {
               ? styles.totalEmphasisImageStyle
               : styles.totalImageStyle,
         ),
+        useImageFallback: useImageFallback,
       );
     }
 
@@ -768,9 +927,13 @@ class EscPosTextReceiptService {
         ? styles.totalEmphasisStyle
         : styles.totalStyle;
     return generator.row(<PosColumn>[
-      PosColumn(text: row.label, width: 7, styles: lineStyle),
       PosColumn(
-        text: row.value,
+        text: useImageFallback ? row.label : _safePrinterText(row.label),
+        width: 7,
+        styles: lineStyle,
+      ),
+      PosColumn(
+        text: useImageFallback ? row.value : _safePrinterText(row.value),
         width: 5,
         styles: lineStyle.copyWith(align: PosAlign.right),
       ),
@@ -783,19 +946,25 @@ class EscPosTextReceiptService {
     required ThermalPrinterPaperSize paperSize,
     required PosStyles styles,
     required _EscPosImageLineStyle imageStyle,
+    required bool useImageFallback,
   }) async {
     if (!_hasText(text)) {
       return const <int>[];
     }
-    if (_requiresImageFallback(text)) {
+    if (useImageFallback && _requiresImageFallback(text)) {
       return _appendImageLine(
         generator,
         text: text,
         paperSize: paperSize,
         imageStyle: _resolveImageStyleForText(text, imageStyle),
+        useImageFallback: useImageFallback,
       );
     }
-    return generator.text(text, styles: styles, linesAfter: 0);
+    return generator.text(
+      useImageFallback ? text : _safePrinterText(text),
+      styles: styles,
+      linesAfter: 0,
+    );
   }
 
   Future<List<int>> _appendImageLine(
@@ -803,8 +972,18 @@ class EscPosTextReceiptService {
     required String text,
     required ThermalPrinterPaperSize paperSize,
     required _EscPosImageLineStyle imageStyle,
+    required bool useImageFallback,
     int trailingFeedLines = 1,
   }) async {
+    if (!useImageFallback) {
+      return <int>[
+        ...generator.text(
+          _safePrinterText(text),
+          styles: imageStyle.fallbackTextStyle,
+        ),
+        if (trailingFeedLines > 0) ...generator.feed(trailingFeedLines),
+      ];
+    }
     final EscPosLineImageRenderer? lineImageRenderer = _lineImageRenderer;
     final img.Image? lineImage = lineImageRenderer != null
         ? await lineImageRenderer(
@@ -1151,6 +1330,18 @@ class EscPosTextReceiptService {
     return false;
   }
 
+  String _safePrinterText(String text) {
+    final StringBuffer buffer = StringBuffer();
+    for (final int rune in text.runes) {
+      if (rune <= 0xFF) {
+        buffer.writeCharCode(rune);
+      } else {
+        buffer.write('?');
+      }
+    }
+    return buffer.toString();
+  }
+
   static bool _hasText(String? value) => (value ?? '').trim().isNotEmpty;
 
   fp.TextAlign _toFlutterTextAlign(PosAlign align) {
@@ -1406,12 +1597,12 @@ class _StandaloneReceiptLayoutProfile {
     if (paperSize == ThermalPrinterPaperSize.mm80) {
       return const _StandaloneReceiptLayoutProfile(
         canvasWidth: 520,
-        titleFontSize: 18.0,
-        subtitleFontSize: 12.2,
-        headerFontSize: 12.2,
-        bodyFontSize: 13.0,
-        totalEmphasisFontSize: 14.2,
-        footerFontSize: 11.4,
+        titleFontSize: 19.4,
+        subtitleFontSize: 13.0,
+        headerFontSize: 13.2,
+        bodyFontSize: 14.2,
+        totalEmphasisFontSize: 15.4,
+        footerFontSize: 12.2,
         horizontalPadding: 14,
         verticalPadding: 4,
         cellGap: 6,
@@ -1431,12 +1622,12 @@ class _StandaloneReceiptLayoutProfile {
 
     return const _StandaloneReceiptLayoutProfile(
       canvasWidth: 340,
-      titleFontSize: 18.2,
-      subtitleFontSize: 12.2,
-      headerFontSize: 12.2,
-      bodyFontSize: 13.2,
-      totalEmphasisFontSize: 14.6,
-      footerFontSize: 11.2,
+      titleFontSize: 19.6,
+      subtitleFontSize: 13.1,
+      headerFontSize: 13.2,
+      bodyFontSize: 14.4,
+      totalEmphasisFontSize: 15.6,
+      footerFontSize: 12.0,
       horizontalPadding: 10,
       verticalPadding: 3,
       cellGap: 4,

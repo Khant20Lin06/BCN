@@ -6,7 +6,10 @@ import 'app_receipt_models.dart';
 class SalesInvoiceReceiptMapper {
   const SalesInvoiceReceiptMapper();
 
-  AppReceiptDocument map(SalesInvoiceEntity invoice) {
+  AppReceiptDocument map(
+    SalesInvoiceEntity invoice, {
+    List<String>? footerLines,
+  }) {
     final double itemSubtotal = invoice.items.fold<double>(
       0,
       (double runningTotal, SalesInvoiceLineEntity line) =>
@@ -25,7 +28,10 @@ class SalesInvoiceReceiptMapper {
           label: 'Due Date',
           value: AppDateFormat.formatDisplayDate(invoice.dueDate),
         ),
-      AppReceiptMetaRow(label: 'Customer', value: _orDash(invoice.customer)),
+      AppReceiptMetaRow(
+        label: 'Customer',
+        value: _preferredCustomerLabel(invoice),
+      ),
       if (invoice.sourceWarehouse.trim().isNotEmpty)
         AppReceiptMetaRow(
           label: 'Warehouse',
@@ -99,7 +105,7 @@ class SalesInvoiceReceiptMapper {
       metadata: metadata,
       items: items,
       totals: totals,
-      footerLines: const <String>['Thank you'],
+      footerLines: _resolveFooterLines(footerLines),
     );
   }
 
@@ -122,5 +128,24 @@ class SalesInvoiceReceiptMapper {
       return itemName;
     }
     return _orDash(line.itemCode);
+  }
+
+  String _preferredCustomerLabel(SalesInvoiceEntity invoice) {
+    final String customerName = invoice.customerName.trim();
+    if (customerName.isNotEmpty) {
+      return customerName;
+    }
+    return _orDash(invoice.customer);
+  }
+
+  List<String> _resolveFooterLines(List<String>? footerLines) {
+    final List<String> normalizedLines = (footerLines ?? const <String>[])
+        .map((String line) => line.trim())
+        .where((String line) => line.isNotEmpty)
+        .toList(growable: false);
+    if (normalizedLines.isEmpty) {
+      return const <String>['Thank you'];
+    }
+    return normalizedLines;
   }
 }

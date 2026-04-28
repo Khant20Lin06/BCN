@@ -3,6 +3,7 @@ enum AppReportDataMode {
   salesSummaryByItemList,
   stockBalanceWithPricesList,
   salesTotalByCustomerWithInvoiceList,
+  paymentLedgerList,
 }
 
 class AppReportDefinition {

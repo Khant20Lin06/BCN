@@ -1,7 +1,7 @@
 ﻿name: frappe_mobile_item_app
 description: "Production-grade Flutter mobile app for Frappe Item CRUD"
 publish_to: 'none'
-version: 0.2.9
+version: 0.3.2
 
 environment:
   sdk: ^3.10.8
@@ -34,7 +34,6 @@ dependencies:
   socket_io_client: ^3.1.4
   pdf: ^3.11.3
   printing: ^5.14.3
-  webview_flutter: ^4.13.0
   image: ^4.5.4
   print_bluetooth_thermal: ^1.1.9
   flutter_thermal_printer: ^2.0.1

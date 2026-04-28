@@ -29,6 +29,8 @@ class SecureStorageService {
       'preferred_usb_print_format';
   static const String _preferredPrinterInterfaceKey =
       'preferred_printer_interface';
+  static const String _preferredEscPosImageFallbackKey =
+      'preferred_esc_pos_image_fallback';
   static const String _preferredDateFormatKey = 'preferred_date_format';
   static const String _preferredAvailableBatchDateKey =
       'preferred_available_batch_date';
@@ -141,16 +143,17 @@ class SecureStorageService {
     if (raw == null || raw.trim().isEmpty) {
       return null;
     }
-    final Map<String, dynamic>? map = _decodeJsonMap(raw, _themeCustomizationKey);
+    final Map<String, dynamic>? map = _decodeJsonMap(
+      raw,
+      _themeCustomizationKey,
+    );
     if (map == null) {
       return null;
     }
     return ThemeCustomization.fromJson(map);
   }
 
-  Future<void> savePreferredThermalPrinter(
-    ThermalPrinterConfig printer,
-  ) async {
+  Future<void> savePreferredThermalPrinter(ThermalPrinterConfig printer) async {
     await _storage.write(
       key: _preferredThermalPrinterKey,
       value: jsonEncode(printer.toJson()),
@@ -225,10 +228,7 @@ class SecureStorageService {
 
   Future<void> savePreferredUsbPrintFormat(String? printFormat) async {
     final String normalized = (printFormat ?? '').trim();
-    await _storage.write(
-      key: _preferredUsbPrintFormatKey,
-      value: normalized,
-    );
+    await _storage.write(key: _preferredUsbPrintFormatKey, value: normalized);
   }
 
   Future<String?> getPreferredUsbPrintFormat() async {
@@ -245,10 +245,7 @@ class SecureStorageService {
   }
 
   Future<void> savePreferredPrinterInterface(PrinterInterface value) async {
-    await _storage.write(
-      key: _preferredPrinterInterfaceKey,
-      value: value.name,
-    );
+    await _storage.write(key: _preferredPrinterInterfaceKey, value: value.name);
   }
 
   Future<PrinterInterface?> getPreferredPrinterInterface() async {
@@ -261,6 +258,32 @@ class SecureStorageService {
 
   Future<void> clearPreferredPrinterInterface() async {
     await _storage.delete(key: _preferredPrinterInterfaceKey);
+  }
+
+  Future<void> savePreferredEscPosImageFallbackEnabled(bool enabled) async {
+    await _storage.write(
+      key: _preferredEscPosImageFallbackKey,
+      value: enabled ? 'true' : 'false',
+    );
+  }
+
+  Future<bool?> getPreferredEscPosImageFallbackEnabled() async {
+    final String? raw = await _readSafely(_preferredEscPosImageFallbackKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    final String normalized = raw.trim().toLowerCase();
+    if (normalized == 'true') {
+      return true;
+    }
+    if (normalized == 'false') {
+      return false;
+    }
+    return null;
+  }
+
+  Future<void> clearPreferredEscPosImageFallbackEnabled() async {
+    await _storage.delete(key: _preferredEscPosImageFallbackKey);
   }
 
   Future<void> savePreferredDateFormat(String dateFormat) async {

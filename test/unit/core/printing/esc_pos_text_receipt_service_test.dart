@@ -85,6 +85,44 @@ void main() {
       expect(bytes, isNotEmpty);
     });
 
+    test('skips image rendering when image fallback is disabled', () async {
+      int renderedLineCount = 0;
+      final EscPosTextReceiptService service = EscPosTextReceiptService(
+        lineImageRenderer:
+            ({
+              required String text,
+              required ThermalPrinterPaperSize paperSize,
+              required align,
+              required bool bold,
+              required double fontSize,
+            }) async {
+              renderedLineCount += 1;
+              return img.Image(width: 64, height: 16);
+            },
+      );
+
+      const AppReceiptDocument receipt = AppReceiptDocument(
+        title: 'POS Receipt',
+        subtitle: 'မြန်မာစာ',
+        items: <AppReceiptItemRow>[
+          AppReceiptItemRow(
+            title: 'ကော်ဖီ',
+            quantityLabel: 'Qty 1',
+            amountLabel: 'MMK 2,000.00',
+          ),
+        ],
+      );
+
+      final List<int> bytes = await service.buildReceiptBytes(
+        receipt: receipt,
+        paperSize: ThermalPrinterPaperSize.mm58,
+        useImageFallback: false,
+      );
+
+      expect(bytes, isNotEmpty);
+      expect(renderedLineCount, 0);
+    });
+
     test(
       'builds ESC/POS bytes for the standalone form layout with detail lines',
       () async {

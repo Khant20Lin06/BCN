@@ -3,6 +3,7 @@ class SalesInvoiceEntity {
     required this.id,
     required this.docstatus,
     required this.customer,
+    this.customerName = '',
     this.company = '',
     this.postingDate,
     this.dueDate,
@@ -28,6 +29,7 @@ class SalesInvoiceEntity {
   final String id;
   final int docstatus;
   final String customer;
+  final String customerName;
   final String company;
   final DateTime? postingDate;
   final DateTime? dueDate;

@@ -298,6 +298,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     return invoices.where((SalesInvoiceEntity invoice) {
       return invoice.id.toLowerCase().contains(normalizedSearch) ||
           invoice.customer.toLowerCase().contains(normalizedSearch) ||
+          invoice.customerName.toLowerCase().contains(normalizedSearch) ||
           invoice.status.toLowerCase().contains(normalizedSearch);
     }).toList(growable: false);
   }
@@ -1864,6 +1865,7 @@ SalesInvoiceEntity _mapSalesInvoice(Map<String, dynamic> data) {
     id: (data['name'] as String?) ?? '',
     docstatus: docstatus,
     customer: (data['customer'] as String?) ?? '',
+    customerName: (data['customer_name'] as String? ?? '').trim(),
     company: (data['company'] as String? ?? '').trim(),
     postingDate: _toDate(data['posting_date']),
     dueDate: _toDate(data['due_date']),

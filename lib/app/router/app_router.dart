@@ -33,6 +33,7 @@ import '../../features/territories/presentation/pages/territory_form_page.dart';
 import '../../features/territories/presentation/pages/territory_list_page.dart';
 import '../../features/reports/domain/entities/app_report_catalog.dart';
 import '../../features/reports/presentation/pages/available_batch_report_page.dart';
+import '../../features/reports/presentation/pages/bcn_payment_ledger_report_page.dart';
 import '../../features/reports/presentation/pages/frappe_report_page.dart';
 import '../../features/printer_setup/presentation/pages/printer_setup_page.dart';
 import '../../features/standalone_receipt/presentation/pages/standalone_receipt_form_page.dart';
@@ -211,8 +212,7 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
   const String warehousesPath = AppNavigationConfig.warehousesRoute;
   const String territoriesPath = AppNavigationConfig.territoriesRoute;
   const String suppliersPath = AppNavigationConfig.suppliersRoute;
-  const String purchaseInvoicesPath =
-      AppNavigationConfig.purchaseInvoicesRoute;
+  const String purchaseInvoicesPath = AppNavigationConfig.purchaseInvoicesRoute;
   const String modeOfPaymentsPath = AppNavigationConfig.modeOfPaymentsRoute;
   const String posPath = AppNavigationConfig.posRoute;
   const String posCartPath = AppNavigationConfig.posCartRoute;
@@ -227,12 +227,18 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
   const String expenseTypesPath = AppNavigationConfig.expenseTypesRoute;
   const String expenseEntriesPath = AppNavigationConfig.expenseEntriesRoute;
   const String printerSetupPath = AppNavigationConfig.printerSetupRoute;
-  const String standaloneReceiptPath = AppNavigationConfig.standaloneReceiptRoute;
+  const String standaloneReceiptPath =
+      AppNavigationConfig.standaloneReceiptRoute;
   const String themeStudioPath = AppNavigationConfig.themeStudioRoute;
   const String availableBatchReportPath =
       AppNavigationConfig.availableBatchReportRoute;
+  const String bcnPaymentLedgerPath = AppNavigationConfig.bcnPaymentLedgerRoute;
+  const String bcnSalesAnalysisByQtyPath =
+      AppNavigationConfig.bcnSalesAnalysisByQtyRoute;
   const String bcnSalesSummaryByItemPath =
       AppNavigationConfig.bcnSalesSummaryByItemRoute;
+  const String bcnSalesSummaryV2Path =
+      AppNavigationConfig.bcnSalesSummaryV2Route;
   const String bcnStockBalanceWithPricesPath =
       AppNavigationConfig.bcnStockBalanceWithPricesRoute;
   const String bcnSalesTotalByCustomerWithInvoicePath =
@@ -252,9 +258,7 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
         getStoredSession: secureStorageService.getSession,
         firstAllowedHome: RoleNavigationPolicy.firstAllowedHome,
         canAccessLocation: AppPermissionResolver.canAccessLocation,
-        setUnauthenticated: ({
-          String? message,
-        }) => ref
+        setUnauthenticated: ({String? message}) => ref
             .read(authControllerProvider.notifier)
             .setUnauthenticated(message: message),
       );
@@ -303,9 +307,7 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
               final String? returnAgainstInvoiceId = extra is Map
                   ? extra['returnAgainstInvoiceId']?.toString()
                   : null;
-              return PosPage(
-                returnAgainstInvoiceId: returnAgainstInvoiceId,
-              );
+              return PosPage(returnAgainstInvoiceId: returnAgainstInvoiceId);
             },
           ),
           GoRoute(
@@ -556,10 +558,8 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                       ? extra
                       : extra is Map
                       ? extra.map(
-                          (dynamic key, dynamic value) => MapEntry(
-                            key.toString(),
-                            value.toString(),
-                          ),
+                          (dynamic key, dynamic value) =>
+                              MapEntry(key.toString(), value.toString()),
                         )
                       : const <String, String>{};
                   final String? amendedFromInvoiceId = extra is String
@@ -703,10 +703,8 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                       ? extra
                       : extra is Map
                       ? extra.map(
-                          (dynamic key, dynamic value) => MapEntry(
-                            key.toString(),
-                            value.toString(),
-                          ),
+                          (dynamic key, dynamic value) =>
+                              MapEntry(key.toString(), value.toString()),
                         )
                       : const <String, String>{};
                   final String? amendedFromInvoiceId = extra is String
@@ -882,11 +880,33 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                 const AvailableBatchReportPage(),
           ),
           GoRoute(
+            path: bcnPaymentLedgerPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const BcnPaymentLedgerReportPage(),
+          ),
+          GoRoute(
+            path: bcnSalesAnalysisByQtyPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                FrappeReportPage(
+                  definition: AppReportCatalog.bySlug(
+                    'bcn-sales-analysis-by-qty',
+                  )!,
+                ),
+          ),
+          GoRoute(
             path: bcnSalesSummaryByItemPath,
             builder: (BuildContext context, GoRouterState state) =>
                 FrappeReportPage(
-                  definition:
-                      AppReportCatalog.bySlug('bcn-sales-summary-by-item')!,
+                  definition: AppReportCatalog.bySlug(
+                    'bcn-sales-summary-by-item',
+                  )!,
+                ),
+          ),
+          GoRoute(
+            path: bcnSalesSummaryV2Path,
+            builder: (BuildContext context, GoRouterState state) =>
+                FrappeReportPage(
+                  definition: AppReportCatalog.bySlug('bcn-sales-summary-v2')!,
                 ),
           ),
           GoRoute(

@@ -32,6 +32,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   ThermalPrinterPaperSize _usbPaperSize = ThermalPrinterPaperSize.mm58;
   String? _thermalFormat;
   String? _usbFormat;
+  bool _useEscPosImageFallback = true;
   List<ServerPrintFormatOption> _printFormats = const <ServerPrintFormatOption>[
     ServerPrintFormatOption.standard(),
   ];
@@ -57,16 +58,19 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       salesInvoicePdfServiceProvider,
     );
 
-    final PrinterInterface? savedInterface =
-        await storage.getPreferredPrinterInterface();
-    final ThermalPrinterConfig? savedThermalPrinter =
-        await thermalService.getSavedPrinter();
-    final UsbPrinterConfig? savedUsbPrinter = await usbService.getSavedPrinter();
-    final String? savedThermalFormat =
-        await thermalService.getPreferredPrintFormat();
+    final PrinterInterface? savedInterface = await storage
+        .getPreferredPrinterInterface();
+    final ThermalPrinterConfig? savedThermalPrinter = await thermalService
+        .getSavedPrinter();
+    final UsbPrinterConfig? savedUsbPrinter = await usbService
+        .getSavedPrinter();
+    final String? savedThermalFormat = await thermalService
+        .getPreferredPrintFormat();
     final String? savedUsbFormat = await usbService.getPreferredPrintFormat();
-    final List<ServerPrintFormatOption> formats =
-        await pdfService.fetchServerPrintFormats();
+    final bool savedEscPosImageFallback =
+        await storage.getPreferredEscPosImageFallbackEnabled() ?? true;
+    final List<ServerPrintFormatOption> formats = await pdfService
+        .fetchServerPrintFormats();
 
     if (!mounted) {
       return;
@@ -82,9 +86,11 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       _usbPrinter = savedUsbPrinter;
       _thermalPaperSize =
           savedThermalPrinter?.paperSize ?? ThermalPrinterPaperSize.mm58;
-      _usbPaperSize = savedUsbPrinter?.paperSize ?? ThermalPrinterPaperSize.mm58;
+      _usbPaperSize =
+          savedUsbPrinter?.paperSize ?? ThermalPrinterPaperSize.mm58;
       _thermalFormat = savedThermalFormat;
       _usbFormat = savedUsbFormat;
+      _useEscPosImageFallback = savedEscPosImageFallback;
       _printFormats = formats;
       _isLoading = false;
     });
@@ -105,9 +111,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     if (initialLoad) {
       _didRunInitialPermissionPreflight = true;
     }
-    unawaited(
-      _runPermissionPreflight(savedUsbPrinter: savedUsbPrinter),
-    );
+    unawaited(_runPermissionPreflight(savedUsbPrinter: savedUsbPrinter));
   }
 
   Future<void> _runPermissionPreflight({
@@ -139,7 +143,8 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       ? _thermalPaperSize
       : _usbPaperSize;
 
-  String? get _selectedFormatValue => _selectedInterface == PrinterInterface.bluetooth
+  String? get _selectedFormatValue =>
+      _selectedInterface == PrinterInterface.bluetooth
       ? _thermalFormat
       : _usbFormat;
 
@@ -220,8 +225,8 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     }
 
     try {
-      final List<ThermalPrinterDevice> discoveredPrinters =
-          await thermalService.discoverNearbyPrinters();
+      final List<ThermalPrinterDevice> discoveredPrinters = await thermalService
+          .discoverNearbyPrinters();
       final List<ThermalPrinterDevice> mergedPrinters = _mergeThermalPrinters(
         discoveredPrinters,
         savedPrinter: savedPrinter,
@@ -233,8 +238,8 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
             : null,
       );
     } catch (_) {
-      final List<ThermalPrinterConfig> pairedPrinters =
-          await thermalService.getPairedPrinters();
+      final List<ThermalPrinterConfig> pairedPrinters = await thermalService
+          .getPairedPrinters();
       return ThermalPrinterPickerRefreshResult(
         printers: _mergeThermalPrinters(
           pairedPrinters
@@ -276,25 +281,23 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       merged[printer.macAddress] = printer;
     }
 
-    final List<ThermalPrinterDevice> ordered =
-        merged.values.toList(growable: false)
-          ..sort((ThermalPrinterDevice left, ThermalPrinterDevice right) {
-            final bool leftIsSaved =
-                savedPrinter != null &&
-                left.macAddress == savedPrinter.macAddress;
-            final bool rightIsSaved =
-                savedPrinter != null &&
-                right.macAddress == savedPrinter.macAddress;
-            if (leftIsSaved != rightIsSaved) {
-              return leftIsSaved ? -1 : 1;
-            }
-            if (left.isPaired != right.isPaired) {
-              return left.isPaired ? -1 : 1;
-            }
-            return left.displayName.toLowerCase().compareTo(
-              right.displayName.toLowerCase(),
-            );
-          });
+    final List<ThermalPrinterDevice>
+    ordered = merged.values.toList(growable: false)
+      ..sort((ThermalPrinterDevice left, ThermalPrinterDevice right) {
+        final bool leftIsSaved =
+            savedPrinter != null && left.macAddress == savedPrinter.macAddress;
+        final bool rightIsSaved =
+            savedPrinter != null && right.macAddress == savedPrinter.macAddress;
+        if (leftIsSaved != rightIsSaved) {
+          return leftIsSaved ? -1 : 1;
+        }
+        if (left.isPaired != right.isPaired) {
+          return left.isPaired ? -1 : 1;
+        }
+        return left.displayName.toLowerCase().compareTo(
+          right.displayName.toLowerCase(),
+        );
+      });
     return ordered;
   }
 
@@ -324,9 +327,8 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
               : 'Saved printer shown below. Refresh to search nearby printers.',
           onPair: (ThermalPrinterDevice printer) =>
               thermalService.pairPrinter(printer.macAddress),
-          onRefreshPrinters: () => _loadThermalPrinterPickerState(
-            savedPrinter: _thermalPrinter,
-          ),
+          onRefreshPrinters: () =>
+              _loadThermalPrinterPickerState(savedPrinter: _thermalPrinter),
           autoRefresh: true,
         );
 
@@ -350,7 +352,8 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       return;
     }
 
-    final List<UsbPrinterDevice> printers = await usbService.discoverUsbPrinters();
+    final List<UsbPrinterDevice> printers = await usbService
+        .discoverUsbPrinters();
     if (!mounted) {
       return;
     }
@@ -410,7 +413,9 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     });
 
     try {
-      final SecureStorageService storage = ref.read(secureStorageServiceProvider);
+      final SecureStorageService storage = ref.read(
+        secureStorageServiceProvider,
+      );
       final ThermalReceiptService thermalService = ref.read(
         thermalReceiptServiceProvider,
       );
@@ -427,6 +432,9 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       await usbService.savePreferredPrintFormat(_usbFormat);
 
       await storage.savePreferredPrinterInterface(_selectedInterface);
+      await storage.savePreferredEscPosImageFallbackEnabled(
+        _useEscPosImageFallback,
+      );
       if (!mounted) {
         return;
       }
@@ -608,6 +616,18 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                     subtitle: Text(_selectedFormatLabel),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: _chooseFormat,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: SwitchListTile.adaptive(
+                    value: _useEscPosImageFallback,
+                    onChanged: (bool value) {
+                      setState(() {
+                        _useEscPosImageFallback = value;
+                      });
+                    },
+                    title: const Text('Use Myanmar Font'),
                   ),
                 ),
               ],

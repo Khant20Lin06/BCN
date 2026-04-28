@@ -154,7 +154,16 @@ extension AppModuleX on AppModule {
   }
 }
 
-enum PermissionAction { read, create, write, delete, submit, cancel, amend, print }
+enum PermissionAction {
+  read,
+  create,
+  write,
+  delete,
+  submit,
+  cancel,
+  amend,
+  print,
+}
 
 class AppPermissionResolver {
   const AppPermissionResolver._();
@@ -353,7 +362,10 @@ class AppPermissionResolver {
         );
       }
       if (location.contains('/edit')) {
-        return const _RoutePermission(AppModule.batches, PermissionAction.write);
+        return const _RoutePermission(
+          AppModule.batches,
+          PermissionAction.write,
+        );
       }
       return const _RoutePermission(AppModule.batches, PermissionAction.read);
     }
@@ -566,13 +578,13 @@ class AppPermissionResolver {
     }
 
     if (location == '/available-batch-report' ||
+        location == '/bcn-payment-ledger' ||
+        location == '/bcn-sales-analysis-by-qty' ||
         location == '/bcn-sales-summary-by-item' ||
+        location == '/bcn-sales-summary-v2' ||
         location == '/bcn-stock-balance-with-prices' ||
         location == '/bcn-sales-total-by-customer-with-invoice') {
-      return const _RoutePermission(
-        AppModule.reports,
-        PermissionAction.read,
-      );
+      return const _RoutePermission(AppModule.reports, PermissionAction.read);
     }
 
     return null;
@@ -580,9 +592,9 @@ class AppPermissionResolver {
 
   static PermissionFlags? _fallbackByRole(
     List<String> roles,
-    AppModule module,
-    {required bool hasDeskAccess}
-  ) {
+    AppModule module, {
+    required bool hasDeskAccess,
+  }) {
     if (roles.isEmpty) {
       return null;
     }
@@ -925,8 +937,7 @@ class AppPermissionResolver {
 
   static bool _isAdminRole(String role) {
     final String normalized = role.trim().toLowerCase();
-    return normalized == 'bcn eazy pos admin' ||
-        normalized == 'system manager';
+    return normalized == 'bcn eazy pos admin' || normalized == 'system manager';
   }
 
   static bool _isPosCashierRole(String role) {

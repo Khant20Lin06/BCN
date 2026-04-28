@@ -1380,118 +1380,156 @@ class _PurchaseInvoiceFormPageState
               ),
             ],
             const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const _FieldLabel('Qty *'),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                          ),
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            IconButton(
-                              key: ValueKey<String>(
-                                'purchase-invoice-line-${line.id}-qty-decrement',
-                              ),
-                              onPressed: () => _adjustLineQty(line, -1),
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.remove_rounded),
-                            ),
-                            Expanded(
-                              child: AppHoverClearTextFormField(
-                                controller: line.qtyController,
-                                textAlign: TextAlign.center,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  hintText: '1',
-                                  filled: false,
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  contentPadding: EdgeInsets.symmetric(
-                                    vertical: 14,
-                                  ),
-                                  isDense: true,
-                                ),
-                                validator: (String? value) {
-                                  final double? parsed = _parseInputNumber(value);
-                                  if (parsed == null) {
-                                    return widget.isReturn
-                                        ? 'Enter negative qty'
-                                        : 'Enter valid qty';
-                                  }
-                                  if (!widget.isReturn && parsed <= 0) {
-                                    return 'Enter valid qty';
-                                  }
-                                  if (widget.isReturn && parsed >= 0) {
-                                    return 'Enter negative qty';
-                                  }
-                                  return null;
-                                },
-                                onChanged: (_) {
-                                  setState(() {});
-                                  unawaited(_refreshLineBatchOptions(line));
-                                },
-                                onEditingComplete: () {
-                                  final double? value = _parseInputNumber(
-                                    line.qtyController.text,
-                                  );
-                                  setState(() {
-                                    line.qtyController.text = value == null
-                                        ? (widget.isReturn ? '-1' : '1')
-                                        : _formatEditableNumber(value);
-                                  });
-                                  unawaited(_refreshLineBatchOptions(line));
-                                },
-                              ),
-                            ),
-                            IconButton(
-                              key: ValueKey<String>(
-                                'purchase-invoice-line-${line.id}-qty-increment',
-                              ),
-                              onPressed: () => _adjustLineQty(line, 1),
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.add_rounded),
-                            ),
-                          ],
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final bool compact = constraints.maxWidth < 560;
+                final ThemeData theme = Theme.of(context);
+                final Widget qtyField = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const _FieldLabel('Qty *'),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: AppHoverClearTextFormField(
-                    controller: line.rateController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+                      child: Row(
+                        children: <Widget>[
+                          IconButton(
+                            key: ValueKey<String>(
+                              'purchase-invoice-line-${line.id}-qty-decrement',
+                            ),
+                            onPressed: () => _adjustLineQty(line, -1),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.remove_rounded),
+                          ),
+                          Expanded(
+                            child: AppHoverClearTextFormField(
+                              controller: line.qtyController,
+                              textAlign: TextAlign.center,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                hintText: '1',
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                isDense: true,
+                              ),
+                              validator: (String? value) {
+                                final double? parsed = _parseInputNumber(value);
+                                if (parsed == null) {
+                                  return widget.isReturn
+                                      ? 'Enter negative qty'
+                                      : 'Enter valid qty';
+                                }
+                                if (!widget.isReturn && parsed <= 0) {
+                                  return 'Enter valid qty';
+                                }
+                                if (widget.isReturn && parsed >= 0) {
+                                  return 'Enter negative qty';
+                                }
+                                return null;
+                              },
+                              onChanged: (_) {
+                                setState(() {});
+                                unawaited(_refreshLineBatchOptions(line));
+                              },
+                              onEditingComplete: () {
+                                final double? value = _parseInputNumber(
+                                  line.qtyController.text,
+                                );
+                                setState(() {
+                                  line.qtyController.text = value == null
+                                      ? (widget.isReturn ? '-1' : '1')
+                                      : _formatEditableNumber(value);
+                                });
+                                unawaited(_refreshLineBatchOptions(line));
+                              },
+                            ),
+                          ),
+                          IconButton(
+                            key: ValueKey<String>(
+                              'purchase-invoice-line-${line.id}-qty-increment',
+                            ),
+                            onPressed: () => _adjustLineQty(line, 1),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.add_rounded),
+                          ),
+                        ],
+                      ),
                     ),
-                    decoration: const InputDecoration(labelText: 'Rate'),
-                    validator: (String? value) {
-                      final String normalized = (value ?? '').trim();
-                      return normalized.isNotEmpty &&
-                              _parseInputNumber(normalized) == null
-                          ? 'Enter valid rate'
-                          : null;
-                    },
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
+                  ],
+                );
+                final Widget rateField = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const _FieldLabel('Rate'),
+                    AppHoverClearTextFormField(
+                      controller: line.rateController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'Enter rate',
+                      ),
+                      validator: (String? value) {
+                        final String normalized = (value ?? '').trim();
+                        return normalized.isNotEmpty &&
+                                _parseInputNumber(normalized) == null
+                            ? 'Enter valid rate'
+                            : null;
+                      },
+                      onChanged: (_) => setState(() {}),
+                      onEditingComplete: () {
+                        final double? value = _parseInputNumber(
+                          line.rateController.text,
+                        );
+                        setState(() {
+                          line.rateController.text = value == null
+                              ? ''
+                              : _formatEditableNumber(value);
+                        });
+                      },
+                    ),
+                  ],
+                );
+                if (compact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      qtyField,
+                      const SizedBox(height: 12),
+                      rateField,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: qtyField),
+                    const SizedBox(width: 12),
+                    Expanded(child: rateField),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 10),
-            Text('Line Total ${NumberDisplay.amount(line.lineTotal)}'),
+            Text(
+              'Line Total ${NumberDisplay.amount(line.lineTotal)}',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       ),
