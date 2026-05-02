@@ -10,6 +10,8 @@ import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/domain/entities/item_batch_option.dart';
 import '../../../items/domain/entities/item_transaction_meta.dart';
@@ -268,7 +270,7 @@ class _PurchaseInvoiceFormPageState
           if (!invoice.canCreateReturn) {
             _returnSourceEligible = false;
             errorMessage ??=
-                'Return is not allowed for this Purchase Invoice because a debit note has already been issued or this invoice is already a return.';
+                AppLocalizations.of(context)!.purchaseInvoiceReturnNotAllowedMessage;
           }
         }
 
@@ -481,12 +483,13 @@ class _PurchaseInvoiceFormPageState
   }
 
   String _describeItemOptionsError(Object error) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (error is Failure) {
       return error.message;
     }
     final String raw = error.toString().trim();
     if (raw.isEmpty) {
-      return 'Failed to load items. Check your connection and try again.';
+      return l10n.purchaseInvoiceFailedToLoadItemsMessage;
     }
     return raw.startsWith('Exception: ')
         ? raw.substring('Exception: '.length).trim()
@@ -549,10 +552,9 @@ class _PurchaseInvoiceFormPageState
   }
 
   Future<void> _save() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (widget.isReturn && !_returnSourceEligible) {
-      context.showAppError(
-        'Return is not allowed for this Purchase Invoice.',
-      );
+      context.showAppError(l10n.returnNotAllowedForPurchaseInvoiceMessage);
       return;
     }
 
@@ -567,7 +569,7 @@ class _PurchaseInvoiceFormPageState
 
     final String normalizedWarehouse = _warehouseController.text.trim();
     if (normalizedWarehouse.isEmpty) {
-      context.showAppError('Warehouse is required.');
+      context.showAppError(l10n.fieldRequiredMessage(l10n.warehouseLabel));
       return;
     }
 
@@ -576,16 +578,18 @@ class _PurchaseInvoiceFormPageState
     final String normalizedPaymentMode = _normalizedModeOfPayment();
     final String normalizedCashBankAccount = _normalizedCashBankAccount();
     if (widget.isReturn && normalizedReturnAgainst.isEmpty) {
-      context.showAppError('Return Against is required.');
+      context.showAppError(l10n.purchaseInvoiceReturnAgainstRequiredMessage);
       return;
     }
     if (_isPaid && normalizedPaymentMode.isEmpty) {
-      context.showAppError('Mode of Payment is required when Is Paid is on.');
+      context.showAppError(
+        l10n.purchaseInvoiceModeOfPaymentRequiredWhenPaidMessage,
+      );
       return;
     }
     if (_isPaid && normalizedCashBankAccount.isEmpty) {
       context.showAppError(
-        'Cash/Bank Account is required when Is Paid is on.',
+        l10n.purchaseInvoiceCashBankAccountRequiredWhenPaidMessage,
       );
       return;
     }
@@ -594,8 +598,8 @@ class _PurchaseInvoiceFormPageState
             (widget.isReturn && paymentAmount == 0))) {
       context.showAppError(
         widget.isReturn
-            ? 'Payment Amount cannot be zero when Is Paid is on.'
-            : 'Payment Amount must be greater than zero when Is Paid is on.',
+            ? l10n.purchaseInvoicePaymentAmountCannotBeZeroWhenPaidMessage
+            : l10n.purchaseInvoicePaymentAmountMustBePositiveWhenPaidMessage,
       );
       return;
     }
@@ -659,24 +663,25 @@ class _PurchaseInvoiceFormPageState
     });
 
     if (failure != null) {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedPurchaseInvoiceFailure(failure));
       return;
     }
 
     context.showAppSuccess(
       widget.isEdit
-          ? 'Purchase invoice saved as draft.'
+          ? l10n.purchaseInvoiceSavedDraftMessage
           : widget.isReturn
-          ? 'Return Purchase Invoice created and saved as draft.'
+          ? l10n.purchaseInvoiceReturnDraftMessage
           : widget.isAmend
-          ? 'Amended Purchase Invoice created and saved as draft.'
-          : 'Purchase invoice created and saved as draft.',
+          ? l10n.purchaseInvoiceAmendedDraftMessage
+          : l10n.purchaseInvoiceCreatedDraftMessage,
     );
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool baseCanSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -704,12 +709,12 @@ class _PurchaseInvoiceFormPageState
       children: <Widget>[
         AppFormHeader(
           title: widget.isEdit
-              ? 'Edit Purchase Invoice'
+              ? l10n.editTitle(l10n.purchaseInvoiceLabel)
               : widget.isReturn
-              ? 'Return Purchase Invoice'
+              ? '${l10n.returnLabel} ${l10n.purchaseInvoiceLabel}'
               : widget.isAmend
-              ? 'Amend Purchase Invoice'
-              : 'Create Purchase Invoice',
+              ? '${l10n.amendLabel} ${l10n.purchaseInvoiceLabel}'
+              : l10n.createTitle(l10n.purchaseInvoiceLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -753,33 +758,33 @@ class _PurchaseInvoiceFormPageState
                                 child: Text(
                                   isReadOnlyNonDraftEdit
                                       ? (_loadedDocStatus == 2
-                                            ? 'Only draft purchase invoices can be edited. Cancelled invoices must be amended to continue.'
-                                            : 'Only draft purchase invoices can be edited. Submitted invoices must be cancelled first.')
+                                            ? l10n.purchaseInvoiceOnlyDraftEditCancelledMessage
+                                            : l10n.purchaseInvoiceOnlyDraftEditSubmittedMessage)
                                       : widget.isReturn &&
                                             !_returnSourceEligible
-                                      ? 'Return is not allowed for this Purchase Invoice because a debit note has already been issued or this invoice is already a return.'
+                                      ? l10n.purchaseInvoiceReturnNotAllowedMessage
                                       : widget.isEdit
-                                      ? 'You have read-only permission for Purchase Invoice.'
+                                      ? l10n.purchaseInvoiceReadOnlyPermissionMessage
                                       : widget.isAmend
-                                      ? 'You do not have permission to amend purchase invoices.'
+                                      ? l10n.purchaseInvoiceNoAmendPermissionMessage
                                       : widget.isReturn
-                                      ? 'You do not have permission to create return purchase invoices.'
-                                      : 'You do not have permission to create purchase invoices.',
+                                      ? l10n.purchaseInvoiceNoReturnPermissionMessage
+                                      : l10n.purchaseInvoiceNoCreatePermissionMessage,
                                 ),
                               ),
                             ),
                           if ((_returnAgainstValue ?? '').trim().isNotEmpty) ...<Widget>[
-                            const AppSectionTitle(title: 'Return Details'),
+                            AppSectionTitle(title: l10n.returnDetailsLabel),
                             _FormReadOnlyField(
-                              label: 'Return Against',
+                              label: l10n.returnAgainstLabel,
                               value: _returnAgainstValue!,
                             ),
                             const SizedBox(height: 14),
                           ],
-                          const _FieldLabel('Supplier *'),
+                          _FieldLabel('${l10n.supplierLabel} *'),
                           AppSearchableValueField(
                             value: _selectedSupplier,
-                            hintText: 'Search supplier',
+                            hintText: l10n.searchSupplierHint,
                             entries: _supplierOptions
                                 .map(
                                   (PurchaseInvoiceSupplierOption option) =>
@@ -791,7 +796,9 @@ class _PurchaseInvoiceFormPageState
                                 .toList(growable: false),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Supplier is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.supplierLabel,
+                                );
                               }
                               return null;
                             },
@@ -808,14 +815,16 @@ class _PurchaseInvoiceFormPageState
                             search: _searchPurchaseSupplierEntries,
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel('Company *'),
+                          _FieldLabel('${l10n.companyLabel} *'),
                           _stringField(
                             keyPrefix: 'company',
                             controller: _companyController,
                             value: _selectedCompany,
                             options: _companyOptions,
-                            hintText: 'Select company',
-                            validatorText: 'Company is required',
+                            hintText: l10n.selectCompanyHint,
+                            validatorText: l10n.fieldRequiredMessage(
+                              l10n.companyLabel,
+                            ),
                             onChanged: (String? value) {
                               setState(() {
                                 _selectedCompany = value;
@@ -828,14 +837,14 @@ class _PurchaseInvoiceFormPageState
                             children: <Widget>[
                               Expanded(
                                 child: _dateField(
-                                  'Posting Date *',
+                                  '${l10n.postingDateLabel} *',
                                   _postingDateController,
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: _dateField(
-                                  'Due Date *',
+                                  '${l10n.dueDateLabel} *',
                                   _dueDateController,
                                 ),
                               ),
@@ -845,14 +854,16 @@ class _PurchaseInvoiceFormPageState
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              const _FieldLabel('Currency *'),
+                              _FieldLabel('${l10n.currencyLabel} *'),
                               _stringField(
                                 keyPrefix: 'currency',
                                 controller: _currencyController,
                                 value: _selectedCurrency,
                                 options: _currencyOptions,
-                                hintText: 'Select currency',
-                                validatorText: 'Currency is required',
+                                hintText: l10n.selectCurrencyHint,
+                                validatorText: l10n.fieldRequiredMessage(
+                                  l10n.currencyLabel,
+                                ),
                                 onChanged: (String? value) {
                                   setState(() {
                                     _selectedCurrency = value;
@@ -864,14 +875,16 @@ class _PurchaseInvoiceFormPageState
                             ],
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel('Warehouse *'),
+                          _FieldLabel('${l10n.warehouseLabel} *'),
                           _stringField(
                             keyPrefix: 'warehouse',
                             controller: _warehouseController,
                             value: _selectedWarehouse,
                             options: _warehouseOptions,
-                            hintText: 'Select warehouse',
-                            validatorText: 'Warehouse is required',
+                            hintText: l10n.selectWarehouseHint,
+                            validatorText: l10n.fieldRequiredMessage(
+                              l10n.warehouseLabel,
+                            ),
                             onChanged: (String? value) {
                               setState(() {
                                 _selectedWarehouse = value;
@@ -886,7 +899,7 @@ class _PurchaseInvoiceFormPageState
                             children: <Widget>[
                               Expanded(
                                 child: Text(
-                                  'Items',
+                                  l10n.itemsLabel,
                                   style: Theme.of(context).textTheme.titleLarge
                                       ?.copyWith(fontWeight: FontWeight.w900),
                                 ),
@@ -894,15 +907,15 @@ class _PurchaseInvoiceFormPageState
                               FilledButton.tonalIcon(
                                 onPressed: _addLine,
                                 icon: const Icon(Icons.add_rounded),
-                                label: const Text('Add Line'),
+                                label: Text(l10n.addLineLabel),
                               ),
                             ],
                           ),
                           const SizedBox(height: 10),
                           ..._lines.map(_buildLineCard),
                           const SizedBox(height: 20),
-                          const AppSectionTitle(title: 'Payment & Summary'),
-                          const _FieldLabel('Grand Total'),
+                          AppSectionTitle(title: l10n.paymentSummaryLabel),
+                          _FieldLabel(l10n.grandTotalLabel),
                           AppHoverClearTextFormField(
                             key: ValueKey<String>(
                               'purchase-grand-total-$displayGrandTotal',
@@ -913,7 +926,7 @@ class _PurchaseInvoiceFormPageState
                           ),
                           const SizedBox(height: 14),
                           _InlineCheckboxField(
-                            label: 'Is Paid',
+                            label: l10n.isPaidLabel,
                             value: _isPaid,
                             onChanged: isBusy || !canSubmit
                                 ? null
@@ -950,7 +963,7 @@ class _PurchaseInvoiceFormPageState
                           ),
                           if (_isPaid) ...<Widget>[
                             const SizedBox(height: 14),
-                            const _FieldLabel('Mode of Payment *'),
+                            _FieldLabel('${l10n.modeOfPaymentLabel} *'),
                             const SizedBox(height: 8),
                             Builder(
                               builder: (BuildContext context) {
@@ -960,7 +973,7 @@ class _PurchaseInvoiceFormPageState
                                     _normalizedModeOfPayment();
                                 if (paymentModeChoices.isEmpty) {
                                   return Text(
-                                    'No payment modes available.',
+                                    l10n.noPaymentModesAvailableMessage,
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyMedium
@@ -1012,15 +1025,17 @@ class _PurchaseInvoiceFormPageState
                               },
                             ),
                             const SizedBox(height: 14),
-                            const _FieldLabel('Cash/Bank Account *'),
+                            _FieldLabel('${l10n.cashBankAccountLabel} *'),
                             _stringField(
                               keyPrefix: 'cash-bank-account',
                               controller: _cashBankAccountController,
                               value: _selectedCashBankAccount,
                               options: _cashBankAccountOptions,
-                              hintText: 'Select cash/bank account',
+                              hintText: l10n.searchCashBankAccountHint,
                               validatorText: _isPaid
-                                  ? 'Cash/Bank Account is required'
+                                  ? l10n.fieldRequiredMessage(
+                                      l10n.cashBankAccountLabel,
+                                    )
                                   : null,
                               onChanged: (String? value) {
                                 setState(() {
@@ -1031,7 +1046,7 @@ class _PurchaseInvoiceFormPageState
                               },
                             ),
                             const SizedBox(height: 14),
-                            const _FieldLabel('Payment Amount'),
+                            _FieldLabel(l10n.paymentAmountLabel),
                             AppHoverClearTextFormField(
                               key: ValueKey<String>(
                                 'purchase-payment-amount-$displayPaymentAmount',
@@ -1052,6 +1067,7 @@ class _PurchaseInvoiceFormPageState
   }
 
   Widget _dateField(String label, TextEditingController controller) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1067,7 +1083,7 @@ class _PurchaseInvoiceFormPageState
             ),
           ),
           validator: (String? value) => value == null || value.trim().isEmpty
-              ? '$label is required'
+              ? l10n.fieldRequiredMessage(label.replaceAll(' *', ''))
               : null,
           onTap: () => _pickDate(controller),
         ),
@@ -1107,6 +1123,7 @@ class _PurchaseInvoiceFormPageState
   }
 
   Widget _buildLineCard(_PurchaseLineFormData line) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<String> batchChoices = line.batchOptions
         .map((ItemBatchOption option) => option.batchNo.trim())
         .where((String value) => value.isNotEmpty)
@@ -1130,7 +1147,7 @@ class _PurchaseInvoiceFormPageState
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    'Line ${line.id}',
+                    '${l10n.lineLabel} ${line.id}',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -1142,7 +1159,7 @@ class _PurchaseInvoiceFormPageState
                     line,
                   ),
                   icon: const Icon(Icons.qr_code_scanner_rounded),
-                  tooltip: 'Scan barcode',
+                  tooltip: l10n.scanBarcodeTooltip,
                 ),
                 if (_lines.length > 1)
                   IconButton(
@@ -1152,14 +1169,14 @@ class _PurchaseInvoiceFormPageState
               ],
             ),
             const SizedBox(height: 6),
-            const _FieldLabel('Item *'),
+            _FieldLabel('${l10n.itemLabel} *'),
             AppSearchableValueField(
               key: ValueKey<String>(
                 'item-${line.id}-${line.selectedItem ?? ''}',
               ),
               value: line.selectedItem,
               displayText: _displayItemLabel(line),
-              hintText: 'Select item',
+              hintText: l10n.selectItemLabel,
               enabled: !(_submitting || _loading),
               entries: _itemOptions
                   .map(
@@ -1206,18 +1223,18 @@ class _PurchaseInvoiceFormPageState
               },
               validator: (String? value) =>
                   value == null || value.trim().isEmpty
-                  ? 'Item is required'
+                  ? l10n.fieldRequiredMessage(l10n.itemLabel)
                   : null,
             ),
             const SizedBox(height: 12),
-            const _FieldLabel('UOM *'),
+            _FieldLabel('${l10n.uomLabel} *'),
             if (line.uomRows.isNotEmpty)
               AppSearchableValueField(
                 key: ValueKey<String>(
                   'purchase-uom-${line.id}-${line.selectedUom ?? ''}-${line.uomRows.length}',
                 ),
                 value: line.selectedUom,
-                hintText: 'Select UOM',
+                hintText: l10n.selectUomLabel,
                 entries: line.uomRows
                     .map(
                       (ItemUomRow row) =>
@@ -1241,14 +1258,14 @@ class _PurchaseInvoiceFormPageState
                 },
                 validator: (String? value) =>
                     value == null || value.trim().isEmpty
-                    ? 'UOM is required'
+                    ? l10n.fieldRequiredMessage(l10n.uomLabel)
                     : null,
               )
             else
               AppHoverClearTextFormField(
                 initialValue: line.selectedUom ?? '',
                 readOnly: true,
-                decoration: const InputDecoration(hintText: 'Select item first'),
+                decoration: InputDecoration(hintText: l10n.selectItemFirstHint),
               ),
             if (line.hasBatchNo || line.hasSerialNo || line.hasExpiryDate) ...<
               Widget
@@ -1261,24 +1278,28 @@ class _PurchaseInvoiceFormPageState
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          _FieldLabel(widget.isReturn ? 'Batch No' : 'Batch No *'),
+                          _FieldLabel(
+                            widget.isReturn
+                                ? l10n.batchNoLabel
+                                : '${l10n.batchNoLabel} *',
+                          ),
                           if (widget.isReturn)
                             AppHoverClearTextFormField(
                               controller: line.batchNoController,
                               readOnly: true,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 hintText:
-                                    'Auto-filled from original purchase invoice',
+                                    l10n.originalPurchaseInvoiceAutofillHint,
                               ),
                             )
                           else if (line.batchOptionsLoading)
-                            const AppLoadingValueField(
-                              label: 'Loading valid batches...',
+                            AppLoadingValueField(
+                              label: l10n.loadingValidBatchesLabel,
                             )
                           else if (batchChoices.length > 1)
                             AppSearchableMenuField(
                               controller: line.batchNoController,
-                              hintText: 'Choose batch number',
+                              hintText: l10n.chooseBatchNumberHint,
                               options: batchChoices,
                               onSelected: (String? value) {
                                 final String normalized =
@@ -1308,8 +1329,8 @@ class _PurchaseInvoiceFormPageState
                               readOnly: batchChoices.length == 1,
                               decoration: InputDecoration(
                                 hintText: batchChoices.length == 1
-                                    ? 'Auto-filled from available batch'
-                                    : 'Enter batch number',
+                                    ? l10n.autoFilledFromAvailableBatchHint
+                                    : l10n.enterBatchNumberHint,
                               ),
                             ),
                         ],
@@ -1318,11 +1339,11 @@ class _PurchaseInvoiceFormPageState
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const _FieldLabel('Serial No'),
+                          _FieldLabel(l10n.serialNoLabel),
                           AppHoverClearTextFormField(
                             controller: line.serialNoController,
-                            decoration: const InputDecoration(
-                              hintText: 'Enter serial number',
+                            decoration: InputDecoration(
+                              hintText: l10n.enterSerialNumberHint,
                             ),
                             minLines: 1,
                             maxLines: 3,
@@ -1333,7 +1354,7 @@ class _PurchaseInvoiceFormPageState
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const _FieldLabel('Expiry Date'),
+                          _FieldLabel(l10n.expiryDateLabel),
                           AppHoverClearTextFormField(
                             controller: line.expiryDateController,
                             readOnly: true,
@@ -1387,7 +1408,7 @@ class _PurchaseInvoiceFormPageState
                 final Widget qtyField = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const _FieldLabel('Qty *'),
+                    _FieldLabel('${l10n.qtyLabel} *'),
                     Container(
                       decoration: BoxDecoration(
                         color: theme.colorScheme.surface,
@@ -1429,14 +1450,14 @@ class _PurchaseInvoiceFormPageState
                                 final double? parsed = _parseInputNumber(value);
                                 if (parsed == null) {
                                   return widget.isReturn
-                                      ? 'Enter negative qty'
-                                      : 'Enter valid qty';
+                                      ? l10n.enterNegativeQtyMessage
+                                      : l10n.enterValidQtyMessage;
                                 }
                                 if (!widget.isReturn && parsed <= 0) {
-                                  return 'Enter valid qty';
+                                  return l10n.enterValidQtyMessage;
                                 }
                                 if (widget.isReturn && parsed >= 0) {
-                                  return 'Enter negative qty';
+                                  return l10n.enterNegativeQtyMessage;
                                 }
                                 return null;
                               },
@@ -1473,20 +1494,20 @@ class _PurchaseInvoiceFormPageState
                 final Widget rateField = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const _FieldLabel('Rate'),
+                    _FieldLabel(l10n.rateLabel),
                     AppHoverClearTextFormField(
                       controller: line.rateController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        hintText: 'Enter rate',
+                      decoration: InputDecoration(
+                        hintText: l10n.enterRateHint,
                       ),
                       validator: (String? value) {
                         final String normalized = (value ?? '').trim();
                         return normalized.isNotEmpty &&
                                 _parseInputNumber(normalized) == null
-                            ? 'Enter valid rate'
+                            ? l10n.enterValidRateMessage
                             : null;
                       },
                       onChanged: (_) => setState(() {}),
@@ -1525,7 +1546,7 @@ class _PurchaseInvoiceFormPageState
             ),
             const SizedBox(height: 10),
             Text(
-              'Line Total ${NumberDisplay.amount(line.lineTotal)}',
+              '${l10n.lineTotalLabel} ${NumberDisplay.amount(line.lineTotal)}',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -1920,6 +1941,7 @@ class _PurchaseInvoiceFormPageState
     int index,
     _PurchaseLineFormData line,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String? scannedValue = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(builder: (_) => const ItemScanPage()),
     );
@@ -1937,7 +1959,9 @@ class _PurchaseInvoiceFormPageState
       return;
     }
     if (matched == null) {
-      context.showAppError('No item found for barcode $normalized.');
+      context.showAppError(
+        l10n.purchaseInvoiceBarcodeNotFoundMessage(normalized),
+      );
       return;
     }
 
@@ -1986,6 +2010,7 @@ class _PurchaseInvoiceFormPageState
   }
 
   List<PurchaseInvoiceLineInput>? _buildLines() {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PurchaseInvoiceLineInput> result = <PurchaseInvoiceLineInput>[];
     for (int i = 0; i < _lines.length; i++) {
       final _PurchaseLineFormData line = _lines[i];
@@ -1998,32 +2023,35 @@ class _PurchaseInvoiceFormPageState
           : _parseInputNumber(rateText);
       if (itemCode.isEmpty || qty == null) {
         context.showAppError(
-          'Each item line needs a valid item and quantity.',
+          l10n.purchaseInvoiceLineItemQtyRequiredMessage,
           sticky: false,
         );
         return null;
       }
       if (!widget.isReturn && qty <= 0) {
         context.showAppError(
-          'Each item line needs a positive quantity.',
+          l10n.purchaseInvoiceLineQtyPositiveMessage,
           sticky: false,
         );
         return null;
       }
       if (widget.isReturn && qty >= 0) {
         context.showAppError(
-          'Return purchase invoices require negative quantities on every line.',
+          l10n.purchaseInvoiceLineQtyNegativeForReturnMessage,
           sticky: false,
         );
         return null;
       }
       if (rateText.isNotEmpty && rate == null) {
-        context.showAppError('Each item rate must be valid.', sticky: false);
+        context.showAppError(
+          l10n.purchaseInvoiceLineValidRateMessage,
+          sticky: false,
+        );
         return null;
       }
       if (selectedUom.isEmpty) {
         context.showAppError(
-          'Each item line needs a valid UOM.',
+          l10n.purchaseInvoiceLineValidUomMessage,
           sticky: false,
         );
         return null;
@@ -2031,7 +2059,7 @@ class _PurchaseInvoiceFormPageState
       final String batchNo = line.batchNoController.text.trim();
       if (line.hasBatchNo && batchNo.isEmpty) {
         context.showAppError(
-          'Batch No is required in line ${i + 1}.',
+          l10n.purchaseInvoiceBatchRequiredInLineMessage(i + 1),
           sticky: false,
         );
         return null;
@@ -2040,7 +2068,7 @@ class _PurchaseInvoiceFormPageState
       if (expiryDate.isNotEmpty &&
           AppDateFormat.parseFlexibleDate(expiryDate) == null) {
         context.showAppError(
-          'Each item expiry date must be valid.',
+          l10n.validExpiryDateMessage,
           sticky: false,
         );
         return null;
@@ -2067,7 +2095,10 @@ class _PurchaseInvoiceFormPageState
       );
     }
     if (result.isEmpty) {
-      context.showAppError('Add at least one item line.', sticky: false);
+      context.showAppError(
+        l10n.purchaseInvoiceAtLeastOneLineMessage,
+        sticky: false,
+      );
       return null;
     }
     return result;

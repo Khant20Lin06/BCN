@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/domain/entities/item_entity.dart';
 import '../../../sales_invoices/domain/entities/sales_invoice_entity.dart';
@@ -101,7 +102,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
       if (!mounted) {
         return;
       }
-      context.showAppError('Unable to load sales invoice for return.');
+      context.showAppError(
+        AppLocalizations.of(context)!.posUnableToLoadSalesInvoiceForReturnMessage,
+      );
       return;
     }
     if (!mounted) {
@@ -109,7 +112,8 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     }
     if (!invoice.canCreateReturn) {
       context.showAppError(
-        'Return is not allowed for this Sales Invoice because a credit note has already been issued.',
+        AppLocalizations.of(context)!
+            .posReturnNotAllowedCreditNoteIssuedMessage,
       );
       return;
     }
@@ -121,7 +125,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
       return;
     }
     if (returnEntries.isEmpty) {
-      context.showAppError('This Sales Invoice has no returnable items.');
+      context.showAppError(
+        AppLocalizations.of(context)!.posNoReturnableItemsMessage,
+      );
       return;
     }
 
@@ -230,7 +236,11 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     if (!mounted) {
       return;
     }
-    context.showAppSuccess('${entry.item.itemName} removed from cart.');
+    context.showAppSuccess(
+      AppLocalizations.of(context)!.posRemovedFromCartMessage(
+        entry.item.itemName,
+      ),
+    );
   }
 
   bool get _footerActionInProgress => _busyFooterAction != null;
@@ -291,10 +301,12 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
       useSafeArea: true,
       builder: (BuildContext context) => PosInformationSheet(
         initialDraft: initialDraft,
-        title: initialDraft.isReturnMode ? 'Return Information' : 'Check Out',
+        title: initialDraft.isReturnMode
+            ? AppLocalizations.of(context)!.posReturnInformationTitle
+            : AppLocalizations.of(context)!.posCheckoutTitle,
         submitLabel: initialDraft.isReturnMode
-            ? 'Process Return'
-            : 'Process To Payment',
+            ? AppLocalizations.of(context)!.posProcessReturnLabel
+            : AppLocalizations.of(context)!.posProcessToPaymentLabel,
       ),
     );
     if (info == null || !context.mounted) {
@@ -323,16 +335,21 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
         );
       case PosCheckoutFlowResultType.validationError:
         context.showAppError(
-          result.message ?? 'No draft invoice found to retry.',
+          result.message ??
+              AppLocalizations.of(context)!.posNoDraftInvoiceFoundToRetryMessage,
         );
       case PosCheckoutFlowResultType.failure:
         context.showAppRetryFailure(
-          result.failure ?? const ValidationFailure(message: 'Submit failed.'),
+          result.failure ??
+              ValidationFailure(
+                message: AppLocalizations.of(context)!.posSubmitFailedMessage,
+              ),
           onRetry: () => _retrySubmit(context, ref, checkoutDraft),
         );
       case PosCheckoutFlowResultType.draftCreatedPendingSubmit:
         context.showAppRetryError(
-          result.message ?? 'Invoice submit did not finish.',
+          result.message ??
+              AppLocalizations.of(context)!.posInvoiceSubmitDidNotFinishMessage,
           onRetry: () => _retrySubmit(context, ref, checkoutDraft),
         );
     }
@@ -461,6 +478,7 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
   Widget build(BuildContext context) {
     final List<PosCartEntry> cartEntries = ref.watch(posCartControllerProvider);
     final PosCheckoutDraft checkoutDraft = ref.watch(posCheckoutDraftProvider);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final PosCartController controller = ref.read(
       posCartControllerProvider.notifier,
     );
@@ -480,13 +498,13 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
         : '$currencyCode $totalText';
 
     if (_returnInitializationInProgress) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text('Loading return cart...'),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 12),
+            Text(l10n.posLoadingReturnCartLabel),
           ],
         ),
       );
@@ -511,7 +529,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  checkoutDraft.isReturnMode ? 'Return Cart' : 'Cart',
+                  checkoutDraft.isReturnMode
+                      ? l10n.posReturnCartTitle
+                      : l10n.cartLabel,
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -526,8 +546,8 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
               ? Center(
                   child: Text(
                     checkoutDraft.isReturnMode
-                        ? 'Return cart is empty. Go back to Sales Invoice and start the return again.'
-                        : 'Cart is empty. Add items from POS.',
+                        ? l10n.posReturnCartEmptyMessage
+                        : l10n.posCartEmptyMessage,
                   ),
                 )
               : IgnorePointer(
@@ -619,14 +639,14 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                           Text(
                             checkoutDraft.status ==
                                     PosCheckoutStatus.submitFailed
-                                ? 'Invoice submit did not finish.'
-                                : 'Draft invoice is waiting to submit.',
+                                ? l10n.posInvoiceSubmitDidNotFinishMessage
+                                : l10n.posDraftInvoiceWaitingSubmitMessage,
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Invoice: ${checkoutDraft.serverInvoiceId}',
+                            '${l10n.salesInvoiceLabel}: ${checkoutDraft.serverInvoiceId}',
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 10),
@@ -653,7 +673,7 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                                         strokeWidth: 2.2,
                                       ),
                                     )
-                                  : const Text('Retry Submit'),
+                                  : Text(l10n.posRetrySubmitLabel),
                             ),
                           ),
                         ],
@@ -663,8 +683,8 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                   ],
                   Text(
                     checkoutDraft.isReturnMode
-                        ? 'Refund Total: $displayTotal'
-                        : 'Total: $displayTotal',
+                        ? '${l10n.posRefundTotalLabel}: $displayTotal'
+                        : '${l10n.totalLabel}: $displayTotal',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w900,
@@ -703,8 +723,8 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                           )
                         : Text(
                             checkoutDraft.isReturnMode
-                                ? 'Cancel Return'
-                                : 'Clear Cart',
+                                ? l10n.posCancelReturnLabel
+                                : l10n.clearLabel,
                           ),
                   ),
                   const SizedBox(height: 10),
@@ -733,8 +753,8 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                           )
                         : Text(
                             checkoutDraft.isReturnMode
-                                ? 'Process Return'
-                                : 'Check Out',
+                                ? l10n.posProcessReturnLabel
+                                : l10n.posCheckoutTitle,
                           ),
                   ),
                 ],

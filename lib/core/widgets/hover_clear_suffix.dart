@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../l10n/app_localizations.dart';
 
 const ValueKey<String> appFieldClearButtonKey =
     ValueKey<String>('app-field-clear-button');
@@ -17,7 +18,7 @@ class AppFieldClearButton extends StatelessWidget {
     return IconButton(
       key: appFieldClearButtonKey,
       onPressed: onPressed,
-      tooltip: 'Clear',
+      tooltip: AppLocalizations.of(context)!.clearLabel,
       icon: const Icon(Icons.close_rounded),
       iconSize: 18,
       visualDensity: VisualDensity.compact,

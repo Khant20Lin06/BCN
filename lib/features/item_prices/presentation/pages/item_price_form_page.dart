@@ -8,6 +8,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/domain/entities/item_uom_row.dart';
 import '../../../items/domain/utils/item_uom_support.dart';
@@ -405,9 +406,10 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
       return;
     }
 
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final double? rate = double.tryParse(_rateController.text.trim());
     if (rate == null || rate < 0) {
-      context.showAppError('Rate must be a valid positive number.');
+      context.showAppError(l10n.fieldValidNumberMessage(l10n.rateLabel));
       return;
     }
 
@@ -457,14 +459,15 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
       return;
     }
 
-    context.showAppSuccess(
-      widget.isEdit ? 'Item price updated.' : 'Item price created.',
-    );
+    context.showAppSuccess(widget.isEdit
+        ? l10n.updatedSuccessfullyMessage(l10n.itemPriceLabel)
+        : l10n.createdSuccessfullyMessage(l10n.itemPriceLabel));
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool isBusy = _loading || _submitting;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
@@ -476,7 +479,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Item Price' : 'Create Item Price',
+          title: widget.isEdit
+              ? l10n.editTitle(l10n.itemPriceLabel)
+              : l10n.createTitle(l10n.itemPriceLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -507,13 +512,13 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                 ),
                               ),
                             ),
-                          const _FieldLabel(label: 'Item Code *'),
+                          _FieldLabel(label: '${l10n.itemCodeLabel} *'),
                           if (widget.isEdit)
                             AppHoverClearTextFormField(
                               controller: _itemCodeController,
                               readOnly: true,
-                              decoration: const InputDecoration(
-                                hintText: 'Item code',
+                              decoration: InputDecoration(
+                                hintText: l10n.itemCodeLabel,
                               ),
                             )
                           else
@@ -522,7 +527,7 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                 'item-${_selectedItemCode ?? ''}-${_itemOptions.length}',
                               ),
                               value: _selectedItemCode,
-                              hintText: 'Select item',
+                              hintText: l10n.selectItemLabel,
                               search: _searchItemEntries,
                               entries: _itemOptions
                                   .map(
@@ -580,35 +585,39 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                     },
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Item code is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.itemCodeLabel,
+                                  );
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Name *'),
+                          _FieldLabel(label: '${l10n.itemNameLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _nameController,
                             readOnly: true,
-                            decoration: const InputDecoration(
-                              hintText: 'Read from item',
+                            decoration: InputDecoration(
+                              hintText: l10n.readFromItemHintLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Name is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.itemNameLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'UOM *'),
+                          _FieldLabel(label: '${l10n.uomLabel} *'),
                           if (_uomOptions.isNotEmpty)
                             AppSearchableValueField(
                               key: ValueKey<String>(
                                 'uom-${_selectedUom ?? ''}-${_uomOptions.length}',
                               ),
                               value: _selectedUom,
-                              hintText: 'UOM',
+                              hintText: l10n.uomLabel,
                               entries: _uomOptions
                                   .map(
                                     (String value) => AppMenuEntry(
@@ -628,7 +637,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                     },
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'UOM is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.uomLabel,
+                                  );
                                 }
                                 return null;
                               },
@@ -636,25 +647,27 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _uomController,
-                              decoration: const InputDecoration(
-                                hintText: 'UOM',
+                              decoration: InputDecoration(
+                                hintText: l10n.uomLabel,
                               ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'UOM is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.uomLabel,
+                                  );
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Price List *'),
+                          _FieldLabel(label: '${l10n.priceListLabel} *'),
                           if (_priceListOptions.isNotEmpty)
                             AppSearchableValueField(
                               key: ValueKey<String>(
                                 'price-list-${_selectedPriceList ?? ''}-${_priceListOptions.length}',
                               ),
                               value: _selectedPriceList,
-                              hintText: 'Price List',
+                              hintText: l10n.priceListLabel,
                               entries: _priceListOptions
                                   .map(
                                     (String value) => AppMenuEntry(
@@ -674,7 +687,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                     },
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Price list is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.priceListLabel,
+                                  );
                                 }
                                 return null;
                               },
@@ -682,25 +697,27 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _priceListController,
-                              decoration: const InputDecoration(
-                                hintText: 'Price List',
+                              decoration: InputDecoration(
+                                hintText: l10n.priceListLabel,
                               ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Price list is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.priceListLabel,
+                                  );
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Currency *'),
+                          _FieldLabel(label: '${l10n.currencyLabel} *'),
                           if (_currencyOptions.isNotEmpty)
                             AppSearchableValueField(
                               key: ValueKey<String>(
                                 'currency-${_selectedCurrency ?? ''}-${_currencyOptions.length}',
                               ),
                               value: _selectedCurrency,
-                              hintText: 'Currency',
+                              hintText: l10n.currencyLabel,
                               entries: _currencyOptions
                                   .map(
                                     (String value) => AppMenuEntry(
@@ -720,7 +737,9 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                                     },
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Currency is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.currencyLabel,
+                                  );
                                 }
                                 return null;
                               },
@@ -728,18 +747,20 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _currencyController,
-                              decoration: const InputDecoration(
-                                hintText: 'Currency',
+                              decoration: InputDecoration(
+                                hintText: l10n.currencyLabel,
                               ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Currency is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.currencyLabel,
+                                  );
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Valid From *'),
+                          _FieldLabel(label: '${l10n.validFromLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _validFromController,
                             readOnly: true,
@@ -753,17 +774,21 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                             validator: (String? value) {
                               final String text = (value ?? '').trim();
                               if (text.isEmpty) {
-                                return 'Valid From is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.validFromLabel,
+                                );
                               }
                               if (AppDateFormat.parseFlexibleDate(text) ==
                                   null) {
-                                return 'Valid From must be a valid date';
+                                return l10n.fieldValidDateMessage(
+                                  l10n.validFromLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Rate *'),
+                          _FieldLabel(label: '${l10n.rateLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _rateController,
                             keyboardType: const TextInputType.numberWithOptions(
@@ -772,11 +797,15 @@ class _ItemPriceFormPageState extends ConsumerState<ItemPriceFormPage> {
                             validator: (String? value) {
                               final String text = (value ?? '').trim();
                               if (text.isEmpty) {
-                                return 'Rate is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.rateLabel,
+                                );
                               }
                               final double? parsed = double.tryParse(text);
                               if (parsed == null || parsed < 0) {
-                                return 'Rate must be a valid number';
+                                return l10n.fieldValidNumberMessage(
+                                  l10n.rateLabel,
+                                );
                               }
                               return null;
                             },

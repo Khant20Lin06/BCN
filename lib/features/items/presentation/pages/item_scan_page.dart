@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../../l10n/app_localizations.dart';
+
 class ItemScanPage extends StatefulWidget {
   const ItemScanPage({super.key});
 
@@ -98,11 +100,12 @@ class _ItemScanPageState extends State<ItemScanPage>
   }
 
   String _errorMessageFor(MobileScannerException error) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     switch (error.errorCode) {
       case MobileScannerErrorCode.permissionDenied:
-        return 'Camera permission is required to scan barcodes. Allow camera access and try again.';
+        return l10n.cameraPermissionRequiredToScanBarcodesMessage;
       case MobileScannerErrorCode.unsupported:
-        return 'This device does not support barcode scanning.';
+        return l10n.deviceDoesNotSupportBarcodeScanningMessage;
       case MobileScannerErrorCode.controllerAlreadyInitialized:
       case MobileScannerErrorCode.controllerDisposed:
       case MobileScannerErrorCode.controllerUninitialized:
@@ -111,7 +114,7 @@ class _ItemScanPageState extends State<ItemScanPage>
         if (details.isNotEmpty) {
           return details;
         }
-        return 'Unable to start the barcode scanner right now. Please try again.';
+        return l10n.unableToStartBarcodeScannerMessage;
     }
   }
 
@@ -119,6 +122,7 @@ class _ItemScanPageState extends State<ItemScanPage>
     BuildContext context,
     MobileScannerException error,
   ) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final bool canOpenSettings =
         error.errorCode == MobileScannerErrorCode.permissionDenied;
@@ -140,7 +144,7 @@ class _ItemScanPageState extends State<ItemScanPage>
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Barcode scanner unavailable',
+                  l10n.barcodeScannerUnavailableTitle,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: Colors.white,
@@ -160,7 +164,7 @@ class _ItemScanPageState extends State<ItemScanPage>
                 FilledButton.icon(
                   onPressed: _restartScanner,
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Try Again'),
+                  label: Text(l10n.tryAgainLabel),
                 ),
                 if (canOpenSettings) ...<Widget>[
                   const SizedBox(height: 10),
@@ -169,7 +173,7 @@ class _ItemScanPageState extends State<ItemScanPage>
                       unawaited(openAppSettings());
                     },
                     icon: const Icon(Icons.settings_rounded),
-                    label: const Text('Open Settings'),
+                    label: Text(l10n.openSettingsLabel),
                   ),
                 ],
               ],
@@ -181,17 +185,18 @@ class _ItemScanPageState extends State<ItemScanPage>
   }
 
   Widget _buildPlaceholder() {
-    return const ColoredBox(
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    return ColoredBox(
       color: Colors.black,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            CircularProgressIndicator(),
-            SizedBox(height: 14),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 14),
             Text(
-              'Starting camera...',
-              style: TextStyle(color: Colors.white),
+              l10n.startingCameraLabel,
+              style: const TextStyle(color: Colors.white),
             ),
           ],
         ),
@@ -201,8 +206,9 @@ class _ItemScanPageState extends State<ItemScanPage>
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan Barcode / QR')),
+      appBar: AppBar(title: Text(l10n.scanBarcodeQrTitle)),
       body: Stack(
         children: <Widget>[
           Positioned.fill(
@@ -227,28 +233,28 @@ class _ItemScanPageState extends State<ItemScanPage>
               width: double.infinity,
               color: Colors.black.withValues(alpha: 0.45),
               padding: const EdgeInsets.all(16),
-              child: const Text(
-                'Point camera at barcode or QR code',
+              child: Text(
+                l10n.pointCameraAtBarcodeOrQrMessage,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white),
+                style: const TextStyle(color: Colors.white),
               ),
             ),
           ),
           if (_starting)
-            const Positioned(
+            Positioned(
               top: 16,
               right: 16,
               child: DecoratedBox(
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: Colors.black54,
                   borderRadius: BorderRadius.all(Radius.circular(999)),
                 ),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      SizedBox(
+                      const SizedBox(
                         width: 14,
                         height: 14,
                         child: CircularProgressIndicator(
@@ -256,10 +262,10 @@ class _ItemScanPageState extends State<ItemScanPage>
                           color: Colors.white,
                         ),
                       ),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Text(
-                        'Preparing scanner...',
-                        style: TextStyle(color: Colors.white),
+                        l10n.preparingScannerLabel,
+                        style: const TextStyle(color: Colors.white),
                       ),
                     ],
                   ),

@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/sales_invoices_controller.dart';
 
@@ -54,6 +56,7 @@ class _SalesInvoicePaymentSheetState
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final EdgeInsets insets = MediaQuery.viewInsetsOf(context);
     final DateTime paymentDate = DateTime.now();
     final String paymentDateDisplay = AppDateFormat.formatDisplayDate(
@@ -87,41 +90,35 @@ class _SalesInvoicePaymentSheetState
               ),
               const SizedBox(height: 14),
               Text(
-                'Process To Payment',
+                l10n.posProcessToPaymentLabel,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 14),
-              _PaymentSummaryRow(label: 'Outstanding', value: displayAmount),
+              _PaymentSummaryRow(label: l10n.outstandingLabel, value: displayAmount),
               const SizedBox(height: 12),
               _ReadOnlyField(
-                label: 'Sales Invoice',
+                label: l10n.salesInvoiceLabel,
                 value: widget.salesInvoice.id,
               ),
               const SizedBox(height: 12),
-              _ReadOnlyField(
-                label: 'Customer',
-                value: widget.salesInvoice.customer,
-              ),
+              _ReadOnlyField(label: l10n.customerLabel, value: widget.salesInvoice.customer),
+              const SizedBox(height: 12),
+              _ReadOnlyField(label: l10n.companyLabel, value: widget.salesInvoice.company),
               const SizedBox(height: 12),
               _ReadOnlyField(
-                label: 'Company',
-                value: widget.salesInvoice.company,
-              ),
-              const SizedBox(height: 12),
-              _ReadOnlyField(
-                label: 'Due Date',
+                label: l10n.dueDateLabel,
                 value: AppDateFormat.formatDisplayDate(
                   widget.salesInvoice.dueDate,
                   fallback: '-',
                 ),
               ),
               const SizedBox(height: 12),
-              _ReadOnlyField(label: 'Payment Date', value: paymentDateDisplay),
+              _ReadOnlyField(label: l10n.paymentDateLabel, value: paymentDateDisplay),
               const SizedBox(height: 12),
               Text(
-                'Pay Method',
+                l10n.posPayMethodLabel,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -145,10 +142,10 @@ class _SalesInvoicePaymentSheetState
                       .toList(growable: false),
                 )
               else if (_loadingPaymentModes)
-                const AppLoadingValueField(label: 'Loading payment methods...')
+                AppLoadingValueField(label: l10n.loadingPaymentMethodsLabel)
               else
                 Text(
-                  'No payment methods available.',
+                  l10n.noPaymentMethodsAvailableLabel,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -156,11 +153,11 @@ class _SalesInvoicePaymentSheetState
               const SizedBox(height: 12),
               AppSearchableMenuField(
                 controller: _cashBankAccountController,
-                hintText: 'Search cash/bank account',
+                hintText: l10n.searchCashBankAccountHint,
                 options: _cashBankAccountOptions,
                 validator: (String? value) {
                   if ((value ?? '').trim().isEmpty) {
-                    return 'Cash/Bank Account is required';
+                    return l10n.cashBankAccountRequiredMessage;
                   }
                   return null;
                 },
@@ -171,12 +168,12 @@ class _SalesInvoicePaymentSheetState
               if (_loadingCashBankAccounts &&
                   _cashBankAccountOptions.isEmpty) ...<Widget>[
                 const SizedBox(height: 10),
-                const AppLoadingValueField(
-                  label: 'Loading cash/bank accounts...',
+                AppLoadingValueField(
+                  label: l10n.loadingCashBankAccountsLabel,
                 ),
               ],
               const SizedBox(height: 12),
-              _ReadOnlyField(label: 'Paid Amount', value: displayAmount),
+              _ReadOnlyField(label: l10n.paidAmountLabel, value: displayAmount),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -194,7 +191,7 @@ class _SalesInvoicePaymentSheetState
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2.2),
                         )
-                      : const Text('Confirm Payment'),
+                      : Text(l10n.confirmPaymentLabel),
                 ),
               ),
             ],
@@ -324,15 +321,18 @@ class _SalesInvoicePaymentSheetState
   }
 
   Future<void> _submit() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (_submitting) {
       return;
     }
     if (!widget.salesInvoice.canPayNow) {
-      context.showAppError('This sales invoice is not available for payment.');
+      context.showAppError(l10n.salesInvoiceUnavailableForPaymentMessage);
       return;
     }
     if (_selectedPayMethod.trim().isEmpty) {
-      context.showAppError('Select a pay method before confirming payment.');
+      context.showAppError(
+        l10n.posSelectPayMethodBeforeConfirmingPaymentMessage,
+      );
       return;
     }
     if (!_formKey.currentState!.validate()) {
@@ -356,19 +356,62 @@ class _SalesInvoicePaymentSheetState
 
     if (!result.isSuccess) {
       context.showAppFailure(
-        result.failure ??
-            const ValidationFailure(message: 'Unable to record payment.'),
+        result.failure != null
+            ? _localizedFailure(result.failure!, l10n)
+            : ValidationFailure(
+                message: l10n.salesInvoiceUnableToRecordPaymentMessage,
+              ),
       );
       return;
     }
 
-    final String successMessage = result.message.trim().isNotEmpty
-        ? result.message.trim()
-        : result.paymentEntryId.trim().isNotEmpty
-        ? 'Payment ${result.paymentEntryId.trim()} recorded successfully.'
-        : 'Payment recorded successfully.';
+    final String successMessage = _localizedSuccessMessage(result, l10n);
     context.showAppSuccess(successMessage);
     Navigator.of(context).pop(true);
+  }
+
+  Failure _localizedFailure(Failure failure, AppLocalizations l10n) {
+    final String message = failure.message.trim();
+    final String? localizedMessage = switch (message) {
+      'Sales Invoice is required.' => l10n.salesInvoiceRequiredMessage,
+      'Payment date is required.' => l10n.paymentDateRequiredMessage,
+      'Mode of Payment is required.' => l10n.modeOfPaymentRequiredMessage,
+      'Cash/Bank Account is required.' => l10n.cashBankAccountRequiredMessage,
+      'Paid amount must be greater than zero.' =>
+        l10n.paidAmountMustBeGreaterThanZeroMessage,
+      'ERPNext created Payment Entry without returning a document name.' =>
+        l10n.paymentEntryMissingDocumentNameMessage,
+      'ERPNext created the Payment Entry but it did not reach Submitted status.' =>
+        l10n.paymentEntryDidNotReachSubmittedMessage,
+      'ERPNext could not record payment for this Sales Invoice. Please review the payment method, cash/bank account, and receivable setup.' =>
+        l10n.salesInvoicePaymentFallbackFailureMessage,
+      'ERPNext rejected Sales Invoice. Please check currency, item price/rate, POS payment details, receivable account, and tax/company setup.' =>
+        l10n.salesInvoicePaymentRejectedMessage,
+      _ => null,
+    };
+    return localizedMessage == null
+        ? failure
+        : copyFailureWithMessage(failure, localizedMessage);
+  }
+
+  String _localizedSuccessMessage(
+    SalesInvoicePaymentResult result,
+    AppLocalizations l10n,
+  ) {
+    final String paymentEntryId = result.paymentEntryId.trim();
+    if (paymentEntryId.isNotEmpty) {
+      return l10n.salesInvoicePaymentEntryRecordedSuccessfullyMessage(
+        paymentEntryId,
+      );
+    }
+    final String message = result.message.trim();
+    if (message == 'Payment recorded successfully.' ||
+        RegExp(r'^Payment\s+\S+\s+recorded successfully\.$').hasMatch(message)) {
+      return l10n.salesInvoicePaymentRecordedSuccessfullyMessage;
+    }
+    return message.isNotEmpty
+        ? message
+        : l10n.salesInvoicePaymentRecordedSuccessfullyMessage;
   }
 
   IconData _payMethodIcon(String value) {

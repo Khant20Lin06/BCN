@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/warehouse_entity.dart';
@@ -37,6 +38,7 @@ class _WarehouseListPageState extends ConsumerState<WarehouseListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final WarehousesState state = ref.watch(warehousesControllerProvider);
     final WarehousesController controller = ref.read(
       warehousesControllerProvider.notifier,
@@ -74,9 +76,9 @@ class _WarehouseListPageState extends ConsumerState<WarehouseListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Warehouses',
+                  l10n.warehousesLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -84,7 +86,7 @@ class _WarehouseListPageState extends ConsumerState<WarehouseListPage> {
                 FilledButton.icon(
                   onPressed: () => context.push('/warehouses/new'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -94,7 +96,7 @@ class _WarehouseListPageState extends ConsumerState<WarehouseListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
-            hintText: 'Search by warehouse name, company, or parent...',
+            hintText: l10n.searchWarehousesHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -127,19 +129,21 @@ class _WarehouseListPageState extends ConsumerState<WarehouseListPage> {
     }
 
     if (state.status == WarehousesStatus.error && state.warehouses.isEmpty) {
+      final String message =
+          state.errorMessage ?? AppLocalizations.of(context)!.failedToLoadWarehousesMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load warehouses',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load warehouses'),
+                Text(message),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadWarehouses,
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context)!.retryLabel),
                 ),
               ],
             ),
@@ -150,8 +154,8 @@ class _WarehouseListPageState extends ConsumerState<WarehouseListPage> {
 
     if (state.warehouses.isEmpty) {
       final String message = state.hasActiveFilters
-          ? 'No warehouses match the current search.'
-          : 'No warehouses found. Tap Add to create your first warehouse.';
+          ? AppLocalizations.of(context)!.noWarehousesMatchSearchMessage
+          : AppLocalizations.of(context)!.noWarehousesFoundMessage;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -250,20 +254,21 @@ class _WarehouseListPageState extends ConsumerState<WarehouseListPage> {
     BuildContext context,
     WarehouseEntity warehouse,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Warehouse'),
-          content: Text('Delete ${warehouse.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.warehouseLabel)),
+          content: Text(l10n.deleteConfirmationMessage(warehouse.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -282,7 +287,9 @@ class _WarehouseListPageState extends ConsumerState<WarehouseListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Warehouse deleted.');
+      context.showAppSuccess(
+        l10n.deletedSuccessfullyMessage(l10n.warehouseLabel),
+      );
     } else {
       context.showAppFailure(failure);
     }
@@ -294,6 +301,7 @@ class _WarehouseTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -309,10 +317,10 @@ class _WarehouseTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 4, child: Text('Warehouse', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Company', style: headerStyle)),
-          Expanded(flex: 2, child: Text('Type', style: headerStyle)),
-          Expanded(flex: 2, child: Text('Status', style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.warehouseLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.companyLabel, style: headerStyle)),
+          Expanded(flex: 2, child: Text(l10n.typeLabel, style: headerStyle)),
+          Expanded(flex: 2, child: Text(l10n.statusLabel, style: headerStyle)),
           const SizedBox(width: 32),
         ],
       ),
@@ -339,6 +347,7 @@ class _WarehouseListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle titleStyle = theme.textTheme.titleSmall!.copyWith(
       fontWeight: FontWeight.w800,
@@ -397,7 +406,7 @@ class _WarehouseListRow extends StatelessWidget {
                     ? '-'
                     : warehouse.company.trim(),
                 secondary: warehouse.parentWarehouse.trim().isEmpty
-                    ? 'No parent'
+                    ? l10n.noParentLabel
                     : warehouse.parentWarehouse.trim(),
                 valueStyle: valueStyle,
                 secondaryStyle: secondaryStyle,
@@ -407,7 +416,9 @@ class _WarehouseListRow extends StatelessWidget {
               flex: 2,
               child: _InfoCell(
                 primary: warehouse.typeLabel,
-                secondary: warehouse.isGroup ? 'Container' : 'Stock entry',
+                secondary: warehouse.isGroup
+                    ? l10n.containerLabel
+                    : l10n.stockEntryLabel,
                 valueStyle: valueStyle,
                 secondaryStyle: secondaryStyle,
               ),
@@ -490,20 +501,17 @@ class _WarehouseActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)));
     }
     if (canWrite) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)));
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 

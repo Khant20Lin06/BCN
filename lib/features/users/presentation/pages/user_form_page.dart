@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/users_controller.dart';
 
@@ -200,16 +201,20 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
       return;
     }
 
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     context.showAppSuccess(
       widget.isEdit
-          ? (widget.isProfileMode ? 'Profile updated.' : 'User updated.')
-          : 'User created.',
+          ? (widget.isProfileMode
+                ? l10n.profileUpdatedMessage
+                : l10n.updatedSuccessfullyMessage(l10n.userLabel))
+          : l10n.createdSuccessfullyMessage(l10n.userLabel),
     );
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool isBusy = _loading || _submitting || _uploadingImage;
     final bool canSubmit =
@@ -224,8 +229,10 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
       children: <Widget>[
         AppFormHeader(
           title: widget.isEdit
-              ? (widget.isProfileMode ? 'Edit Profile' : 'Edit User')
-              : 'Create User',
+              ? (widget.isProfileMode
+                    ? l10n.editTitle(l10n.profileLabel)
+                    : l10n.editTitle(l10n.userLabel))
+              : l10n.createTitle(l10n.userLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -267,63 +274,65 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
                             onRemove: isBusy ? null : _onRemoveImage,
                           ),
                           const SizedBox(height: 14),
-                          _FieldLabel(label: 'Email *'),
+                          _FieldLabel(label: '${l10n.emailLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                              hintText: 'user@example.com',
+                            decoration: InputDecoration(
+                              hintText: l10n.emailLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Email is required';
+                                return l10n.fieldRequiredMessage(l10n.emailLabel);
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          _FieldLabel(label: 'First Name *'),
+                          _FieldLabel(label: '${l10n.firstNameLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _firstNameController,
-                            decoration: const InputDecoration(
-                              hintText: 'First name',
+                            decoration: InputDecoration(
+                              hintText: l10n.firstNameLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'First name is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.firstNameLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          _FieldLabel(label: 'Last Name'),
+                          _FieldLabel(label: l10n.lastNameLabel),
                           AppHoverClearTextFormField(
                             controller: _lastNameController,
-                            decoration: const InputDecoration(
-                              hintText: 'Last name',
+                            decoration: InputDecoration(
+                              hintText: l10n.lastNameLabel,
                             ),
                           ),
                           const SizedBox(height: 14),
-                          _FieldLabel(label: 'Username'),
+                          _FieldLabel(label: l10n.usernameLabel),
                           AppHoverClearTextFormField(
                             controller: _usernameController,
-                            decoration: const InputDecoration(
-                              hintText: 'Optional username',
+                            decoration: InputDecoration(
+                              hintText: l10n.optionalUsernameHint,
                             ),
                           ),
                           const SizedBox(height: 14),
                           _FieldLabel(
                             label: widget.isEdit
-                                ? 'New Password (optional)'
-                                : 'Password (optional)',
+                                ? l10n.newPasswordOptionalLabel
+                                : l10n.passwordOptionalLabel,
                           ),
                           AppHoverClearTextFormField(
                             controller: _passwordController,
                             obscureText: _obscurePassword,
                             decoration: InputDecoration(
                               hintText: widget.isEdit
-                                  ? 'Leave blank to keep current password'
-                                  : 'Set initial password',
+                                  ? l10n.leaveBlankToKeepCurrentPasswordHint
+                                  : l10n.setInitialPasswordHint,
                               suffixIcon: IconButton(
                                 onPressed: () {
                                   setState(() {
@@ -340,9 +349,8 @@ class _UserFormPageState extends ConsumerState<UserFormPage> {
                           ),
                           const SizedBox(height: 16),
                           AppFormSwitchTile(
-                            title: 'Enabled',
-                            subtitle:
-                                'Turn this off if the user account should not be active.',
+                            title: l10n.enabledLabel,
+                            subtitle: l10n.turnOffIfUserInactiveHint,
                             value: _enabled,
                             onChanged: (bool value) {
                               setState(() {
@@ -376,6 +384,7 @@ class _ImageSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
 
     Widget preview = Container(
@@ -427,7 +436,7 @@ class _ImageSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const AppFieldLabel(label: 'Profile Image'),
+        AppFieldLabel(label: l10n.profileImageLabel),
         const SizedBox(height: 8),
         Row(
           children: <Widget>[
@@ -441,12 +450,12 @@ class _ImageSection extends StatelessWidget {
                   FilledButton.tonalIcon(
                     onPressed: onPick,
                     icon: const Icon(Icons.upload_file_rounded),
-                    label: const Text('Upload'),
+                    label: Text(l10n.uploadLabel),
                   ),
                   OutlinedButton.icon(
                     onPressed: onRemove,
                     icon: const Icon(Icons.delete_outline_rounded),
-                    label: const Text('Remove'),
+                    label: Text(l10n.removeLabel),
                   ),
                 ],
               ),

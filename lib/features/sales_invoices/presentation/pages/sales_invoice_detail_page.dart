@@ -10,6 +10,8 @@ import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../controllers/print_action_coordinator.dart';
@@ -85,6 +87,7 @@ class _SalesInvoiceDetailPageState
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canCreate = AppPermissionResolver.can(
       session,
@@ -147,7 +150,7 @@ class _SalesInvoiceDetailPageState
                   onPressed: () => ref.invalidate(
                     salesInvoiceDetailProvider(widget.salesInvoiceId),
                   ),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -170,7 +173,7 @@ class _SalesInvoiceDetailPageState
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Sales Invoice Detail',
+                      l10n.salesInvoiceDetailTitle,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -186,7 +189,7 @@ class _SalesInvoiceDetailPageState
                           invoice: invoice,
                         ),
                         icon: const Icon(Icons.print_outlined),
-                        label: const Text('Print'),
+                        label: Text(l10n.printLabel),
                       ),
                     ),
                   if (canWrite && invoice.isDraft)
@@ -202,7 +205,7 @@ class _SalesInvoiceDetailPageState
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -214,10 +217,9 @@ class _SalesInvoiceDetailPageState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     if (invoice.items.isNotEmpty) ...<Widget>[
-                      const _SectionLabel(
-                        title: 'Items',
-                        subtitle:
-                            'Invoice lines shown with quantity and item price.',
+                      _SectionLabel(
+                        title: l10n.itemsLabel,
+                        subtitle: l10n.salesInvoiceItemsSectionSubtitle,
                       ),
                       const SizedBox(height: 12),
                       ...invoice.items.map(
@@ -226,67 +228,66 @@ class _SalesInvoiceDetailPageState
                       ),
                     ],
                     const SizedBox(height: 18),
-                    const _SectionLabel(
-                      title: 'Commercial Details',
-                      subtitle:
-                          'Core invoice information used for sales and settlement.',
+                    _SectionLabel(
+                      title: l10n.commercialDetailsLabel,
+                      subtitle: l10n.salesInvoiceCommercialDetailsSubtitle,
                     ),
                     const SizedBox(height: 12),
-                    _ReadOnlyField(label: 'Name', value: invoice.id),
+                    _ReadOnlyField(label: l10n.nameLabel, value: invoice.id),
                     const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Customer', value: invoice.customer),
+                    _ReadOnlyField(label: l10n.customerLabel, value: invoice.customer),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Posting Date',
+                      label: l10n.postingDateLabel,
                       value: _formatDate(invoice.postingDate),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Due Date',
+                      label: l10n.dueDateLabel,
                       value: _formatDate(invoice.dueDate),
                     ),
                     const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Currency', value: invoice.currency),
+                    _ReadOnlyField(label: l10n.currencyLabel, value: invoice.currency),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Price List',
+                      label: l10n.priceListLabel,
                       value: invoice.priceList,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Source Warehouse',
+                      label: l10n.sourceWarehouseLabel,
                       value: invoice.sourceWarehouse,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Include POS Payment',
-                      value: invoice.isPos ? 'Yes' : 'No',
+                      label: l10n.includePosPaymentLabel,
+                      value: invoice.isPos ? l10n.yesLabel : l10n.noLabel,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Mode of Payment',
+                      label: l10n.modeOfPaymentLabel,
                       value: invoice.paymentMode,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Cash/Bank Account',
+                      label: l10n.cashBankAccountLabel,
                       value: invoice.cashBankAccount,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Return (Credit Note)',
-                      value: invoice.isReturn ? 'Yes' : 'No',
+                      label: l10n.returnCreditNoteLabel,
+                      value: invoice.isReturn ? l10n.yesLabel : l10n.noLabel,
                     ),
                     if (invoice.returnAgainst.trim().isNotEmpty) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Return Against',
+                        label: l10n.returnAgainstLabel,
                         value: invoice.returnAgainst,
                       ),
                     ],
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Payment Amount',
+                      label: l10n.paymentAmountLabel,
                       value: invoice.paymentAmount == null
                           ? '-'
                           : NumberDisplay.amount(invoice.paymentAmount),
@@ -294,7 +295,7 @@ class _SalesInvoiceDetailPageState
                     if (invoice.resolvedOutstandingAmount > 0) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Outstanding Amount',
+                        label: l10n.outstandingAmountLabel,
                         value:
                             '${invoice.currency.trim().isEmpty ? '' : '${invoice.currency} '}${NumberDisplay.amount(invoice.resolvedOutstandingAmount)}',
                       ),
@@ -302,24 +303,23 @@ class _SalesInvoiceDetailPageState
                     if (invoice.amendedFrom.trim().isNotEmpty) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Amended From',
+                        label: l10n.amendedFromLabel,
                         value: invoice.amendedFrom,
                       ),
                     ],
                     const SizedBox(height: 18),
-                    const _SectionLabel(
-                      title: 'Audit Trail',
-                      subtitle:
-                          'Creation and last modified timestamps from ERPNext.',
+                    _SectionLabel(
+                      title: l10n.auditTrailLabel,
+                      subtitle: l10n.salesInvoiceAuditTrailSubtitle,
                     ),
                     const SizedBox(height: 12),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDateTime(invoice.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDateTime(invoice.modified),
                     ),
                     const SizedBox(height: 20),
@@ -330,10 +330,10 @@ class _SalesInvoiceDetailPageState
                           onPressed: () => showSalesInvoicePrintActions(
                             context,
                             ref,
-                            invoice: invoice,
-                          ),
-                          icon: const Icon(Icons.print_outlined),
-                          label: const Text('Print Sales Invoice'),
+                          invoice: invoice,
+                        ),
+                        icon: const Icon(Icons.print_outlined),
+                          label: Text(l10n.salesInvoicePrintActionLabel),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -345,7 +345,7 @@ class _SalesInvoiceDetailPageState
                           onPressed: () =>
                               _confirmSubmit(context, ref, invoice),
                           icon: const Icon(Icons.check_circle_outline_rounded),
-                          label: const Text('Submit Sales Invoice'),
+                          label: Text(l10n.salesInvoiceSubmitActionLabel),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -357,7 +357,7 @@ class _SalesInvoiceDetailPageState
                           onPressed: () =>
                               _confirmCancel(context, ref, invoice),
                           icon: const Icon(Icons.undo_rounded),
-                          label: const Text('Cancel Sales Invoice'),
+                          label: Text(l10n.salesInvoiceCancelActionLabel),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -369,7 +369,7 @@ class _SalesInvoiceDetailPageState
                           onPressed: () =>
                               _openPaymentSheet(context, ref, invoice),
                           icon: const Icon(Icons.payments_outlined),
-                          label: const Text('Payment'),
+                          label: Text(l10n.paymentLabel),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -387,7 +387,7 @@ class _SalesInvoiceDetailPageState
                             },
                           ),
                           icon: const Icon(Icons.assignment_return_rounded),
-                          label: const Text('Create Return Invoice'),
+                          label: Text(l10n.salesInvoiceCreateReturnActionLabel),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -405,7 +405,7 @@ class _SalesInvoiceDetailPageState
                             },
                           ),
                           icon: const Icon(Icons.copy_all_outlined),
-                          label: const Text('Amend Sales Invoice'),
+                          label: Text(l10n.salesInvoiceAmendActionLabel),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -417,7 +417,7 @@ class _SalesInvoiceDetailPageState
                           onPressed: () =>
                               _confirmDelete(context, ref, invoice),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Sales Invoice'),
+                          label: Text(l10n.salesInvoiceDeleteActionLabel),
                         ),
                       ),
                   ],
@@ -435,10 +435,9 @@ class _SalesInvoiceDetailPageState
     WidgetRef ref,
     SalesInvoiceEntity invoice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!invoice.canDeleteDirectly) {
-      context.showAppError(
-        'Submitted sales invoices must be cancelled before deletion.',
-      );
+      context.showAppError(l10n.salesInvoiceDeleteRequiresCancelMessage);
       return;
     }
 
@@ -446,16 +445,16 @@ class _SalesInvoiceDetailPageState
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Sales Invoice'),
-          content: Text('Delete ${invoice.id}?'),
+          title: Text(l10n.salesInvoiceDeleteActionLabel),
+          content: Text(l10n.salesInvoiceDeleteConfirmationMessage(invoice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -474,9 +473,9 @@ class _SalesInvoiceDetailPageState
     }
 
     if (failure == null) {
-      context.showAppSuccess('Sales invoice deleted.');
+      context.showAppSuccess(l10n.salesInvoiceDeletedSuccessfullyMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedSalesInvoiceFailure(failure));
     }
 
     if (failure == null && context.mounted) {
@@ -489,6 +488,7 @@ class _SalesInvoiceDetailPageState
     WidgetRef ref,
     SalesInvoiceEntity invoice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!invoice.isDraft) {
       return;
     }
@@ -497,16 +497,16 @@ class _SalesInvoiceDetailPageState
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Submit Sales Invoice'),
-          content: Text('Submit ${invoice.id}?'),
+          title: Text(l10n.salesInvoiceSubmitActionLabel),
+          content: Text(l10n.salesInvoiceSubmitConfirmationMessage(invoice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Submit'),
+              child: Text(l10n.submitLabel),
             ),
           ],
         );
@@ -526,9 +526,9 @@ class _SalesInvoiceDetailPageState
 
     if (failure == null) {
       ref.invalidate(salesInvoiceDetailProvider(invoice.id));
-      context.showAppSuccess('Sales invoice submitted.');
+      context.showAppSuccess(l10n.salesInvoiceSubmittedSuccessfullyMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedSalesInvoiceFailure(failure));
     }
   }
 
@@ -537,6 +537,7 @@ class _SalesInvoiceDetailPageState
     WidgetRef ref,
     SalesInvoiceEntity invoice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!invoice.isSubmitted) {
       return;
     }
@@ -545,16 +546,16 @@ class _SalesInvoiceDetailPageState
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Cancel Sales Invoice'),
-          content: Text('Cancel ${invoice.id}?'),
+          title: Text(l10n.salesInvoiceCancelActionLabel),
+          content: Text(l10n.salesInvoiceCancelConfirmationMessage(invoice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Keep Submitted'),
+              child: Text(l10n.keepSubmittedLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Cancel Invoice'),
+              child: Text(l10n.cancelInvoiceLabel),
             ),
           ],
         );
@@ -574,11 +575,9 @@ class _SalesInvoiceDetailPageState
 
     if (failure == null) {
       ref.invalidate(salesInvoiceDetailProvider(invoice.id));
-      context.showAppSuccess(
-        'Sales invoice cancelled. You can amend or delete it now.',
-      );
+      context.showAppSuccess(l10n.salesInvoiceCancelledSuccessfullyMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedSalesInvoiceFailure(failure));
     }
   }
 
@@ -668,6 +667,7 @@ class _SalesInvoiceLineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String batchNo = line.batchNo.trim();
     final String serialNo = line.serialNo.trim();
     final String expiryDate = line.expiryDate == null
@@ -708,7 +708,7 @@ class _SalesInvoiceLineCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Qty ${NumberDisplay.decimal(line.qty)}',
+                            '${l10n.qtyLabel} ${NumberDisplay.decimal(line.qty)}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
@@ -742,7 +742,7 @@ class _SalesInvoiceLineCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   if (uom.isNotEmpty)
                     Text(
-                      'UOM $uom',
+                      '${l10n.uomLabel} $uom',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -750,7 +750,7 @@ class _SalesInvoiceLineCard extends StatelessWidget {
                     ),
                   if (batchNo.isNotEmpty)
                     Text(
-                      'Batch No $batchNo',
+                      '${l10n.batchLabel} $batchNo',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -758,7 +758,7 @@ class _SalesInvoiceLineCard extends StatelessWidget {
                     ),
                   if (serialNo.isNotEmpty)
                     Text(
-                      'Serial No $serialNo',
+                      '${l10n.serialLabel} $serialNo',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -766,7 +766,7 @@ class _SalesInvoiceLineCard extends StatelessWidget {
                     ),
                   if (expiryDate.isNotEmpty)
                     Text(
-                      'Expiry Date $expiryDate',
+                      '${l10n.expiryDateLabel} $expiryDate',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/customer_entity.dart';
@@ -72,6 +73,7 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final CustomersState state = ref.watch(customersControllerProvider);
     final CustomersController controller = ref.read(
       customersControllerProvider.notifier,
@@ -109,9 +111,9 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Customers',
+                  l10n.customersLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -119,7 +121,7 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
                 FilledButton.icon(
                   onPressed: () => context.push('/customers/new'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -131,7 +133,7 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
             onChanged: (String value) {
               controller.onSearchChanged(value);
             },
-            hintText: 'Enter customer name, code, group...',
+            hintText: l10n.searchCustomersHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -164,19 +166,21 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
     }
 
     if (state.status == CustomersStatus.error && state.customers.isEmpty) {
+      final String message =
+          state.errorMessage ?? AppLocalizations.of(context)!.failedToLoadCustomersMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load customers',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load customers'),
+                Text(message),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadCustomers,
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context)!.retryLabel),
                 ),
               ],
             ),
@@ -186,12 +190,10 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
     }
 
     if (state.customers.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'No customers found. Tap Add to create your first customer.',
-          ),
+          padding: const EdgeInsets.all(24),
+          child: Text(AppLocalizations.of(context)!.noCustomersFoundMessage),
         ),
       );
     }
@@ -294,20 +296,21 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
     BuildContext context,
     CustomerEntity customer,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Customer'),
-          content: Text('Delete ${customer.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.customerLabel)),
+          content: Text(l10n.deleteConfirmationMessage(customer.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -326,7 +329,7 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Customer deleted.');
+      context.showAppSuccess(l10n.deletedSuccessfullyMessage(l10n.customerLabel));
     } else {
       context.showAppFailure(failure);
     }
@@ -338,6 +341,7 @@ class _CustomerTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -353,9 +357,9 @@ class _CustomerTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 5, child: Text('Customer', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Group', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Territory', style: headerStyle)),
+          Expanded(flex: 5, child: Text(l10n.customerLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.groupLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.territoryLabel, style: headerStyle)),
           const SizedBox(width: 32),
         ],
       ),
@@ -561,20 +565,17 @@ class _CustomerActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)));
     }
     if (canWrite) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)));
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 

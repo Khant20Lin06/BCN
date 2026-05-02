@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../domain/entities/stock_balance_entity.dart';
@@ -215,9 +216,10 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
       return;
     }
 
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final double? actualQty = double.tryParse(_actualQtyController.text.trim());
     if (actualQty == null) {
-      context.showAppError('Actual Qty must be a valid number.');
+      context.showAppError(l10n.actualQtyValidNumberMessage);
       return;
     }
 
@@ -225,7 +227,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
       _valuationRateController.text.trim(),
     );
     if (valuationRate == null || valuationRate <= 0) {
-      context.showAppError('Valuation Rate must be greater than 0.');
+      context.showAppError(l10n.valuationRateGreaterThanZeroMessage);
       return;
     }
 
@@ -269,13 +271,16 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
     }
 
     context.showAppSuccess(
-      widget.isEdit ? 'Stock balance updated.' : 'Stock balance created.',
+      widget.isEdit
+          ? l10n.stockBalanceUpdatedMessage
+          : l10n.stockBalanceCreatedMessage,
     );
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool isBusy = _loading || _submitting;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
@@ -287,7 +292,9 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Stock Balance' : 'Create Stock Balance',
+          title: widget.isEdit
+              ? l10n.editTitle(l10n.stockBalanceLabel)
+              : l10n.createTitle(l10n.stockBalanceLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -318,13 +325,13 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                                 ),
                               ),
                             ),
-                          const _FieldLabel(label: 'Item Code *'),
+                          _FieldLabel(label: '${l10n.itemCodeLabel} *'),
                           if (widget.isEdit)
                             AppHoverClearTextFormField(
                               controller: _itemCodeController,
                               readOnly: true,
-                              decoration: const InputDecoration(
-                                hintText: 'Item code',
+                              decoration: InputDecoration(
+                                hintText: l10n.itemCodeLabel,
                               ),
                             )
                           else if (_itemOptions.isNotEmpty)
@@ -333,7 +340,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                                 'item-${_selectedItemCode ?? ''}-${_itemOptions.length}',
                               ),
                               value: _selectedItemCode,
-                              hintText: 'Item code',
+                              hintText: l10n.itemCodeLabel,
                               entries: _itemOptions
                                   .map(
                                     (StockItemOption option) => AppMenuEntry(
@@ -375,7 +382,9 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                                     },
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Item code is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.itemCodeLabel,
+                                  );
                                 }
                                 return null;
                               },
@@ -383,33 +392,35 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _itemCodeController,
-                              decoration: const InputDecoration(
-                                hintText: 'Item code',
+                              decoration: InputDecoration(
+                                hintText: l10n.itemCodeLabel,
                               ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Item code is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.itemCodeLabel,
+                                  );
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Item Name'),
+                          _FieldLabel(label: l10n.itemNameLabel),
                           AppHoverClearTextFormField(
                             controller: _itemNameController,
                             readOnly: true,
-                            decoration: const InputDecoration(
-                              hintText: 'Read from Item',
+                            decoration: InputDecoration(
+                              hintText: l10n.readFromItemHintLabel,
                             ),
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Warehouse *'),
+                          _FieldLabel(label: '${l10n.warehouseLabel} *'),
                           if (widget.isEdit)
                             AppHoverClearTextFormField(
                               controller: _warehouseController,
                               readOnly: true,
-                              decoration: const InputDecoration(
-                                hintText: 'Warehouse',
+                              decoration: InputDecoration(
+                                hintText: l10n.warehouseLabel,
                               ),
                             )
                           else if (_warehouseOptions.isNotEmpty)
@@ -418,7 +429,7 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                                 'warehouse-${_selectedWarehouse ?? ''}-${_warehouseOptions.length}',
                               ),
                               value: _selectedWarehouse,
-                              hintText: 'Warehouse',
+                              hintText: l10n.warehouseLabel,
                               entries: _warehouseOptions
                                   .map(
                                     (String value) => AppMenuEntry(
@@ -438,7 +449,9 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                                     },
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Warehouse is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.warehouseLabel,
+                                  );
                                 }
                                 return null;
                               },
@@ -446,18 +459,20 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _warehouseController,
-                              decoration: const InputDecoration(
-                                hintText: 'Warehouse',
+                              decoration: InputDecoration(
+                                hintText: l10n.warehouseLabel,
                               ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Warehouse is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.warehouseLabel,
+                                  );
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Valuation Rate *'),
+                          _FieldLabel(label: '${l10n.valuationRateLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _valuationRateController,
                             keyboardType: const TextInputType.numberWithOptions(
@@ -466,17 +481,17 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                             validator: (String? value) {
                               final String text = (value ?? '').trim();
                               if (text.isEmpty) {
-                                return 'Valuation Rate is required';
+                                return l10n.valuationRateRequiredMessage;
                               }
                               final double? parsed = double.tryParse(text);
                               if (parsed == null || parsed <= 0) {
-                                return 'Valuation Rate must be greater than 0';
+                                return l10n.valuationRateGreaterThanZeroMessage;
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Actual Qty *'),
+                          _FieldLabel(label: '${l10n.actualQtyLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _actualQtyController,
                             keyboardType: const TextInputType.numberWithOptions(
@@ -486,23 +501,23 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                             validator: (String? value) {
                               final String text = (value ?? '').trim();
                               if (text.isEmpty) {
-                                return 'Actual Qty is required';
+                                return l10n.actualQtyRequiredMessage;
                               }
                               if (double.tryParse(text) == null) {
-                                return 'Actual Qty must be a valid number';
+                                return l10n.actualQtyValidNumberMessage;
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'UOM'),
+                          _FieldLabel(label: l10n.uomLabel),
                           if (_uomOptions.isNotEmpty)
                             AppSearchableValueField(
                               key: ValueKey<String>(
                                 'uom-${_selectedUom ?? ''}-${_uomOptions.length}',
                               ),
                               value: _selectedUom,
-                              hintText: 'UOM',
+                              hintText: l10n.uomLabel,
                               entries: _uomOptions
                                   .map(
                                     (String value) => AppMenuEntry(
@@ -524,8 +539,8 @@ class _StockBalanceFormPageState extends ConsumerState<StockBalanceFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _uomController,
-                              decoration: const InputDecoration(
-                                hintText: 'UOM',
+                              decoration: InputDecoration(
+                                hintText: l10n.uomLabel,
                               ),
                             ),
                         ],

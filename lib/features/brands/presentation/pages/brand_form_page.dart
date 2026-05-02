@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/brand_entity.dart';
 import '../controllers/brands_controller.dart';
@@ -114,12 +115,16 @@ class _BrandFormPageState extends ConsumerState<BrandFormPage> {
       return;
     }
 
-    context.showAppSuccess(widget.isEdit ? 'Brand updated.' : 'Brand created.');
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    context.showAppSuccess(widget.isEdit
+        ? l10n.updatedSuccessfullyMessage(l10n.brandLabel)
+        : l10n.createdSuccessfullyMessage(l10n.brandLabel));
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -131,7 +136,9 @@ class _BrandFormPageState extends ConsumerState<BrandFormPage> {
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Brand' : 'Create Brand',
+          title: widget.isEdit
+              ? l10n.editTitle(l10n.brandLabel)
+              : l10n.createTitle(l10n.brandLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -162,27 +169,29 @@ class _BrandFormPageState extends ConsumerState<BrandFormPage> {
                                 ),
                               ),
                             ),
-                          const AppFieldLabel(label: 'Brand Name *'),
+                          AppFieldLabel(label: '${l10n.brandNameLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _brandNameController,
-                            decoration: const InputDecoration(
-                              hintText: 'Apple',
+                            decoration: InputDecoration(
+                              hintText: l10n.brandNameLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Brand name is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.brandNameLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Description'),
+                          AppFieldLabel(label: l10n.descriptionLabel),
                           AppHoverClearTextFormField(
                             controller: _descriptionController,
                             minLines: 3,
                             maxLines: 5,
-                            decoration: const InputDecoration(
-                              hintText: 'Short brand description',
+                            decoration: InputDecoration(
+                              hintText: l10n.descriptionLabel,
                             ),
                           ),
                         ],

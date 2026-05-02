@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/stock_balance_entity.dart';
 import '../controllers/stock_balances_controller.dart';
 
@@ -17,6 +18,7 @@ class StockBalanceDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final AsyncValue<StockBalanceEntity> stockAsync = ref.watch(
       stockBalanceDetailProvider(stockBalanceId),
     );
@@ -37,7 +39,7 @@ class StockBalanceDetailPage extends ConsumerWidget {
                   onPressed: () => ref.invalidate(
                     stockBalanceDetailProvider(stockBalanceId),
                   ),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -56,9 +58,9 @@ class StockBalanceDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Stock Balance Detail',
+                      l10n.detailTitle(l10n.stockBalanceLabel),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -74,33 +76,42 @@ class StockBalanceDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _ReadOnlyField(label: 'ID', value: stock.id),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Item Code', value: stock.itemCode),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Item Name', value: stock.itemName),
-                    const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Warehouse', value: stock.warehouse),
+                    _ReadOnlyField(label: l10n.idLabel, value: stock.id),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Actual Qty',
+                      label: l10n.itemCodeLabel,
+                      value: stock.itemCode,
+                    ),
+                    const SizedBox(height: 14),
+                    _ReadOnlyField(
+                      label: l10n.itemNameLabel,
+                      value: stock.itemName,
+                    ),
+                    const SizedBox(height: 14),
+                    _ReadOnlyField(
+                      label: l10n.warehouseLabel,
+                      value: stock.warehouse,
+                    ),
+                    const SizedBox(height: 14),
+                    _ReadOnlyField(
+                      label: l10n.actualQtyLabel,
                       value: _formatNumber(stock.actualQty),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Valuation Rate',
+                      label: l10n.valuationRateLabel,
                       value: _formatNumber(stock.valuationRate),
                     ),
                     const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'UOM', value: stock.uom),
+                    _ReadOnlyField(label: l10n.uomLabel, value: stock.uom),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDate(stock.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDate(stock.modified),
                     ),
                   ],

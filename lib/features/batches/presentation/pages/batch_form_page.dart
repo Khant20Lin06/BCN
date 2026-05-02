@@ -6,6 +6,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/batch_entity.dart';
 import '../controllers/batches_controller.dart';
@@ -145,6 +146,7 @@ class _BatchFormPageState extends ConsumerState<BatchFormPage> {
   }
 
   Future<void> _save() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -191,12 +193,15 @@ class _BatchFormPageState extends ConsumerState<BatchFormPage> {
       return;
     }
 
-    context.showAppSuccess(widget.isEdit ? 'Batch updated.' : 'Batch created.');
+    context.showAppSuccess(
+      widget.isEdit ? l10n.batchUpdatedMessage : l10n.batchCreatedMessage,
+    );
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -208,7 +213,7 @@ class _BatchFormPageState extends ConsumerState<BatchFormPage> {
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Batch' : 'Create Batch',
+          title: widget.isEdit ? l10n.editBatchTitle : l10n.createBatchTitle,
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -239,7 +244,7 @@ class _BatchFormPageState extends ConsumerState<BatchFormPage> {
                                 ),
                               ),
                             ),
-                          const AppFieldLabel(label: 'Batch ID *'),
+                          AppFieldLabel(label: '${l10n.batchIdLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _batchIdController,
                             readOnly: widget.isEdit,
@@ -248,23 +253,23 @@ class _BatchFormPageState extends ConsumerState<BatchFormPage> {
                             ),
                             validator: (String? value) {
                               if ((value ?? '').trim().isEmpty) {
-                                return 'Batch ID is required';
+                                return l10n.batchIdRequiredMessage;
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Item *'),
+                          AppFieldLabel(label: '${l10n.itemLabel} *'),
                           if (widget.isEdit)
                             AppHoverClearTextFormField(
                               controller: _itemController,
                               readOnly: true,
-                              decoration: const InputDecoration(
-                                hintText: 'Item',
+                              decoration: InputDecoration(
+                                hintText: l10n.itemLabel,
                               ),
                               validator: (String? value) {
                                 if ((value ?? '').trim().isEmpty) {
-                                  return 'Item is required';
+                                  return l10n.itemRequiredMessage;
                                 }
                                 return null;
                               },
@@ -276,7 +281,7 @@ class _BatchFormPageState extends ConsumerState<BatchFormPage> {
                               ),
                               value: _selectedItemId,
                               displayText: _selectedItemLabel,
-                              hintText: 'Search items...',
+                              hintText: l10n.searchBatchItemsHint,
                               entries: _itemOptions
                                   .map(
                                     (BatchItemOption option) => AppMenuEntry(
@@ -310,13 +315,13 @@ class _BatchFormPageState extends ConsumerState<BatchFormPage> {
                                     },
                               validator: (String? value) {
                                 if ((_selectedItemId ?? '').trim().isEmpty) {
-                                  return 'Item is required';
+                                  return l10n.itemRequiredMessage;
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Manufacturing Date'),
+                          AppFieldLabel(label: l10n.manufacturingDateLabel),
                           AppHoverClearTextFormField(
                             controller: _manufacturingDateController,
                             readOnly: true,
@@ -335,13 +340,13 @@ class _BatchFormPageState extends ConsumerState<BatchFormPage> {
                               final String text = (value ?? '').trim();
                               if (text.isNotEmpty &&
                                   AppDateFormat.parseFlexibleDate(text) == null) {
-                                return 'Manufacturing Date must be a valid date';
+                                return l10n.manufacturingDateMustBeValidMessage;
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Expiry Date'),
+                          AppFieldLabel(label: l10n.expiryDateLabel),
                           AppHoverClearTextFormField(
                             controller: _expiryDateController,
                             readOnly: true,
@@ -358,7 +363,7 @@ class _BatchFormPageState extends ConsumerState<BatchFormPage> {
                               final String text = (value ?? '').trim();
                               if (text.isNotEmpty &&
                                   AppDateFormat.parseFlexibleDate(text) == null) {
-                                return 'Expiry Date must be a valid date';
+                                return l10n.expiryDateMustBeValidMessage;
                               }
                               return null;
                             },

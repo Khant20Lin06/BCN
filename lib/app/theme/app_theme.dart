@@ -526,6 +526,8 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: GoogleFonts.manrope().fontFamily,
+      fontFamilyFallback: const <String>['NotoSansMyanmar'],
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       canvasColor: surface,

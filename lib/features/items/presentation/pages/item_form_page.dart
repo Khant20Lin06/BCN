@@ -11,6 +11,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../stock_balances/presentation/controllers/stock_balances_controller.dart';
 import '../../domain/entities/item_entity.dart';
@@ -270,6 +271,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   }
 
   Future<void> _scanBarcode() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String? value = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(
         builder: (_) => const ItemScanPage(),
@@ -287,7 +289,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       if (!mounted) {
         return;
       }
-      context.showAppSuccess('Barcode scanned. Save the item to store it.');
+      context.showAppSuccess(l10n.barcodeScannedSaveItemMessage);
       return;
     }
 
@@ -310,10 +312,11 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     if (!mounted) {
       return;
     }
-    context.showAppSuccess('Barcode scanned and saved.');
+    context.showAppSuccess(l10n.barcodeScannedSavedMessage);
   }
 
   Future<void> _save() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -340,16 +343,16 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     if (showOpeningStockField &&
         _openingStockController.text.trim().isNotEmpty &&
         openingStock == null) {
-      context.showAppError('Enter a valid opening stock value.');
+      context.showAppError(l10n.enterValidOpeningStockMessage);
       return;
     }
     if (_valuationController.text.trim().isNotEmpty && valuationRate == null) {
-      context.showAppError('Enter a valid valuation rate.');
+      context.showAppError(l10n.enterValidValuationRateMessage);
       return;
     }
     if (_standardRateController.text.trim().isNotEmpty &&
         standardRate == null) {
-      context.showAppError('Enter a valid standard selling price.');
+      context.showAppError(l10n.enterValidStandardSellingPriceMessage);
       return;
     }
 
@@ -358,7 +361,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
         : null;
     final bool createNewBatch = _hasBatchNo && _createNewBatch;
     if (_hasExpiryDate && shelfLifeInDays == null) {
-      context.showAppError('Shelf life days must be a positive whole number.');
+      context.showAppError(l10n.shelfLifePositiveWholeNumberMessage);
       return;
     }
 
@@ -462,7 +465,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       return;
     }
 
-    context.showAppSuccess(widget.isEdit ? 'Item updated.' : 'Item created.');
+    context.showAppSuccess(
+      widget.isEdit ? l10n.itemUpdatedMessage : l10n.itemCreatedMessage,
+    );
     context.pop(true);
   }
 
@@ -705,6 +710,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
   }
 
   List<ItemUomRow>? _collectValidatedUomRows() {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     _syncManagedStockUomRow();
 
     final Set<String> seen = <String>{};
@@ -712,13 +718,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     for (final _ItemUomRowDraft row in _uomRows) {
       final String uom = row.uomController.text.trim();
       if (uom.isEmpty) {
-        context.showAppError('Each UOM row needs a unit of measure.');
+        context.showAppError(l10n.eachUomRowNeedsUnitMessage);
         return null;
       }
 
       final String key = uom.toLowerCase();
       if (!seen.add(key)) {
-        context.showAppError('Duplicate UOM rows are not allowed.');
+        context.showAppError(l10n.duplicateUomRowsNotAllowedMessage);
         return null;
       }
 
@@ -726,9 +732,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
           ? 1
           : _parseNullableNumber(row.conversionFactorController.text);
       if (factor == null || factor <= 0) {
-        context.showAppError(
-          'Each UOM row needs a conversion factor greater than 0.',
-        );
+        context.showAppError(l10n.conversionFactorPositiveNumberMessage);
         return null;
       }
 
@@ -870,6 +874,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ItemFormState formState = ref.watch(itemFormControllerProvider);
     final session = ref.watch(authControllerProvider).session;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
@@ -912,7 +917,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       return Column(
         children: <Widget>[
           _FormHeader(
-            title: 'Edit Item',
+            title: l10n.editTitle(l10n.itemLabel),
             busy: false,
             canSubmit: false,
             onBack: () => context.pop(),
@@ -920,14 +925,16 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
           ),
           Expanded(
             child: AppLoadErrorReporter(
-              message: formState.errorMessage ?? 'Unable to load item.',
+              message: formState.errorMessage ?? l10n.failedToLoadItemsMessage,
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Text(formState.errorMessage ?? 'Unable to load item.'),
+                      Text(
+                        formState.errorMessage ?? l10n.failedToLoadItemsMessage,
+                      ),
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: () {
@@ -935,7 +942,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               .read(itemFormControllerProvider.notifier)
                               .initialize(itemId: widget.itemId);
                         },
-                        child: const Text('Retry'),
+                        child: Text(l10n.retryLabel),
                       ),
                     ],
                   ),
@@ -966,7 +973,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     return Column(
       children: <Widget>[
         _FormHeader(
-          title: widget.isEdit ? 'Edit Item' : 'Create Item',
+          title: widget.isEdit
+              ? l10n.editTitle(l10n.itemLabel)
+              : l10n.createTitle(l10n.itemLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -1009,9 +1018,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                     .withValues(alpha: 0.35),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Text(
-                                'You have read-only permission for Item.',
-                              ),
+                              child: Text(l10n.itemReadOnlyPermissionMessage),
                             ),
                           _ItemImageSection(
                             imagePath: _pickedImagePath,
@@ -1029,9 +1036,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                 : null,
                           ),
                           const SizedBox(height: 20),
-                          const _SectionTitle(title: 'Basic Information'),
+                          _SectionTitle(title: l10n.basicInformationLabel),
                           if (widget.isEdit) ...<Widget>[
-                            const _FieldLabel(label: 'Item Code'),
+                            _FieldLabel(label: l10n.itemCodeLabel),
                             AppHoverClearTextFormField(
                               controller: _itemCodeController,
                               readOnly: true,
@@ -1039,55 +1046,59 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                             ),
                             const SizedBox(height: 14),
                           ],
-                          const _FieldLabel(label: 'Item Name *'),
+                          _FieldLabel(label: '${l10n.itemNameLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _itemNameController,
-                            decoration: const InputDecoration(
-                              hintText: 'Item name',
+                            decoration: InputDecoration(
+                              hintText: l10n.itemNameLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Item Name is required.';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.itemNameLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Barcode'),
+                          _FieldLabel(label: l10n.barcodeLabel),
                           AppHoverClearTextFormField(
                             controller: _barcodeController,
                             decoration: InputDecoration(
-                              hintText: 'Type or scan barcode',
+                              hintText: l10n.typeOrScanBarcodeHint,
                               suffixIcon: IconButton(
                                 onPressed: isBusy ? null : _scanBarcode,
                                 icon: const Icon(Icons.qr_code_scanner_rounded),
-                                tooltip: 'Scan barcode',
+                                tooltip: l10n.scanBarcodeTooltip,
                               ),
                             ),
                           ),
                           const SizedBox(height: 20),
-                          const _SectionTitle(title: 'Classification'),
-                          const _FieldLabel(label: 'Item Group *'),
+                          _SectionTitle(title: l10n.classificationLabel),
+                          _FieldLabel(label: '${l10n.itemGroupLabel} *'),
                           _SearchableMenuField(
                             controller: _itemGroupController,
-                            hintText: 'Search item group',
+                            hintText: l10n.searchItemGroupHint,
                             options: formState.itemGroups,
                             showTrailingIcon: false,
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Item Group is required.';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.itemGroupLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Brand'),
+                          _FieldLabel(label: l10n.brandLabel),
                           AppSearchableValueField(
                             value: _brandController.text.trim().isEmpty
                                 ? null
                                 : _brandController.text.trim(),
                             displayText: _brandController.text.trim(),
-                            hintText: 'Search brand',
+                            hintText: l10n.searchBrandHint,
                             entries: brandOptions
                                 .map(
                                   (String option) => AppMenuEntry(
@@ -1105,13 +1116,15 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                             },
                           ),
                           const SizedBox(height: 14),
-                          const _FieldLabel(label: 'Default Unit of Measure *'),
+                          _FieldLabel(
+                            label: '${l10n.defaultUnitOfMeasureLabel} *',
+                          ),
                           AppSearchableValueField(
                             value: _uomController.text.trim().isEmpty
                                 ? null
                                 : _uomController.text.trim(),
                             displayText: _uomController.text.trim(),
-                            hintText: 'Select unit of measure',
+                            hintText: l10n.selectUnitOfMeasureHint,
                             entries: uomEntries,
                             onSelected: (String? value) {
                               setState(() {
@@ -1122,15 +1135,15 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                             },
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'UOM is required.';
+                                return l10n.fieldRequiredMessage(l10n.uomLabel);
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 20),
-                          const _SectionTitle(title: 'Tracking'),
+                          _SectionTitle(title: l10n.trackingLabel),
                           _InlineCheckboxField(
-                            label: 'Has Batch No',
+                            label: l10n.hasBatchNoLabel,
                             value: _hasBatchNo,
                             onChanged: (bool value) {
                               setState(() {
@@ -1147,7 +1160,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           if (_hasBatchNo) ...<Widget>[
                             const SizedBox(height: 8),
                             _InlineCheckboxField(
-                              label: 'Automatically Create New Batch',
+                              label: l10n.autoCreateNewBatchLabel,
                               value: _createNewBatch,
                               onChanged: (bool value) {
                                 setState(() {
@@ -1159,7 +1172,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           ],
                           const SizedBox(height: 8),
                           _InlineCheckboxField(
-                            label: 'Has Serial No',
+                            label: l10n.hasSerialNoLabel,
                             value: _hasSerialNo,
                             onChanged: (bool value) {
                               setState(() {
@@ -1170,7 +1183,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           ),
                           const SizedBox(height: 8),
                           _InlineCheckboxField(
-                            label: 'Has Expiry Date',
+                            label: l10n.hasExpiryDateLabel,
                             value: _hasExpiryDate,
                             onChanged: (bool value) {
                               setState(() {
@@ -1184,7 +1197,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           ),
                           if (_hasExpiryDate) ...<Widget>[
                             const SizedBox(height: 14),
-                            const _FieldLabel(label: 'Shelf Life (Days) *'),
+                            _FieldLabel(label: '${l10n.shelfLifeDaysLabel} *'),
                             AppHoverClearTextFormField(
                               controller: _shelfLifeDaysController,
                               keyboardType: TextInputType.number,
@@ -1194,7 +1207,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                             ),
                           ],
                           const SizedBox(height: 20),
-                          const _SectionTitle(title: 'Multi-UOM'),
+                          _SectionTitle(title: l10n.multiUomLabel),
                           const SizedBox(height: 12),
                           if (_uomRows.isNotEmpty)
                             Column(
@@ -1221,14 +1234,14 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                   ? null
                                   : _addUomRow,
                               icon: const Icon(Icons.add_rounded),
-                              label: const Text('Add UOM Row'),
+                              label: Text(l10n.addUomRowLabel),
                             ),
                           ),
                           if (!widget.isEdit) ...<Widget>[
                             const SizedBox(height: 20),
-                            const _SectionTitle(title: 'Inventory & Pricing'),
+                            _SectionTitle(title: l10n.inventoryAndPricingLabel),
                             _InlineCheckboxField(
-                              label: 'Maintain Stock',
+                              label: l10n.maintainStockLabel,
                               value: _maintainStock,
                               onChanged: (bool value) {
                                 setState(() {
@@ -1242,7 +1255,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                             ),
                             const SizedBox(height: 12),
                             if (showOpeningStockField) ...<Widget>[
-                              const _FieldLabel(label: 'Opening Stock'),
+                              _FieldLabel(label: l10n.openingStockLabel),
                               _StepperNumberField(
                                 controller: _openingStockController,
                                 hintText: '0',
@@ -1251,7 +1264,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               ),
                               const SizedBox(height: 14),
                             ],
-                            const _FieldLabel(label: 'Valuation Rate'),
+                            _FieldLabel(label: l10n.valuationRateLabel),
                             AppHoverClearTextFormField(
                               controller: _valuationController,
                               keyboardType:
@@ -1263,7 +1276,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               ),
                             ),
                             const SizedBox(height: 14),
-                            const _FieldLabel(label: 'Standard Selling Price'),
+                            _FieldLabel(label: l10n.standardSellingPriceLabel),
                             AppHoverClearTextFormField(
                               controller: _standardRateController,
                               keyboardType:
@@ -1277,11 +1290,10 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           ],
                           if (widget.isEdit && canDelete) ...<Widget>[
                             const SizedBox(height: 20),
-                            const _SectionTitle(title: 'Status'),
+                            _SectionTitle(title: l10n.statusSectionLabel),
                             AppFormSwitchTile(
-                              title: 'Inactive',
-                              subtitle:
-                                  'Turn this on to set the item inactive without permanently deleting it.',
+                              title: l10n.inactiveLabel,
+                              subtitle: l10n.itemInactiveHint,
                               value: _disabled,
                               onChanged: (bool value) {
                                 setState(() {
@@ -1413,6 +1425,7 @@ class _ItemUomRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final bool isManagedStockRow = row.autoManagedStockRow;
 
@@ -1420,13 +1433,13 @@ class _ItemUomRowCard extends StatelessWidget {
         ? AppHoverClearTextFormField(
             controller: row.uomController,
             readOnly: true,
-            decoration: const InputDecoration(
-              hintText: 'Unit of measure',
+            decoration: InputDecoration(
+              hintText: l10n.unitOfMeasureHint,
             ),
           )
         : _SearchableMenuField(
             controller: row.uomController,
-            hintText: 'Select unit of measure',
+            hintText: l10n.selectUnitOfMeasureHint,
             options: uomOptions,
             showTrailingIcon: false,
             onSelected: (_) => onChanged(),
@@ -1437,7 +1450,7 @@ class _ItemUomRowCard extends StatelessWidget {
       readOnly: isManagedStockRow,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
-        hintText: isManagedStockRow ? '1.0' : 'e.g. 12',
+        hintText: isManagedStockRow ? '1.0' : l10n.conversionFactorHint,
       ),
       onChanged: (_) => onChanged(),
     );
@@ -1456,7 +1469,9 @@ class _ItemUomRowCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Text(
-                isManagedStockRow ? 'Stock UOM' : 'Conversion Row',
+                isManagedStockRow
+                    ? l10n.stockUomLabel
+                    : l10n.conversionRowLabel,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -1473,7 +1488,7 @@ class _ItemUomRowCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'Fixed 1.0',
+                    l10n.fixedOneLabel,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onPrimaryContainer,
                       fontWeight: FontWeight.w700,
@@ -1486,7 +1501,7 @@ class _ItemUomRowCard extends StatelessWidget {
                 IconButton(
                   onPressed: onRemove,
                   icon: const Icon(Icons.delete_outline_rounded),
-                  tooltip: 'Remove UOM row',
+                  tooltip: l10n.removeUomRowLabel,
                 ),
             ],
           ),
@@ -1498,10 +1513,10 @@ class _ItemUomRowCard extends StatelessWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const _FieldLabel(label: 'UOM *'),
+                    _FieldLabel(label: '${l10n.uomLabel} *'),
                     uomField,
                     const SizedBox(height: 12),
-                    const _FieldLabel(label: 'Conversion Factor *'),
+                    _FieldLabel(label: '${l10n.conversionFactorLabel} *'),
                     conversionField,
                   ],
                 );
@@ -1515,7 +1530,7 @@ class _ItemUomRowCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const _FieldLabel(label: 'UOM *'),
+                        _FieldLabel(label: '${l10n.uomLabel} *'),
                         uomField,
                       ],
                     ),
@@ -1526,7 +1541,7 @@ class _ItemUomRowCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const _FieldLabel(label: 'Conversion Factor *'),
+                        _FieldLabel(label: '${l10n.conversionFactorLabel} *'),
                         conversionField,
                       ],
                     ),
@@ -1724,6 +1739,7 @@ class _ItemImageSection extends StatelessWidget {
   }
 
   Widget _placeholder(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Container(
       width: 116,
       height: 116,
@@ -1733,12 +1749,12 @@ class _ItemImageSection extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Column(
+      child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          Icon(Icons.image_outlined, size: 32),
-          SizedBox(height: 6),
-          Text('No Photo'),
+          const Icon(Icons.image_outlined, size: 32),
+          const SizedBox(height: 6),
+          Text(l10n.noPhotoLabel),
         ],
       ),
     );
@@ -1760,18 +1776,19 @@ class _ImageSectionContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          'Item Photo',
+          l10n.itemPhotoLabel,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
         ),
         const SizedBox(height: 4),
         Text(
-          'Add a product image so the item is easier to recognize.',
+          l10n.itemPhotoSubtitle,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 12),
@@ -1782,18 +1799,20 @@ class _ImageSectionContent extends StatelessWidget {
             FilledButton.icon(
               onPressed: isUploading ? null : onPickFromGallery,
               icon: const Icon(Icons.photo_library_outlined),
-              label: Text(isUploading ? 'Uploading...' : 'Upload'),
+              label: Text(
+                isUploading ? l10n.uploadingLabel : l10n.uploadLabel,
+              ),
             ),
             OutlinedButton.icon(
               onPressed: isUploading ? null : onPickFromCamera,
               icon: const Icon(Icons.camera_alt_outlined),
-              label: const Text('Camera'),
+              label: Text(l10n.cameraLabel),
             ),
             if (onRemoveImage != null)
               OutlinedButton.icon(
                 onPressed: isUploading ? null : onRemoveImage,
                 icon: const Icon(Icons.delete_outline_rounded),
-                label: const Text('Remove'),
+                label: Text(l10n.removeLabel),
               ),
           ],
         ),

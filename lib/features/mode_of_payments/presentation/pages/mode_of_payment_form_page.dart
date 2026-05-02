@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/mode_of_payments_controller.dart';
 
@@ -129,14 +130,16 @@ class _ModeOfPaymentFormPageState extends ConsumerState<ModeOfPaymentFormPage> {
       return;
     }
 
-    context.showAppSuccess(
-      widget.isEdit ? 'Mode of payment updated.' : 'Mode of payment created.',
-    );
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    context.showAppSuccess(widget.isEdit
+        ? l10n.updatedSuccessfullyMessage(l10n.modeOfPaymentLabel)
+        : l10n.createdSuccessfullyMessage(l10n.modeOfPaymentLabel));
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -149,8 +152,8 @@ class _ModeOfPaymentFormPageState extends ConsumerState<ModeOfPaymentFormPage> {
       children: <Widget>[
         AppFormHeader(
           title: widget.isEdit
-              ? 'Edit Mode of Payment'
-              : 'Create Mode of Payment',
+              ? l10n.editTitle(l10n.modeOfPaymentLabel)
+              : l10n.createTitle(l10n.modeOfPaymentLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -182,24 +185,28 @@ class _ModeOfPaymentFormPageState extends ConsumerState<ModeOfPaymentFormPage> {
                               ),
                             ),
                           if (!widget.isEdit) ...<Widget>[
-                            const AppFieldLabel(label: 'Mode of Payment *'),
+                            AppFieldLabel(
+                              label: '${l10n.modeOfPaymentLabel} *',
+                            ),
                             AppHoverClearTextFormField(
                               controller: _idController,
-                              decoration: const InputDecoration(
-                                hintText: 'Cash',
+                              decoration: InputDecoration(
+                                hintText: l10n.modeOfPaymentLabel,
                               ),
                               validator: _required(
-                                'Mode of payment is required',
+                                l10n.modeOfPaymentRequiredMessage,
                               ),
                             ),
                             const SizedBox(height: 14),
                           ],
-                          const AppFieldLabel(label: 'Type *'),
+                          AppFieldLabel(label: '${l10n.typeLabel} *'),
                           AppSearchableMenuField(
                             controller: _typeController,
-                            hintText: 'Payment type',
+                            hintText: l10n.paymentTypeHint,
                             options: _typeOptions,
-                            validator: _required('Type is required'),
+                            validator: _required(
+                              l10n.fieldRequiredMessage(l10n.typeLabel),
+                            ),
                             onSelected: isBusy
                                 ? null
                                 : (String? value) {
@@ -210,9 +217,8 @@ class _ModeOfPaymentFormPageState extends ConsumerState<ModeOfPaymentFormPage> {
                           ),
                           const SizedBox(height: 14),
                           AppFormSwitchTile(
-                            title: 'Enabled',
-                            subtitle:
-                                'Disable this mode if it should not be used in transactions.',
+                            title: l10n.enabledLabel,
+                            subtitle: l10n.disableModeOfPaymentHint,
                             value: _enabled,
                             onChanged: isBusy
                                 ? null

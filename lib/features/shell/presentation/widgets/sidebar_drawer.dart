@@ -6,10 +6,13 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../app/localization/app_locale_controller.dart';
 import '../../../../app/navigation/app_navigation_config.dart';
 import '../../../../app/navigation/role_navigation_policy.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
 final appVersionProvider = FutureProvider<String>((Ref ref) async {
@@ -24,6 +27,8 @@ class SidebarDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final String location = GoRouterState.of(context).uri.path;
     final AsyncValue<String> versionAsync = ref.watch(appVersionProvider);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final Locale locale = ref.watch(appLocaleControllerProvider);
     final session = ref.watch(authControllerProvider).session;
     final List<AppNavigationItem> drawerItems = RoleNavigationPolicy
         .visibleDrawerItems(session);
@@ -60,7 +65,10 @@ class SidebarDrawer extends ConsumerWidget {
                       for (final AppNavigationItem item in drawerItems)
                         _NavTile(
                           icon: item.icon,
-                          title: item.label,
+                          title: l10n.navigationLabelForRoute(
+                            item.routePath,
+                            fallback: item.label,
+                          ),
                           selected: item.matches(location),
                           onTap: () {
                             Navigator.pop(context);
@@ -69,7 +77,7 @@ class SidebarDrawer extends ConsumerWidget {
                         ),
                       _NavTile(
                         icon: Icons.public_rounded,
-                        title: 'Show in Browser',
+                        title: l10n.goToWebsiteLabel,
                         selected: false,
                         onTap: () {
                           unawaited(
@@ -87,12 +95,54 @@ class SidebarDrawer extends ConsumerWidget {
               ),
               _NavTile(
                 icon: Icons.logout_rounded,
-                title: 'Logout',
+                title: l10n.logoutLabel,
                 selected: false,
                 onTap: () async {
                   Navigator.pop(context);
                   await ref.read(authControllerProvider.notifier).logout();
                 },
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Text(
+                  l10n.languageLabel,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: <Widget>[
+                    ChoiceChip(
+                      label: Text(l10n.languageEnglishShort),
+                      selected:
+                          locale.languageCode ==
+                          AppLocaleController.english.languageCode,
+                      onSelected: (_) async {
+                        await ref
+                            .read(appLocaleControllerProvider.notifier)
+                            .useEnglish();
+                      },
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.languageMyanmarShort),
+                      selected:
+                          locale.languageCode ==
+                          AppLocaleController.myanmar.languageCode,
+                      onSelected: (_) async {
+                        await ref
+                            .read(appLocaleControllerProvider.notifier)
+                            .useMyanmar();
+                      },
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 10),
               Padding(
@@ -143,7 +193,9 @@ class SidebarDrawer extends ConsumerWidget {
     final String? resolvedBaseUrl = baseUrl?.trim();
     if (resolvedBaseUrl == null || resolvedBaseUrl.isEmpty) {
       if (context.mounted) {
-        context.showAppError('Server URL is not configured.');
+        context.showAppError(
+          AppLocalizations.of(context)!.serverUrlNotConfiguredMessage,
+        );
       }
       return;
     }
@@ -160,7 +212,9 @@ class SidebarDrawer extends ConsumerWidget {
     if (!context.mounted || launched) {
       return;
     }
-    context.showAppError('Unable to open in browser.');
+    context.showAppError(
+      AppLocalizations.of(context)!.unableToOpenInBrowserMessage,
+    );
   }
 }
 

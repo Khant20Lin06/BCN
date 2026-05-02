@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../pos_profiles/domain/entities/pos_profile_entity.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
@@ -34,6 +35,7 @@ class UserDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canWriteProfile = AppPermissionResolver.can(
       session,
@@ -58,7 +60,7 @@ class UserDetailPage extends ConsumerWidget {
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: () => ref.invalidate(userDetailProvider(userId)),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -98,7 +100,9 @@ class UserDetailPage extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      isProfileMode ? 'Profile' : 'User Detail',
+                      isProfileMode
+                          ? l10n.profileLabel
+                          : l10n.detailTitle(l10n.userLabel),
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -113,7 +117,7 @@ class UserDetailPage extends ConsumerWidget {
                             : '/users/${Uri.encodeComponent(user.id)}/edit',
                       ),
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -131,40 +135,40 @@ class UserDetailPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 20),
                     _SectionTitle(
-                      title: 'Account Overview',
-                      subtitle: 'Your user account details and login information.',
+                      title: l10n.accountOverviewTitle,
+                      subtitle: l10n.accountOverviewSubtitle,
                     ),
                     const SizedBox(height: 10),
                     _SectionCard(
                       children: <Widget>[
                         _InfoRow(
                           icon: Icons.badge_outlined,
-                          label: 'User ID',
+                          label: l10n.userIdLabel,
                           value: user.id,
                         ),
                         _InfoRow(
                           icon: Icons.alternate_email_rounded,
-                          label: 'Email',
+                          label: l10n.emailLabel,
                           value: user.email,
                         ),
                         _InfoRow(
                           icon: Icons.person_outline_rounded,
-                          label: 'Username',
+                          label: l10n.usernameLabel,
                           value: user.username,
                         ),
                         _InfoRow(
                           icon: Icons.assignment_ind_outlined,
-                          label: 'User Type',
+                          label: l10n.userTypeLabel,
                           value: user.userType,
                         ),
                         _InfoRow(
                           icon: Icons.person_rounded,
-                          label: 'First Name',
+                          label: l10n.firstNameLabel,
                           value: user.firstName,
                         ),
                         _InfoRow(
                           icon: Icons.person_2_outlined,
-                          label: 'Last Name',
+                          label: l10n.lastNameLabel,
                           value: user.lastName,
                         ),
                       ],
@@ -172,18 +176,17 @@ class UserDetailPage extends ConsumerWidget {
                     if (isProfileMode) ...<Widget>[
                       const SizedBox(height: 22),
                       _SectionTitle(
-                        title: 'POS Workspace',
-                        subtitle:
-                            'Default POS profile, warehouse, price list, and checkout setup for this account.',
+                        title: l10n.posWorkspaceTitle,
+                        subtitle: l10n.posWorkspaceSubtitle,
                       ),
                       const SizedBox(height: 10),
                       if (posProfileAsync == null)
-                        const _SectionCard(
+                        _SectionCard(
                           children: <Widget>[
                             _EmptyStateBlock(
                               icon: Icons.point_of_sale_outlined,
-                              title: 'POS profile unavailable',
-                              message: 'No linked POS profile was found for this account.',
+                              title: l10n.posProfileUnavailableTitle,
+                              message: l10n.posProfileUnavailableMessage,
                             ),
                           ],
                         )
@@ -204,7 +207,7 @@ class UserDetailPage extends ConsumerWidget {
                                 children: <Widget>[
                                   _EmptyStateBlock(
                                     icon: Icons.error_outline_rounded,
-                                    title: 'Unable to load POS profile',
+                                    title: l10n.unableToLoadPosProfileTitle,
                                     message: error.toString(),
                                   ),
                                   const SizedBox(height: 12),
@@ -216,20 +219,19 @@ class UserDetailPage extends ConsumerWidget {
                                           profileUsername,
                                         ),
                                       ),
-                                      child: const Text('Retry'),
+                                      child: Text(l10n.retryLabel),
                                     ),
                                   ),
                                 ],
                               ),
                           data: (PosProfileEntity? posProfile) {
                             if (posProfile == null) {
-                              return const _SectionCard(
+                              return _SectionCard(
                                 children: <Widget>[
                                   _EmptyStateBlock(
                                     icon: Icons.point_of_sale_outlined,
-                                    title: 'No POS profile assigned',
-                                    message:
-                                        'Assign a default POS profile to this user to auto-fill warehouse, price list, currency, batch, and payment settings.',
+                                    title: l10n.noPosProfileAssignedTitle,
+                                    message: l10n.noPosProfileAssignedMessage,
                                   ),
                                 ],
                               );
@@ -240,62 +242,62 @@ class UserDetailPage extends ConsumerWidget {
                                 const SizedBox(height: 16),
                                 _InfoRow(
                                   icon: Icons.storefront_outlined,
-                                  label: 'POS Profile',
+                                  label: l10n.posProfileLabel,
                                   value: posProfile.displayName,
                                 ),
                                 _InfoRow(
                                   icon: Icons.apartment_rounded,
-                                  label: 'Company',
+                                  label: l10n.companyLabel,
                                   value: posProfile.company,
                                 ),
                                 _InfoRow(
                                   icon: Icons.warehouse_outlined,
-                                  label: 'Warehouse',
+                                  label: l10n.warehouseLabel,
                                   value: posProfile.warehouse,
                                 ),
                                 _InfoRow(
                                   icon: Icons.sell_outlined,
-                                  label: 'Price List',
+                                  label: l10n.priceListLabel,
                                   value: posProfile.priceList,
                                 ),
                                 _InfoRow(
                                   icon: Icons.payments_outlined,
-                                  label: 'Mode of Payment',
+                                  label: l10n.modeOfPaymentLabel,
                                   value: posProfile.modeOfPayment,
                                 ),
                                 _InfoRow(
                                   icon: Icons.currency_exchange_outlined,
-                                  label: 'Currency',
+                                  label: l10n.currencyLabel,
                                   value: posProfile.currency,
                                 ),
                                 _InfoRow(
                                   icon: Icons.groups_rounded,
-                                  label: 'Customer',
+                                  label: l10n.customerLabel,
                                   value: posProfile.customer,
                                 ),
                                 _InfoRow(
                                   icon: Icons.person_pin_circle_outlined,
-                                  label: 'Default User',
+                                  label: l10n.defaultUserLabel,
                                   value: posProfile.defaultUserFor(profileUsername),
                                 ),
                                 _InfoRow(
                                   icon: Icons.receipt_long_outlined,
-                                  label: 'Write Off Account',
+                                  label: l10n.writeOffAccountLabel,
                                   value: posProfile.writeOffAccount,
                                 ),
                                 _InfoRow(
                                   icon: Icons.account_tree_outlined,
-                                  label: 'Cost Center',
+                                  label: l10n.costCenterLabel,
                                   value: posProfile.writeOffCostCenter,
                                 ),
                                 _InfoRow(
                                   icon: Icons.percent_rounded,
-                                  label: 'Write Off Limit',
+                                  label: l10n.writeOffLimitLabel,
                                   value: posProfile.writeOffLimit.toStringAsFixed(2),
                                 ),
                                 _InfoRow(
                                   icon: Icons.update_rounded,
-                                  label: 'Updated',
+                                  label: l10n.updatedLabel,
                                   value: _formatDateTime(posProfile.modified),
                                   isLast: true,
                                 ),
@@ -328,6 +330,7 @@ class _ProfileHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final Color accent = theme.colorScheme.primary;
     final String posProfileName = posProfileAsync?.maybeWhen(
@@ -385,7 +388,9 @@ class _ProfileHeroCard extends StatelessWidget {
                           icon: user.enabled
                               ? Icons.verified_rounded
                               : Icons.block_rounded,
-                          label: user.enabled ? 'Enabled' : 'Disabled',
+                          label: user.enabled
+                              ? l10n.enabledLabel
+                              : l10n.disabledLabel,
                           background: user.enabled
                               ? Colors.green.withValues(alpha: 0.14)
                               : theme.colorScheme.errorContainer,
@@ -393,7 +398,7 @@ class _ProfileHeroCard extends StatelessWidget {
                         _BadgeChip(
                           icon: Icons.manage_accounts_outlined,
                           label: user.userType.trim().isEmpty
-                              ? 'User'
+                              ? l10n.userLabel
                               : user.userType.trim(),
                         ),
                         if (posProfileName.isNotEmpty)
@@ -421,9 +426,9 @@ class _ProfileHeroCard extends StatelessWidget {
               spacing: 16,
               runSpacing: 12,
               children: <Widget>[
-                _MiniFact(label: 'Username', value: user.username),
-                _MiniFact(label: 'First Name', value: user.firstName),
-                _MiniFact(label: 'Last Name', value: user.lastName),
+                _MiniFact(label: l10n.usernameLabel, value: user.username),
+                _MiniFact(label: l10n.firstNameLabel, value: user.firstName),
+                _MiniFact(label: l10n.lastNameLabel, value: user.lastName),
               ],
             ),
           ),
@@ -440,6 +445,7 @@ class _PosProfileBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final bool enabled = !profile.disabled;
     return Container(
@@ -487,7 +493,7 @@ class _PosProfileBanner extends StatelessWidget {
           ),
           _BadgeChip(
             icon: enabled ? Icons.check_circle_outline : Icons.pause_circle_outline,
-            label: profile.statusLabel,
+            label: enabled ? l10n.enabledLabel : l10n.disabledLabel,
             background: enabled
                 ? Colors.green.withValues(alpha: 0.14)
                 : theme.colorScheme.errorContainer,

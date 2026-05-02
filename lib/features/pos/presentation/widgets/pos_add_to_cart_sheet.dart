@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/domain/entities/item_batch_option.dart';
 import '../../../items/domain/entities/item_entity.dart';
@@ -91,6 +92,7 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final EdgeInsets insets = MediaQuery.viewInsetsOf(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool showExpiryField =
         _hasExpiryDate ||
         _hasBatchNo ||
@@ -122,20 +124,20 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Add To Cart',
+                l10n.posAddToCartTitle,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 12),
-              AppHoverClearTextFormField(
-                readOnly: true,
-                initialValue: widget.item.itemName,
-                decoration: const InputDecoration(
-                  labelText: 'Item Name',
-                  border: OutlineInputBorder(),
+                AppHoverClearTextFormField(
+                  readOnly: true,
+                  initialValue: widget.item.itemName,
+                  decoration: InputDecoration(
+                    labelText: l10n.itemNameLabel,
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
-              ),
               const SizedBox(height: 12),
               if (_uomRows.isNotEmpty)
                 AppSearchableValueField(
@@ -143,8 +145,10 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
                     'pos-uom-${widget.item.id}-${_selectedUom.trim()}-${_uomRows.length}',
                   ),
                   value: _selectedUom.trim().isEmpty ? null : _selectedUom,
-                  labelText: 'UOM',
-                  hintText: _hydratingMeta ? 'Loading UOM...' : 'Select UOM',
+                  labelText: l10n.uomLabel,
+                  hintText: _hydratingMeta
+                      ? l10n.loadingUomLabel
+                      : l10n.selectUomLabel,
                   enabled: !_hydratingMeta,
                   entries: _uomRows
                       .map(
@@ -172,8 +176,10 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
                 AppHoverClearTextFormField(
                   readOnly: true,
                   decoration: InputDecoration(
-                    labelText: 'UOM',
-                    hintText: _hydratingMeta ? 'Loading UOM...' : 'No UOM available',
+                    labelText: l10n.uomLabel,
+                    hintText: _hydratingMeta
+                        ? l10n.loadingUomLabel
+                        : l10n.noUomAvailableLabel,
                     border: const OutlineInputBorder(),
                     suffixIcon: _hydratingMeta
                         ? const Padding(
@@ -211,11 +217,11 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
               if (_hasBatchNo) ...<Widget>[
                 const SizedBox(height: 12),
                 if (_hydratingBatches)
-                  const AppLoadingValueField(label: 'Loading valid batches...')
+                  AppLoadingValueField(label: l10n.loadingValidBatchesLabel)
                 else if (batchChoices.length > 1)
                   AppSearchableMenuField(
                     controller: _batchController,
-                    hintText: 'Choose batch number',
+                    hintText: l10n.chooseBatchNumberHint,
                     options: batchChoices,
                     validator: (_) => _validateBatch(),
                     onSelected: (String? value) {
@@ -235,11 +241,11 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
                     controller: _batchController,
                     readOnly: batchChoices.length == 1,
                     decoration: InputDecoration(
-                      labelText: 'Batch *',
+                      labelText: '${l10n.batchLabel} *',
                       border: const OutlineInputBorder(),
                       hintText: batchChoices.length == 1
-                          ? 'Auto-filled from available batch'
-                          : 'Enter batch number',
+                          ? l10n.autoFilledFromAvailableBatchHint
+                          : l10n.enterBatchNumberHint,
                     ),
                     validator: (_) => _validateBatch(),
                   ),
@@ -250,14 +256,14 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
                   controller: _serialController,
                   minLines: 1,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Serial *',
-                    border: OutlineInputBorder(),
-                    helperText: 'Required for this item',
+                  decoration: InputDecoration(
+                    labelText: '${l10n.serialLabel} *',
+                    border: const OutlineInputBorder(),
+                    helperText: l10n.requiredForThisItemLabel,
                   ),
                   validator: (String? value) {
                     if (_hasSerialNo && (value ?? '').trim().isEmpty) {
-                      return 'Serial is required';
+                      return l10n.serialRequiredMessage;
                     }
                     return null;
                   },
@@ -269,10 +275,10 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
                   controller: _expiryController,
                   readOnly: expiryReadOnly,
                   decoration: InputDecoration(
-                    labelText: 'Expiry Date',
+                    labelText: l10n.expiryDateLabel,
                     border: const OutlineInputBorder(),
                     hintText: expiryReadOnly
-                        ? 'Auto-filled from batch'
+                        ? l10n.autoFilledFromBatchHint
                         : AppDateFormat.currentFrappeDateFormat,
                     suffixIcon: Icon(
                       expiryReadOnly
@@ -296,7 +302,7 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
                       controller: _priceController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
-                        labelText: 'Price',
+                        labelText: l10n.priceLabel,
                         border: const OutlineInputBorder(),
                         suffixIcon: _hydratingRate
                             ? const Padding(
@@ -312,7 +318,7 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
                       validator: (String? value) {
                         final double? parsed = _parseNumber(value);
                         if (parsed == null || parsed < 0) {
-                          return 'Enter price';
+                          return l10n.enterPriceMessage;
                         }
                         return null;
                       },
@@ -324,9 +330,9 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
               AppHoverClearTextFormField(
                 controller: _totalController,
                 readOnly: true,
-                decoration: const InputDecoration(
-                  labelText: 'Total',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.totalLabel,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 16),
@@ -335,7 +341,7 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
                 child: FilledButton.icon(
                   onPressed: _submit,
                   icon: const Icon(Icons.add_shopping_cart_rounded),
-                  label: const Text('Add To Cart'),
+                  label: Text(l10n.posAddToCartConfirmLabel),
                 ),
               ),
             ],
@@ -367,7 +373,9 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
           )
         : <ItemUomRow>[
             ItemUomRow(
-              uom: widget.item.stockUom.trim().isEmpty ? 'Unit' : widget.item.stockUom.trim(),
+              uom: widget.item.stockUom.trim().isEmpty
+                  ? 'Unit'
+                  : widget.item.stockUom.trim(),
               conversionFactor: 1,
             ),
           ];
@@ -381,6 +389,7 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
   }
 
   Future<void> _resolveLookupContext() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final PosCheckoutDraft draft = ref.read(posCheckoutDraftProvider);
     final String username =
         ref.read(authControllerProvider).session?.username.trim() ?? '';
@@ -405,12 +414,10 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
         : posProfile?.priceList.trim() ?? '';
     final List<String> hints = <String>[];
     if (warehouse.isEmpty) {
-      hints.add(
-        'Batch auto-fill needs a warehouse. Choose one in Your Information or configure a default POS Profile warehouse.',
-      );
+      hints.add(l10n.posBatchAutofillNeedsWarehouseHint);
     }
     if (priceList.isEmpty) {
-      hints.add('Price auto-fill needs a POS Profile selling price list.');
+      hints.add(l10n.posPriceAutofillNeedsPriceListHint);
     }
 
     setState(() {
@@ -452,7 +459,12 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
       currentConversionFactor: _conversionFactor,
     );
     _uomRows = mergedRows.isEmpty
-        ? const <ItemUomRow>[ItemUomRow(uom: 'Unit', conversionFactor: 1)]
+        ? <ItemUomRow>[
+            ItemUomRow(
+              uom: 'Unit',
+              conversionFactor: 1,
+            ),
+          ]
         : mergedRows;
     _selectedUom = resolveSelectedItemUom(
       _uomRows,
@@ -686,31 +698,32 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
   }
 
   Widget _buildQtyField() {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final double currentQty = _currentQtyValue;
     return TextFormField(
       controller: _qtyController,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textAlign: TextAlign.center,
       decoration: InputDecoration(
-        labelText: 'Qty',
+        labelText: l10n.qtyLabel,
         border: const OutlineInputBorder(),
         prefixIcon: IconButton(
           key: _qtyDecrementKey,
           onPressed: currentQty <= 1 ? null : _decrementQty,
-          tooltip: 'Decrease quantity',
+          tooltip: l10n.posDecreaseQuantityTooltip,
           icon: const Icon(Icons.remove_rounded),
         ),
         suffixIcon: IconButton(
           key: _qtyIncrementKey,
           onPressed: _incrementQty,
-          tooltip: 'Increase quantity',
+          tooltip: l10n.posIncreaseQuantityTooltip,
           icon: const Icon(Icons.add_rounded),
         ),
       ),
       validator: (String? value) {
         final double? parsed = _parseNumber(value);
         if (parsed == null || parsed <= 0) {
-          return 'Enter qty';
+          return l10n.enterQtyMessage;
         }
         return null;
       },
@@ -772,7 +785,7 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
 
   String? _validateBatch() {
     if (_hasBatchNo && _batchController.text.trim().isEmpty) {
-      return 'Batch is required';
+      return AppLocalizations.of(context)!.batchRequiredMessage;
     }
     return null;
   }
@@ -783,7 +796,7 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
       return null;
     }
     if (AppDateFormat.parseFlexibleDate(normalized) == null) {
-      return 'Enter a valid expiry date';
+      return AppLocalizations.of(context)!.validExpiryDateMessage;
     }
     return null;
   }

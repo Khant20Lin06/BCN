@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../error/failure.dart';
 import 'app_message_controller.dart';
 
@@ -35,12 +36,12 @@ extension AppFeedbackBuildContextX on BuildContext {
   void showAppRetryError(
     String message, {
     required Future<void> Function() onRetry,
-    String actionLabel = 'Retry',
+    String? actionLabel,
     bool sticky = true,
   }) {
     showAppErrorAction(
       message,
-      actionLabel: actionLabel,
+      actionLabel: actionLabel ?? AppLocalizations.of(this)!.retryLabel,
       onAction: onRetry,
       sticky: sticky,
     );
@@ -71,12 +72,12 @@ extension AppFeedbackBuildContextX on BuildContext {
   void showAppRetryFailure(
     Failure failure, {
     required Future<void> Function() onRetry,
-    String actionLabel = 'Retry',
+    String? actionLabel,
     bool sticky = true,
   }) {
     showAppFailureAction(
       failure,
-      actionLabel: actionLabel,
+      actionLabel: actionLabel ?? AppLocalizations.of(this)!.retryLabel,
       onAction: onRetry,
       sticky: sticky,
     );

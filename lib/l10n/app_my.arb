@@ -1,0 +1,1367 @@
+{
+  "@@locale": "my",
+  "appTitle": "ERP Item Mobile",
+  "languageLabel": "ဘာသာစကား",
+  "languageEnglishShort": "Eng",
+  "languageMyanmarShort": "MM",
+  "languageEnglishName": "English",
+  "languageMyanmarName": "မြန်မာ",
+  "saveLabel": "သိမ်းမည်",
+  "retryLabel": "ထပ်စမ်းမည်",
+  "clearLabel": "ရှင်းမည်",
+  "cancelLabel": "ပယ်ဖျက်မည်",
+  "applyLabel": "အတည်ပြုမည်",
+  "addLabel": "ထည့်မည်",
+  "deleteLabel": "ဖျက်မည်",
+  "submitLabel": "တင်မည်",
+  "yesLabel": "ဟုတ်ကဲ့",
+  "noLabel": "မဟုတ်ပါ",
+  "companyLabel": "ကုမ္ပဏီ",
+  "filterLabel": "စစ်ထုတ်ရန်",
+  "viewsLabel": "မြင်ကွင်း",
+  "dateLabel": "ရက်စွဲ",
+  "fromDateLabel": "စတင်ရက်",
+  "toDateLabel": "ပြီးဆုံးရက်",
+  "itemLabel": "ကုန်ပစ္စည်း",
+  "itemNameLabel": "ကုန်ပစ္စည်းအမည်",
+  "itemGroupLabel": "ကုန်ပစ္စည်း အုပ်စု",
+  "brandLabel": "ကုန်အမှတ်တံဆိပ်",
+  "batchLabel": "Batch",
+  "serialLabel": "Serial",
+  "uomLabel": "UOM",
+  "unitLabel": "Unit",
+  "warehouseLabel": "ကုန်လှောင်ရုံ",
+  "territoryLabel": "နယ်မြေ",
+  "profileLabel": "ကိုယ်ရေးအချက်အလက်",
+  "supplierLabel": "ရောင်းသူ",
+  "buyingLabel": "အဝယ်မှတ်တမ်း",
+  "purchaseLabel": "အဝယ်",
+  "modeOfPaymentLabel": "ငွေပေးချေမည့် နည်းလမ်း",
+  "accountLabel": "စာရင်းခေါင်းစဉ်",
+  "paidFromLabel": "ပေးချေသည့် အကောင့်",
+  "paidToLabel": "လက်ခံသည့် အကောင့်",
+  "paymentTypeLabel": "ငွေပေးချေမှု အမျိုးအစား",
+  "cashBankAccountLabel": "ငွေသား/ဘဏ် account",
+  "isPaidLabel": "ပေးချေပြီး",
+  "isReturnDebitNoteLabel": "ပြန်အမ်း (Debit Note)",
+  "salesLabel": "အရောင်း",
+  "salesInvoiceLabel": "အရောင်းဘောင်ချာ",
+  "customerLabel": "ဝယ်သူ",
+  "sellingLabel": "အရောင်းမှတ်တမ်း",
+  "itemPriceLabel": "ဈေးနှုန်း",
+  "stockBalanceLabel": "ကုန်လက်ကျန်",
+  "expenseTypeLabel": "အသုံးစရိတ် ခေါင်းစဉ်",
+  "expenseLabel": "အသုံးစရိတ်",
+  "printerSettingLabel": "ပရင်တာ ဆက်တင်",
+  "themeLabel": "အသွင်အပြင်",
+  "reportsLabel": "အစီရင်ခံစာများ",
+  "statusLabel": "အခြေအနေ",
+  "amountLabel": "ပမာဏ",
+  "qtyLabel": "အရေအတွက်",
+  "priceLabel": "ဈေးနှုန်း",
+  "priceListLabel": "ဈေးနှုန်းစာရင်း",
+  "totalLabel": "စုစုပေါင်း",
+  "subtotalLabel": "စုစုပေါင်းခွဲ",
+  "unitPriceLabel": "တစ်ခုဈေး",
+  "emailLabel": "အီးမေးလ်",
+  "phoneNumberLabel": "ဖုန်းနံပါတ်",
+  "cartLabel": "ခြင်းတောင်း",
+  "infoLabel": "အချက်အလက်",
+  "sortLabel": "စဉ်ရန်",
+  "dismissLabel": "ပိတ်မည်",
+  "listViewLabel": "စာရင်းမြင်ကွင်း",
+  "cardViewLabel": "ကတ်မြင်ကွင်း",
+  "loadingCustomersLabel": "ဝယ်သူများကို တင်နေသည်...",
+  "loadingWarehousesLabel": "ကုန်လှောင်ရုံများကို တင်နေသည်...",
+  "loadingPriceListsLabel": "ဈေးနှုန်းစာရင်းများကို တင်နေသည်...",
+  "updatingCustomerDetailsLabel": "ဝယ်သူအချက်အလက်များကို ပြင်ဆင်နေသည်...",
+  "updatingEmailLabel": "အီးမေးလ်ကို ပြင်ဆင်နေသည်...",
+  "updatingPhoneNumberLabel": "ဖုန်းနံပါတ်ကို ပြင်ဆင်နေသည်...",
+  "searchCustomerNameHint": "ဝယ်သူအမည်ဖြင့် ရှာမည်",
+  "searchWarehouseHint": "ကုန်လှောင်ရုံကို ရှာမည်",
+  "searchPriceListHint": "ဈေးနှုန်းစာရင်းကို ရှာမည်",
+  "enterPriceListHint": "ဈေးနှုန်းစာရင်း ဖြည့်ပါ",
+  "enterEmailAddressHint": "အီးမေးလ်လိပ်စာ ဖြည့်ပါ",
+  "enterPhoneNumberHint": "ဖုန်းနံပါတ် ဖြည့်ပါ",
+  "customerRequiredMessage": "ဝယ်သူ လိုအပ်သည်။",
+  "customerInfoNotSetYetMessage": "ဝယ်သူ အချက်အလက် မသတ်မှတ်ရသေးပါ။",
+  "warehouseRequiredMessage": "ကုန်လှောင်ရုံ လိုအပ်သည်။",
+  "priceListRequiredMessage": "ဈေးနှုန်းစာရင်း လိုအပ်သည်။",
+  "dateRequiredMessage": "ရက်စွဲ လိုအပ်သည်။",
+  "enterPriceMessage": "ဈေးနှုန်း ထည့်ပါ။",
+  "serialRequiredMessage": "Serial လိုအပ်သည်။",
+  "batchRequiredMessage": "Batch လိုအပ်သည်။",
+  "enterQtyMessage": "အရေအတွက် ထည့်ပါ။",
+  "validEmailAddressMessage": "မှန်ကန်သော အီးမေးလ်လိပ်စာ ထည့်ပါ။",
+  "validExpiryDateMessage": "မှန်ကန်သော သက်တမ်းကုန်ရက် ထည့်ပါ။",
+  "loadingUomLabel": "UOM ကို တင်နေသည်...",
+  "selectUomLabel": "UOM ရွေးပါ",
+  "batchNoLabel": "ဘတ်ချ်နံပါတ်",
+  "serialNoLabel": "စီရယ်နံပါတ်",
+  "noUomAvailableLabel": "UOM မရှိပါ",
+  "loadingValidBatchesLabel": "အသုံးပြုနိုင်သော batch များကို တင်နေသည်...",
+  "chooseBatchNumberHint": "Batch number ကို ရွေးပါ",
+  "enterBatchNumberHint": "Batch number ဖြည့်ပါ",
+  "autoFilledFromAvailableBatchHint": "ရှိပြီးသား batch မှ အလိုအလျောက်ဖြည့်ထားသည်",
+  "requiredForThisItemLabel": "ဤကုန်ပစ္စည်းအတွက် လိုအပ်သည်",
+  "expiryDateLabel": "သက်တမ်းကုန်ရက်",
+  "autoFilledFromBatchHint": "Batch မှ အလိုအလျောက်ဖြည့်ထားသည်",
+  "reportsSearchHint": "code၊ name၊ brand ဖြင့် ရှာမည်...",
+  "itemWiseSalesSummaryLabel": "ကုန်ပစ္စည်းအလိုက် အရောင်းစာရင်းချုပ်",
+  "stockBalanceWithPricesLabel": "ကုန်လက်ကျန်နှင့် ဈေးနှုန်းများ",
+  "salesTotalByCustomerWithInvoiceLabel": "ဝယ်သူအလိုက် အရောင်းစာရင်း",
+  "paymentLedgerLabel": "ငွေဝင်/ငွေထွက်စာရင်း",
+  "salesSummaryLabel": "အရောင်းစာရင်းချုပ်",
+  "itemWiseSalesAnalysisLabel": "ကုန်ပစ္စည်းအလိုက် အရောင်းဆန်းစစ်ချက်",
+  "batchWiseStockBalanceReportLabel": "ကုန်လက်ကျန် (Batch အလိုက်) အစီရင်ခံစာ",
+  "reportDescriptionAvailableBatch": "ကုန်လက်ကျန် အခြေအနေအရ warehouse နှင့် item code အလိုက် ရရှိနိုင်သော batch များကို စစ်ဆေးနိုင်သည်။",
+  "reportDescriptionPaymentLedger": "ရွေးထားသောကာလအတွက် summary balance များနှင့်အတူ ငွေပေးချေမှု စာရင်းလှုပ်ရှားမှုများကို ကြည့်နိုင်သည်။",
+  "reportDescriptionSalesAnalysisByQty": "ကုမ္ပဏီနှင့် ရက်စွဲကာလအလိုက် ကုန်ပစ္စည်းတစ်ခုချင်းစီ၏ အရောင်းအရေအတွက်ကို ကြည့်နိုင်သည်။",
+  "reportDescriptionSalesSummaryByItem": "ကုမ္ပဏီနှင့် ရက်စွဲကာလအလိုက် ကုန်ပစ္စည်းတစ်ခုချင်းစီ၏ အရောင်းစုစုပေါင်းကို ကြည့်နိုင်သည်။",
+  "reportDescriptionSalesSummaryV2": "ကုမ္ပဏီနှင့် ရက်စွဲကာလအလိုက် အရောင်းစုစုပေါင်းများကို list table ဖြင့် ကြည့်နိုင်သည်။",
+  "reportDescriptionStockBalanceWithPrices": "လက်ရှိ ကုန်လက်ကျန်များကို တန်ဖိုးနှင့် ဈေးနှုန်းအချက်အလက်များနှင့်အတူ ကြည့်နိုင်သည်။",
+  "reportDescriptionSalesTotalByCustomerWithInvoice": "ရွေးထားသောကာလအတွက် invoice စုစုပေါင်းနှင့်အတူ customer အလိုက် အရောင်းကို အနှစ်ချုပ်ပြသည်။",
+  "themeStudioDescriptionLabel": "Application အရောင်များကို ပြင်ဆင်ပြီး BCN theme palette ကို ကြိုတင်ကြည့်နိုင်သည်။",
+  "goToWebsiteLabel": "ဝက်ဘ်ဆိုက်သို့သွားမည်",
+  "logoutLabel": "ထွက်မည်",
+  "excelLabel": "Excel",
+  "pdfLabel": "PDF",
+  "refreshLabel": "ပြန်လည်ဖွင့်ရန်",
+  "exportOptionsLabel": "ထုတ်ယူရန် ရွေးချယ်စရာများ",
+  "reportExcelExportedSuccessfullyMessage": "Excel ဖိုင် ထုတ်ယူပြီးပါပြီ။",
+  "@reportExcelExportedToMessage": {
+    "placeholders": {
+      "filePath": {}
+    }
+  },
+  "reportExcelExportedToMessage": "Excel ဖိုင်ကို {filePath} သို့ ထုတ်ယူပြီးပါပြီ။",
+  "unableToExportReportToExcelMessage": "ဤအစီရင်ခံစာကို Excel သို့ ထုတ်ယူ၍ မရပါ။",
+  "reportPdfExportedSuccessfullyMessage": "PDF ဖိုင် ထုတ်ယူပြီးပါပြီ။",
+  "@reportPdfExportedToMessage": {
+    "placeholders": {
+      "filePath": {}
+    }
+  },
+  "reportPdfExportedToMessage": "PDF ဖိုင်ကို {filePath} သို့ ထုတ်ယူပြီးပါပြီ။",
+  "unableToExportReportToPdfMessage": "ဤအစီရင်ခံစာကို PDF သို့ ထုတ်ယူ၍ မရပါ။",
+  "searchDefaultHintLabel": "code၊ name၊ brand ဖြင့် ရှာမည်...",
+  "noOptionsAvailableLabel": "ရွေးချယ်စရာမရှိပါ။",
+  "requiredFilterLabel": "လိုအပ်သော filter",
+  "noReportDataAvailableYetLabel": "အစီရင်ခံစာဒေတာ မရှိသေးပါ။",
+  "noDataFoundLabel": "ဒေတာမတွေ့ပါ။",
+  "noRowsMatchSearchLabel": "ရှာဖွေမှုနှင့် ကိုက်ညီသော အတန်းမရှိပါ။",
+  "unableToLoadThisScreenLabel": "ဤစာမျက်နှာကို မဖွင့်နိုင်ပါ",
+  "unableToLoadReportLabel": "အစီရင်ခံစာကို မဖွင့်နိုင်ပါ",
+  "unableToLoadReportMessage": "server မှ အစီရင်ခံစာကို မရယူနိုင်ပါ။ ထပ်စမ်းကြည့်ပါ။",
+  "serverUrlNotConfiguredMessage": "server URL ကို မသတ်မှတ်ရသေးပါ။",
+  "unableToOpenInBrowserMessage": "browser တွင် မဖွင့်နိုင်ပါ။",
+  "posUserInformationTitle": "အသုံးပြုသူ အချက်အလက်",
+  "posSaveInformationLabel": "အချက်အလက် သိမ်းမည်",
+  "posCheckoutTitle": "ငွေရှင်းမည်",
+  "posReturnInformationTitle": "ပြန်အမ်း အချက်အလက်",
+  "posProcessToPaymentLabel": "ငွေပေးချေမှုသို့ ဆက်မည်",
+  "posProcessReturnLabel": "ပြန်အမ်းမည်",
+  "posAddToCartTitle": "ခြင်းတောင်းထဲ ထည့်မည်",
+  "posAddToCartConfirmLabel": "ခြင်းတောင်းထဲ ထည့်မည်",
+  "posBatchAutofillNeedsWarehouseHint": "Batch auto-fill အတွက် ကုန်လှောင်ရုံ လိုအပ်သည်။ User Information ထဲတွင် ရွေးပါ သို့မဟုတ် မူလ POS Profile warehouse သတ်မှတ်ပါ။",
+  "posPriceAutofillNeedsPriceListHint": "Price auto-fill အတွက် POS Profile selling price list လိုအပ်သည်။",
+  "posDecreaseQuantityTooltip": "အရေအတွက် လျှော့မည်",
+  "posIncreaseQuantityTooltip": "အရေအတွက် တိုးမည်",
+  "posSearchItemsHint": "POS ကုန်ပစ္စည်းများကို code၊ name၊ barcode ဖြင့် ရှာမည်...",
+  "posFailedToLoadItemsMessage": "POS ကုန်ပစ္စည်းများကို မတင်နိုင်ပါ။",
+  "posUnableToLoadItemsLabel": "POS ကုန်ပစ္စည်းများကို မဖွင့်နိုင်ပါ",
+  "posRefreshingItemsLabel": "POS ကုန်ပစ္စည်းများကို ပြန်တင်နေသည်...",
+  "posNoItemsFoundLabel": "POS ကုန်ပစ္စည်း မတွေ့ပါ။",
+  "posUpdatingItemsLabel": "POS ကုန်ပစ္စည်းများကို ပြင်ဆင်နေသည်...",
+  "posItemsUpdatedTapToRefreshLabel": "POS ကုန်ပစ္စည်းများ ပြောင်းလဲပြီးပါပြီ။ ပြန်တင်ရန် နှိပ်ပါ။",
+  "posReturnModeLabel": "ပြန်အမ်းမုဒ်",
+  "posReturnCartTitle": "ပြန်အမ်းခြင်းတောင်း",
+  "posReturnCartEmptyMessage": "ပြန်အမ်းခြင်းတောင်း ဗလာဖြစ်နေသည်။ Sales Invoice သို့ပြန်သွားပြီး ပြန်အမ်းမှုကို ပြန်စပါ။",
+  "posCartEmptyMessage": "ခြင်းတောင်းထဲ မရှိသေးပါ။ POS မှ ကုန်ပစ္စည်းထည့်ပါ။",
+  "posOpenReturnCartLabel": "ပြန်အမ်းခြင်းတောင်း ဖွင့်မည်",
+  "posReturnModeOnlyAllowsItemsMessage": "ပြန်အမ်းမုဒ်တွင် ရွေးထားသော အရောင်းဘောင်ချာထဲက ကုန်ပစ္စည်းများသာ အသုံးပြုနိုင်သည်။ အရေအတွက် ပြင်ရန် ပြန်အမ်းခြင်းတောင်းကို စစ်ဆေးပါ။",
+  "posUnableToLoadSalesInvoiceForReturnMessage": "ပြန်အမ်းရန် အရောင်းဘောင်ချာကို မတင်နိုင်ပါ။",
+  "posReturnNotAllowedCreditNoteIssuedMessage": "ဤအရောင်းဘောင်ချာအတွက် credit note ထုတ်ပြီးဖြစ်သောကြောင့် ပြန်အမ်းခွင့် မရှိပါ။",
+  "posNoReturnableItemsMessage": "ဤအရောင်းဘောင်ချာတွင် ပြန်အမ်းနိုင်သော ကုန်ပစ္စည်း မရှိပါ။",
+  "posLoadingReturnCartLabel": "ပြန်အမ်းခြင်းတောင်းကို တင်နေသည်...",
+  "posDraftInvoiceWaitingSubmitMessage": "Draft invoice ကို submit တင်ရန် စောင့်နေသည်။",
+  "posRetrySubmitLabel": "Submit ထပ်တင်မည်",
+  "posCancelReturnLabel": "ပြန်အမ်းမှု ပယ်ဖျက်မည်",
+  "posNoDraftInvoiceFoundToRetryMessage": "ထပ်တင်ရန် draft invoice မတွေ့ပါ။",
+  "posSubmitFailedMessage": "တင်ခြင်း မအောင်မြင်ပါ။",
+  "posInvoiceSubmitDidNotFinishMessage": "Invoice submit မပြီးဆုံးသေးပါ။",
+  "posRefundTotalLabel": "ပြန်အမ်း စုစုပေါင်း",
+  "posPayMethodLabel": "ငွေပေးချေမှုနည်းလမ်း *",
+  "posRefundMethodLabel": "ပြန်အမ်းနည်းလမ်း *",
+  "loadingPaymentMethodsLabel": "ငွေပေးချေမှုနည်းလမ်းများကို တင်နေသည်...",
+  "posConfirmPaymentLabel": "ငွေပေးချေမှု အတည်ပြုမည်",
+  "posConfirmReturnLabel": "ပြန်အမ်းမှု အတည်ပြုမည်",
+  "posCartEmptyAddItemsBeforeConfirmingPaymentMessage": "ခြင်းတောင်းထဲတွင် ကုန်ပစ္စည်းမရှိပါ။ ငွေပေးချေမှု အတည်ပြုမလုပ်ခင် ကုန်ပစ္စည်းထည့်ပါ။",
+  "posSelectPayMethodBeforeConfirmingPaymentMessage": "ငွေပေးချေမှု အတည်ပြုမလုပ်ခင် ပေးချေနည်းလမ်း ရွေးပါ။",
+  "posUnableToContinueCheckoutMessage": "ငွေရှင်းမှုကို ဆက်မလုပ်နိုင်ပါ။",
+  "posCheckoutFailedMessage": "ငွေရှင်းမှု မအောင်မြင်ပါ။",
+  "posSalesInvoiceCreatedDraftSubmitFailedMessage": "အရောင်းဘောင်ချာကို draft အဖြစ် ဖန်တီးပြီးဖြစ်သော်လည်း submit မအောင်မြင်ပါ။",
+  "saleOrderTitle": "အရောင်းအမှာစာ",
+  "saleOrderSearchItemsHint": "အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို code၊ name၊ brand ဖြင့် ရှာမည်...",
+  "saleOrderFailedToLoadItemsMessage": "အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို မတင်နိုင်ပါ။",
+  "saleOrderUnableToLoadItemsLabel": "အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို မဖွင့်နိုင်ပါ",
+  "saleOrderRefreshingItemsLabel": "အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို ပြန်တင်နေသည်...",
+  "saleOrderNoItemsFoundLabel": "အရောင်းအမှာစာ ကုန်ပစ္စည်း မတွေ့ပါ။",
+  "saleOrderInfoTitle": "အရောင်းအမှာစာ အချက်အလက်",
+  "saleOrderSaveInfoLabel": "အချက်အလက် သိမ်းမည်",
+  "saleOrderCreateTitle": "အရောင်းအမှာစာ ဖန်တီးမည်",
+  "saleOrderChooseFinishMessage": "ဤအမှာစာကို ဘယ်လိုပြီးဆုံးစေချင်သလဲ ရွေးပါ။",
+  "saleOrderCreateDraftLabel": "Draft ဖန်တီးမည်",
+  "saleOrderCreateAndSubmitLabel": "ဖန်တီးပြီး တင်မည်",
+  "saleOrderCartEmptyMessage": "ခြင်းတောင်းထဲ မရှိသေးပါ။ Sale Order မှ ကုန်ပစ္စည်းထည့်ပါ။",
+  "saleOrderAddAtLeastOneItemBeforeCreateMessage": "အရောင်းအမှာစာ မဖန်တီးခင် အနည်းဆုံး ကုန်ပစ္စည်းတစ်ခု ထည့်ပါ။",
+  "saleOrderDefaultPosProfileRequiredMessage": "မူလ POS Profile company နှင့် currency လိုအပ်သည်။",
+  "saleOrderCreateLabel": "အရောင်းအမှာစာ ဖန်တီးမည်",
+  "saleOrderCartTitle": "ခြင်းတောင်း",
+  "saleOrderClearCartLabel": "ခြင်းတောင်း ရှင်းမည်",
+  "saleOrdersFailedToLoadMessage": "အရောင်းအမှာစာများကို မတင်နိုင်ပါ။",
+  "saleOrdersEmptyMessage": "အရောင်းအမှာစာ မရှိသေးပါ။ ပထမအမှာစာ ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "saleOrderSubmitTitle": "အရောင်းအမှာစာ တင်မည်",
+  "saleOrderCancelTitle": "အရောင်းအမှာစာ ပယ်ဖျက်မည်",
+  "saleOrderDeleteTitle": "အရောင်းအမှာစာ ဖျက်မည်",
+  "viewLabel": "ကြည့်မည်",
+  "editLabel": "ပြင်မည်",
+  "returnLabel": "ပြန်နုတ်မည်",
+  "paymentLabel": "ငွေပေးချေမှု",
+  "printLabel": "ထုတ်မည်",
+  "amendLabel": "ပြင်ဆင်တင်မည်",
+  "draftLabel": "Draft",
+  "itemsLabel": "ကုန်ပစ္စည်းများ",
+  "commercialDetailsLabel": "စီးပွားရေး အသေးစိတ်အချက်အလက်",
+  "auditTrailLabel": "မှတ်တမ်းရာဇဝင်",
+  "invoiceInformationLabel": "ဘောင်ချာ အချက်အလက်",
+  "paymentSummaryLabel": "ငွေပေးချေမှု နှင့် အကျဉ်းချုပ်",
+  "returnDetailsLabel": "ပြန်နုတ်မှု အသေးစိတ်",
+  "seriesLabel": "Series",
+  "nameLabel": "အမည်",
+  "currencyLabel": "ငွေကြေး",
+  "dueDateLabel": "ကျသင့်ရက်",
+  "sourceWarehouseLabel": "မူလ ကုန်လှောင်ရုံ",
+  "targetWarehouseLabel": "ဦးတည် ကုန်လှောင်ရုံ",
+  "includePosPaymentLabel": "POS ငွေပေးချေမှု ထည့်သွင်းမည်",
+  "returnCreditNoteLabel": "ပြန်နုတ်မှု (Credit Note)",
+  "returnAgainstLabel": "ပြန်နုတ်မည့် ဘောင်ချာ",
+  "paymentAmountLabel": "ငွေပေးချေပမာဏ",
+  "outstandingAmountLabel": "ကျန်ရှိပမာဏ",
+  "amendedFromLabel": "ပြင်ဆင်ထားသည့် မူလ",
+  "creationLabel": "ဖန်တီးရက်",
+  "modifiedLabel": "နောက်ဆုံးပြင်ဆင်ချိန်",
+  "grandTotalLabel": "စုစုပေါင်းတန်ဖိုး",
+  "collectPaymentNowLabel": "အခုပဲ ငွေကောက်မည်",
+  "postingDateLabel": "တင်ရက်",
+  "searchCurrencyHint": "ငွေကြေးကို ရှာမည်",
+  "searchItemHint": "ကုန်ပစ္စည်းကို ရှာမည်",
+  "searchSourceWarehouseHint": "မူလ ကုန်လှောင်ရုံကို ရှာမည်",
+  "searchTargetWarehouseHint": "ဦးတည် ကုန်လှောင်ရုံကို ရှာမည်",
+  "searchCashBankAccountHint": "ငွေသား/ဘဏ် account ကို ရှာမည်",
+  "removeLineTooltip": "အတန်း ဖယ်ရှားမည်",
+  "scanBarcodeTooltip": "barcode scan လုပ်မည်",
+  "addLineLabel": "အတန်း ထည့်မည်",
+  "selectItemFirstHint": "အရင်ဆုံး ကုန်ပစ္စည်း ရွေးပါ",
+  "autoFilledFromOriginalSalesInvoiceHint": "မူလ Sales Invoice မှ အလိုအလျောက်ဖြည့်ထားသည်",
+  "cashBankAccountRequiredMessage": "ငွေသား/ဘဏ် account လိုအပ်သည်။",
+  "loadingCashBankAccountsLabel": "ငွေသား/ဘဏ် account များကို တင်နေသည်...",
+  "noPaymentMethodsAvailableLabel": "ငွေပေးချေမှု နည်းလမ်း မရှိပါ။",
+  "confirmPaymentLabel": "ငွေပေးချေမှု အတည်ပြုမည်",
+  "paymentDateLabel": "ငွေပေးချေရက်",
+  "paidAmountLabel": "ပေးပြီးပမာဏ",
+  "outstandingLabel": "ကျန်ရှိ",
+  "salesInvoiceDetailTitle": "အရောင်းဘောင်ချာ အသေးစိတ်",
+  "salesInvoiceEditTitle": "အရောင်းဘောင်ချာ ပြင်မည်",
+  "salesInvoiceAmendTitle": "အရောင်းဘောင်ချာ ပြင်ဆင်တင်မည်",
+  "salesInvoiceReturnTitle": "ပြန်နုတ် အရောင်းဘောင်ချာ",
+  "salesInvoiceCreateTitle": "အရောင်းဘောင်ချာ ဖန်တီးမည်",
+  "salesInvoiceItemsSectionSubtitle": "ဘောင်ချာ line များကို အရေအတွက်နှင့် တစ်ခုဈေးနှုန်းဖြင့် ပြသထားသည်။",
+  "salesInvoiceCommercialDetailsSubtitle": "အရောင်းနှင့် ငွေရှင်းမှုအတွက် အသုံးပြုသော ဘောင်ချာ အချက်အလက်များပါ။",
+  "salesInvoiceAuditTrailSubtitle": "ERPNext ကိုရှိ creation နှင့် last modified အချိန်များပါ။",
+  "salesInvoicePrintActionLabel": "အရောင်းဘောင်ချာ ထုတ်မည်",
+  "salesInvoiceSubmitActionLabel": "အရောင်းဘောင်ချာ တင်မည်",
+  "salesInvoiceCancelActionLabel": "အရောင်းဘောင်ချာ ပယ်ဖျက်မည်",
+  "salesInvoiceDeleteActionLabel": "အရောင်းဘောင်ချာ ဖျက်မည်",
+  "salesInvoiceCreateReturnActionLabel": "ပြန်နုတ် အရောင်းဘောင်ချာ ဖန်တီးမည်",
+  "salesInvoiceAmendActionLabel": "အရောင်းဘောင်ချာ ပြင်ဆင်တင်မည်",
+  "salesInvoicesFailedToLoadMessage": "အရောင်းဘောင်ချာများကို မတင်နိုင်ပါ။",
+  "salesInvoicesEmptyMessage": "အရောင်းဘောင်ချာ မရှိသေးပါ။ ပထမအရောင်းဘောင်ချာ ဖန်တီးရန် Add ကို နှိပ်ပါ။",
+  "salesInvoiceDeleteRequiresCancelMessage": "submit တင်ပြီး Sales Invoice များကို ဖျက်မည်ဆိုလျှင် အရင် cancel လုပ်ရမည်။",
+  "salesInvoiceDeletedSuccessfullyMessage": "အရောင်းဘောင်ချာ ဖျက်ပြီးပါပြီ။",
+  "salesInvoiceSubmittedSuccessfullyMessage": "အရောင်းဘောင်ချာ တင်ပြီးပါပြီ။",
+  "salesInvoiceCancelledSuccessfullyMessage": "အရောင်းဘောင်ချာ ပယ်ဖျက်ပြီးပါပြီ။ အခု amend သို့မဟုတ် delete လုပ်နိုင်ပါပြီ။",
+  "salesInvoiceSavedDraftMessage": "အရောင်းဘောင်ချာကို draft အဖြစ် သိမ်းပြီးပါပြီ။",
+  "salesInvoiceAmendedSavedDraftMessage": "ပြင်ဆင်တင်ထားသော အရောင်းဘောင်ချာကို draft အဖြစ် ဖန်တီးပြီးပါပြီ။",
+  "salesInvoiceReturnSavedDraftMessage": "ပြန်နုတ် အရောင်းဘောင်ချာကို draft အဖြစ် ဖန်တီးပြီးပါပြီ။",
+  "salesInvoiceCreatedSavedDraftMessage": "အရောင်းဘောင်ချာကို draft အဖြစ် ဖန်တီးပြီးပါပြီ။",
+  "salesInvoiceOnlyDraftEditableMessage": "draft Sales Invoice များကိုပဲ ပြင်နိုင်ပါသည်။ Cancelled invoice များကို ဆက်လုပ်ရန် amend လုပ်ရမည်။",
+  "salesInvoiceReadOnlyPermissionMessage": "Sales Invoice အတွက် read-only permission ပဲ ရှိပါသည်။",
+  "salesInvoiceNoAmendPermissionMessage": "Sales Invoice amend လုပ်ရန် permission မရှိပါ။",
+  "salesInvoiceReturnNotAllowedCreditNoteIssuedMessage": "ဤ Sales Invoice အတွက် credit note ထုတ်ပြီးဖြစ်သည့်အတွက် return မလုပ်နိုင်ပါ။",
+  "salesInvoiceNoReturnPermissionMessage": "return sales invoice ဖန်တီးရန် permission မရှိပါ။",
+  "salesInvoiceNoCreatePermissionMessage": "sales invoice ဖန်တီးရန် permission မရှိပါ။",
+  "salesInvoiceUnavailableForPaymentMessage": "ဤ sales invoice ကို ငွေကောက်မရနိုင်ပါ။",
+  "salesInvoiceUnableToRecordPaymentMessage": "ငွေပေးချေမှုကို မှတ်တမ်းမတင်နိုင်ပါ။",
+  "salesInvoiceDeleteConfirmationMessage": "{invoiceId} ကို ဖျက်မလား။",
+  "@salesInvoiceDeleteConfirmationMessage": {
+    "placeholders": {
+      "invoiceId": {
+        "type": "String"
+      }
+    }
+  },
+  "salesInvoiceSubmitConfirmationMessage": "{invoiceId} ကို တင်မလား။",
+  "@salesInvoiceSubmitConfirmationMessage": {
+    "placeholders": {
+      "invoiceId": {
+        "type": "String"
+      }
+    }
+  },
+  "salesInvoiceCancelConfirmationMessage": "{invoiceId} ကို ပယ်ဖျက်မလား။",
+  "@salesInvoiceCancelConfirmationMessage": {
+    "placeholders": {
+      "invoiceId": {
+        "type": "String"
+      }
+    }
+  },
+  "salesInvoiceNoItemFoundForBarcodeMessage": "barcode {code} အတွက် ကုန်ပစ္စည်း မတွေ့ပါ။",
+  "@salesInvoiceNoItemFoundForBarcodeMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "salesInvoiceItemRequiredInLineMessage": "အတန်း {lineNumber} တွင် Item လိုအပ်သည်။",
+  "@salesInvoiceItemRequiredInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceQtyNotZeroInLineMessage": "အတန်း {lineNumber} တွင် Qty ကို 0 မဖြစ်ရပါ။",
+  "@salesInvoiceQtyNotZeroInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceQtyGreaterThanZeroInLineMessage": "အတန်း {lineNumber} တွင် Qty ကို 0 ထက် ကြီးရမည်။",
+  "@salesInvoiceQtyGreaterThanZeroInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceReturnQtyNegativeInLineMessage": "အတန်း {lineNumber} တွင် return qty ကို negative ဖြစ်ရမည်။",
+  "@salesInvoiceReturnQtyNegativeInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceItemPriceValidInLineMessage": "အတန်း {lineNumber} တွင် Item Price မှန်ကန်ရမည်။",
+  "@salesInvoiceItemPriceValidInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceUomRequiredInLineMessage": "အတန်း {lineNumber} တွင် UOM လိုအပ်သည်။",
+  "@salesInvoiceUomRequiredInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceBatchRequiredInLineMessage": "အတန်း {lineNumber} တွင် Batch No လိုအပ်သည်။",
+  "@salesInvoiceBatchRequiredInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceExpiryValidInLineMessage": "အတန်း {lineNumber} တွင် Expiry Date မှန်ကန်ရမည်။",
+  "@salesInvoiceExpiryValidInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceAtLeastOneLineRequiredMessage": "အနည်းဆုံး item line တစ်ခု လိုအပ်သည်။",
+  "salesInvoiceSourceWarehouseRequiredMessage": "Source Warehouse လိုအပ်သည်။",
+  "salesInvoiceTargetWarehouseRequiredMessage": "Target Warehouse လိုအပ်သည်။",
+  "salesInvoiceReturnAgainstRequiredMessage": "Return Against invoice လိုအပ်သည်။",
+  "salesInvoiceModeOfPaymentRequiredForPosMessage": "POS invoice အတွက် Mode of Payment လိုအပ်သည်။",
+  "salesInvoicePosPaymentAmountGreaterThanZeroMessage": "POS invoice အတွက် Payment Amount ကို 0 ထက် ကြီးရမည်။",
+  "salesInvoicePosReturnPaymentAmountNotZeroMessage": "POS return invoice အတွက် Payment Amount ကို 0 မဖြစ်ရပါ။",
+  "salesInvoiceLineLabel": "အတန်း {lineNumber}",
+  "@salesInvoiceLineLabel": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoicePaymentRecordedSuccessfullyMessage": "ငွေပေးချေမှု အောင်မြင်စွာ မှတ်တမ်းတင်ပြီးပါပြီ။",
+  "salesInvoicePaymentEntryRecordedSuccessfullyMessage": "Payment {paymentEntryId} ကို အောင်မြင်စွာ မှတ်တမ်းတင်ပြီးပါပြီ။",
+  "@salesInvoicePaymentEntryRecordedSuccessfullyMessage": {
+    "placeholders": {
+      "paymentEntryId": {
+        "type": "String"
+      }
+    }
+  },
+  "keepSubmittedLabel": "submit အဖြစ်ထားမည်",
+  "cancelInvoiceLabel": "invoice ကို ပယ်ဖျက်မည်",
+  "sortItemNameAscLabel": "ကုန်ပစ္စည်းအမည် A-Z",
+  "sortItemNameDescLabel": "ကုန်ပစ္စည်းအမည် Z-A",
+  "sortPriceLowHighLabel": "ဈေးနှုန်း အနိမ့်မှအမြင့်",
+  "sortPriceHighLowLabel": "ဈေးနှုန်း အမြင့်မှအနိမ့်",
+  "sortQtyHighLowLabel": "အရေအတွက် အမြင့်မှအနိမ့်",
+  "pleaseSelect": "{label} ကို ရွေးပါ။",
+  "@pleaseSelect": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "searchIn": "{target} တွင် ရှာဖွေရန်",
+  "@searchIn": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "searchingPosItemsFor": "\"{query}\" အတွက် POS ကုန်ပစ္စည်းများကို ရှာနေသည်...",
+  "@searchingPosItemsFor": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noPosItemsMatched": "\"{query}\" နှင့် ကိုက်ညီသော POS ကုန်ပစ္စည်း မရှိပါ။",
+  "@noPosItemsMatched": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "posUnavailableSelectedWarehouseMessage": "{item} ရှိသော်လည်း ရွေးထားသော ကုန်လှောင်ရုံတွင် မရရှိနိုင်ပါ။",
+  "@posUnavailableSelectedWarehouseMessage": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "posUnavailableWarehouseNamedMessage": "{item} ရှိသော်လည်း {warehouse} တွင် မရရှိနိုင်ပါ။",
+  "@posUnavailableWarehouseNamedMessage": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "warehouse": {
+        "type": "String"
+      }
+    }
+  },
+  "posNoItemFoundForCodeMessage": "\"{code}\" အတွက် POS ကုန်ပစ္စည်း မတွေ့ပါ။",
+  "@posNoItemFoundForCodeMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "posUnableToLoadScannedItemMessage": "scan လုပ်ထားသော ကုန်ပစ္စည်းကို မတင်နိုင်ပါ။",
+  "posReturnLoadedFromInvoiceMessage": "{invoiceId} မှ ပြန်အမ်းဒေတာကို တင်ပြီးပါပြီ။ ခြင်းတောင်းကိုစစ်ပြီး ပြန်အမ်းမှု အတည်ပြုပါ။",
+  "@posReturnLoadedFromInvoiceMessage": {
+    "placeholders": {
+      "invoiceId": {
+        "type": "String"
+      }
+    }
+  },
+  "posRemovedFromCartMessage": "{itemName} ကို ခြင်းတောင်းမှ ဖယ်ရှားပြီးပါပြီ။",
+  "@posRemovedFromCartMessage": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "posInCartLabel": "ခြင်းတောင်းထဲ: {qty}",
+  "@posInCartLabel": {
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      }
+    }
+  },
+  "searchingSaleOrderItemsFor": "\"{query}\" အတွက် Sale Order ကုန်ပစ္စည်းများကို ရှာနေသည်...",
+  "@searchingSaleOrderItemsFor": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noSaleOrderItemsMatched": "\"{query}\" နှင့် ကိုက်ညီသော Sale Order ကုန်ပစ္စည်း မရှိပါ။",
+  "@noSaleOrderItemsMatched": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderUnavailableCurrentItemCatalogMessage": "{item} ရှိသော်လည်း လက်ရှိ item catalog တွင် မရရှိနိုင်ပါ။",
+  "@saleOrderUnavailableCurrentItemCatalogMessage": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderNoItemFoundForCodeMessage": "\"{code}\" အတွက် Sale Order ကုန်ပစ္စည်း မတွေ့ပါ။",
+  "@saleOrderNoItemFoundForCodeMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderUnableToLoadScannedItemMessage": "scan လုပ်ထားသော ကုန်ပစ္စည်းကို မတင်နိုင်ပါ။",
+  "saleOrderAddedMessage": "{itemName} ကို Sale Order ထဲသို့ ထည့်ပြီးပါပြီ။",
+  "@saleOrderAddedMessage": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderSubmittedSuccessfullyMessage": "Sales Order {orderId} ကို အောင်မြင်စွာ တင်ပြီးပါပြီ။",
+  "@saleOrderSubmittedSuccessfullyMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderCreatedDraftSubmitFailedMessage": "Sales Order {orderId} ကို draft အဖြစ် ဖန်တီးပြီးဖြစ်သော်လည်း submit မအောင်မြင်ပါ။ {reason}",
+  "@saleOrderCreatedDraftSubmitFailedMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderCreatedAsDraftMessage": "Sales Order {orderId} ကို draft အဖြစ် ဖန်တီးပြီးပါပြီ။",
+  "@saleOrderCreatedAsDraftMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderRemovedFromCartMessage": "{itemName} ကို ခြင်းတောင်းမှ ဖယ်ရှားပြီးပါပြီ။",
+  "@saleOrderRemovedFromCartMessage": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderSubmitConfirmationMessage": "Sales Order {orderId} ကို တင်မလား။ တင်ပြီးနောက် ထပ်မပြင်နိုင်တော့ပါ။",
+  "@saleOrderSubmitConfirmationMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderCancelConfirmationMessage": "Sales Order {orderId} ကို ပယ်ဖျက်မလား။ ဤအရာကို order ကို void လုပ်ရမည့်အချိန်တွင်သာ အသုံးပြုသင့်ပါသည်။",
+  "@saleOrderCancelConfirmationMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderDeleteConfirmationMessage": "Sales Order {orderId} ကို ဖျက်မလား။ ဤအရာကို ပြန်မရနိုင်ပါ။",
+  "@saleOrderDeleteConfirmationMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderCancelledSuccessfullyMessage": "Sales Order {orderId} ကို အောင်မြင်စွာ ပယ်ဖျက်ပြီးပါပြီ။",
+  "@saleOrderCancelledSuccessfullyMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderDeletedSuccessfullyMessage": "Sales Order {orderId} ကို အောင်မြင်စွာ ဖျက်ပြီးပါပြီ။",
+  "@saleOrderDeletedSuccessfullyMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "idLabel": "ID",
+  "codeLabel": "ကုဒ်",
+  "groupLabel": "အုပ်စု",
+  "leafLabel": "Leaf",
+  "typeLabel": "အမျိုးအစား",
+  "parentLabel": "မိခင်",
+  "descriptionLabel": "ဖော်ပြချက်",
+  "actionsLabel": "လုပ်ဆောင်ချက်များ",
+  "individualLabel": "တစ်ဦးချင်း",
+  "customersLabel": "ဝယ်သူများ",
+  "warehousesLabel": "ကုန်လှောင်ရုံများ",
+  "suppliersLabel": "ပေးသွင်းသူများ",
+  "brandsLabel": "ကုန်အမှတ်တံဆိပ်များ",
+  "itemGroupsLabel": "ကုန်ပစ္စည်း အုပ်စုများ",
+  "itemPricesLabel": "ဈေးနှုန်းများ",
+  "customerNameLabel": "ဝယ်သူအမည်",
+  "customerTypeLabel": "ဝယ်သူအမျိုးအစား",
+  "customerGroupLabel": "ဝယ်သူအုပ်စု",
+  "defaultPriceListLabel": "မူရင်း ဈေးနှုန်းစာရင်း",
+  "warehouseNameLabel": "ကုန်လှောင်ရုံအမည်",
+  "parentWarehouseLabel": "မိခင်ကုန်လှောင်ရုံ",
+  "supplierNameLabel": "ပေးသွင်းသူအမည်",
+  "supplierGroupLabel": "ပေးသွင်းသူအုပ်စု",
+  "brandNameLabel": "ကုန်အမှတ်တံဆိပ်အမည်",
+  "itemGroupNameLabel": "ကုန်ပစ္စည်းအုပ်စုအမည်",
+  "parentItemGroupLabel": "မိခင်ကုန်ပစ္စည်းအုပ်စု",
+  "itemCodeLabel": "ကုန်ပစ္စည်းကုဒ်",
+  "validFromLabel": "စတင်သက်ရောက်ရက်",
+  "rateLabel": "နှုန်းထား",
+  "isGroupLabel": "အုပ်စုအဖြစ်ထားမည်",
+  "enabledLabel": "အသုံးပြုနိုင်",
+  "disabledLabel": "ပိတ်ထားသည်",
+  "noParentLabel": "မရှိပါ",
+  "containerLabel": "စုစည်းအုပ်စု",
+  "stockEntryLabel": "စတော့မှတ်တမ်း",
+  "nestedGroupLabel": "အုပ်စုခွဲ",
+  "assignableLabel": "တိုက်ရိုက်သုံးနိုင်",
+  "searchCustomersHint": "ဝယ်သူအမည်၊ ကုဒ်၊ အုပ်စုတို့ဖြင့် ရှာပါ...",
+  "searchWarehousesHint": "ကုန်လှောင်ရုံအမည်၊ ကုမ္ပဏီ သို့မဟုတ် မိခင်ဖြင့် ရှာပါ...",
+  "searchSuppliersHint": "ပေးသွင်းသူကုဒ်၊ အမည် သို့မဟုတ် အုပ်စုဖြင့် ရှာပါ...",
+  "searchBrandsHint": "ကုန်အမှတ်တံဆိပ်အမည် သို့မဟုတ် ဖော်ပြချက်ဖြင့် ရှာပါ...",
+  "searchItemGroupsHint": "ကုန်ပစ္စည်းအုပ်စုအမည် သို့မဟုတ် မိခင်ဖြင့် ရှာပါ...",
+  "searchItemPricesHint": "ကုန်ပစ္စည်းကုဒ်၊ အမည် သို့မဟုတ် ဈေးနှုန်းစာရင်းဖြင့် ရှာပါ...",
+  "selectItemLabel": "ကုန်ပစ္စည်းရွေးပါ",
+  "readFromItemHintLabel": "ကုန်ပစ္စည်းမှ ယူမည်",
+  "@createTitle": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "createTitle": "{entity} ဖန်တီးမည်",
+  "@editTitle": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "editTitle": "{entity} ပြင်ဆင်မည်",
+  "@detailTitle": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "detailTitle": "{entity} အသေးစိတ်",
+  "@deleteTitle": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteTitle": "{entity} ဖျက်မည်",
+  "@deleteConfirmationMessage": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteConfirmationMessage": "{target} ကို ဖျက်မလား။",
+  "@createdSuccessfullyMessage": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "createdSuccessfullyMessage": "{entity} ဖန်တီးပြီးပါပြီ။",
+  "@updatedSuccessfullyMessage": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "updatedSuccessfullyMessage": "{entity} ပြင်ဆင်ပြီးပါပြီ။",
+  "@deletedSuccessfullyMessage": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedSuccessfullyMessage": "{entity} ဖျက်ပြီးပါပြီ။",
+  "stockBalancesLabel": "ကုန်လက်ကျန်များ",
+  "expenseEntryLabel": "အသုံးစရိတ်စာရင်း",
+  "expenseEntriesLabel": "အသုံးစရိတ်စာရင်းများ",
+  "expenseTypesLabel": "အသုံးစရိတ်အမျိုးအစားများ",
+  "purchaseInvoiceLabel": "ဝယ်ယူမှုဘောင်ချာ",
+  "purchaseInvoicesLabel": "ဝယ်ယူမှုဘောင်ချာများ",
+  "actualQtyLabel": "အမှန်တကယ် အရေအတွက်",
+  "valuationRateLabel": "တန်ဖိုးသတ်မှတ်နှုန်း",
+  "entryDateLabel": "စာရင်းသွင်းရက်",
+  "remarkLabel": "မှတ်ချက်",
+  "keepDraftLabel": "draft အတိုင်းထားမည်",
+  "cancelEntryLabel": "စာရင်းပယ်ဖျက်မည်",
+  "searchPurchaseInvoicesHint": "ရောင်းသူ၊ ကုမ္ပဏီ သို့မဟုတ် အခြေအနေဖြင့် ရှာပါ...",
+  "searchStockBalancesHint": "ကုန်ပစ္စည်းကုဒ်၊ အမည်၊ barcode၊ ကုန်လှောင်ရုံဖြင့် ရှာပါ",
+  "searchExpenseEntriesHint": "ID သို့မဟုတ် ရက်စွဲဖြင့် ရှာပါ...",
+  "searchExpenseTypesHint": "အသုံးစရိတ်အမျိုးအစား သို့မဟုတ် ID ဖြင့် ရှာပါ...",
+  "searchSupplierHint": "ရောင်းသူကို ရှာပါ",
+  "selectCompanyHint": "ကုမ္ပဏီ ရွေးပါ",
+  "selectCurrencyHint": "ငွေကြေး ရွေးပါ",
+  "selectWarehouseHint": "ကုန်လှောင်ရုံ ရွေးပါ",
+  "submittedPurchaseInvoicesMustBeCancelledBeforeDeletionMessage": "တင်ပြီးသော ဝယ်ယူမှုဘောင်ချာများကို မဖျက်ခင် ပယ်ဖျက်ရပါမည်။",
+  "purchaseInvoiceSubmittedMessage": "ဝယ်ယူမှုဘောင်ချာ တင်ပြီးပါပြီ။",
+  "purchaseInvoiceCancelledMessage": "ဝယ်ယူမှုဘောင်ချာ ပယ်ဖျက်ပြီးပါပြီ။ ယခု amend သို့မဟုတ် delete လုပ်နိုင်ပါပြီ။",
+  "purchaseInvoiceDeletedMessage": "ဝယ်ယူမှုဘောင်ချာ ဖျက်ပြီးပါပြီ။",
+  "purchaseInvoiceDetailTitle": "ဝယ်ယူမှုဘောင်ချာ အသေးစိတ်",
+  "purchaseInvoiceSavedDraftMessage": "ဝယ်ယူမှုဘောင်ချာကို draft အဖြစ်သိမ်းပြီးပါပြီ။",
+  "purchaseInvoiceCreatedDraftMessage": "ဝယ်ယူမှုဘောင်ချာကို draft အဖြစ်ဖန်တီးပြီးပါပြီ။",
+  "purchaseInvoiceAmendedDraftMessage": "ပြင်ဆင်ထားသော ဝယ်ယူမှုဘောင်ချာကို draft အဖြစ်ဖန်တီးပြီးပါပြီ။",
+  "purchaseInvoiceReturnDraftMessage": "Return ဝယ်ယူမှုဘောင်ချာကို draft အဖြစ်ဖန်တီးပြီးပါပြီ။",
+  "purchaseInvoiceReturnNotAllowedMessage": "ဤဝယ်ယူမှုဘောင်ချာအတွက် debit note ထုတ်ပြီးသားဖြစ်ခြင်း သို့မဟုတ် return ဖြစ်နေခြင်းကြောင့် return မလုပ်နိုင်ပါ။",
+  "purchaseInvoiceFailedToLoadItemsMessage": "ကုန်ပစ္စည်းများကို မတင်နိုင်ပါ။ ချိတ်ဆက်မှုကို စစ်ပြီး ထပ်စမ်းပါ။",
+  "purchaseInvoiceReadOnlyPermissionMessage": "ဝယ်ယူမှုဘောင်ချာကို ဖတ်ရှုခွင့်သာ ရှိပါသည်။",
+  "purchaseInvoiceNoAmendPermissionMessage": "ဝယ်ယူမှုဘောင်ချာ amend လုပ်ခွင့် မရှိပါ။",
+  "purchaseInvoiceNoReturnPermissionMessage": "return ဝယ်ယူမှုဘောင်ချာ ဖန်တီးခွင့် မရှိပါ။",
+  "purchaseInvoiceNoCreatePermissionMessage": "ဝယ်ယူမှုဘောင်ချာ ဖန်တီးခွင့် မရှိပါ။",
+  "purchaseInvoiceOnlyDraftEditCancelledMessage": "draft ဝယ်ယူမှုဘောင်ချာများကိုသာ ပြင်ဆင်နိုင်ပါသည်။ cancelled ဘောင်ချာများကို amend လုပ်ပြီး ဆက်လုပ်ရပါမည်။",
+  "purchaseInvoiceOnlyDraftEditSubmittedMessage": "draft ဝယ်ယူမှုဘောင်ချာများကိုသာ ပြင်ဆင်နိုင်ပါသည်။ submitted ဘောင်ချာများကို အရင်ပယ်ဖျက်ရပါမည်။",
+  "failedToLoadPurchaseInvoicesMessage": "ဝယ်ယူမှုဘောင်ချာများကို မတင်နိုင်ပါ။",
+  "noPurchaseInvoicesFoundMessage": "ဝယ်ယူမှုဘောင်ချာ မရှိသေးပါ။ ပထမဘောင်ချာကို ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "noPurchaseInvoicesMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ဝယ်ယူမှုဘောင်ချာ မရှိပါ။",
+  "noPurchaseInvoiceItemsFoundMessage": "ကုန်ပစ္စည်းမတွေ့ပါ။",
+  "@purchaseInvoiceBarcodeNotFoundMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "purchaseInvoiceBarcodeNotFoundMessage": "barcode {code} အတွက် ကုန်ပစ္စည်းမတွေ့ပါ။",
+  "purchaseInvoiceLineItemQtyRequiredMessage": "item line တစ်ကြောင်းစီတွင် မှန်ကန်သော ကုန်ပစ္စည်းနှင့် အရေအတွက် လိုအပ်ပါသည်။",
+  "purchaseInvoiceLineQtyPositiveMessage": "item line တစ်ကြောင်းစီတွင် အပေါင်း အရေအတွက် လိုအပ်ပါသည်။",
+  "purchaseInvoiceLineQtyNegativeForReturnMessage": "return ဝယ်ယူမှုဘောင်ချာတွင် line အားလုံးကို အနုတ် အရေအတွက်ဖြင့် ထည့်ရပါမည်။",
+  "purchaseInvoiceLineValidRateMessage": "item တစ်ကြောင်းစီ၏ နှုန်းထားသည် မှန်ကန်ရပါမည်။",
+  "purchaseInvoiceLineValidUomMessage": "item line တစ်ကြောင်းစီတွင် မှန်ကန်သော UOM လိုအပ်ပါသည်။",
+  "@purchaseInvoiceBatchRequiredInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "purchaseInvoiceBatchRequiredInLineMessage": "line {lineNumber} တွင် Batch No လိုအပ်ပါသည်။",
+  "originalPurchaseInvoiceAutofillHint": "မူရင်းဝယ်ယူမှုဘောင်ချာမှ auto ဖြည့်ထားသည်",
+  "lineTotalLabel": "လိုင်းစုစုပေါင်း",
+  "lineLabel": "လိုင်း",
+  "enterRateHint": "နှုန်းထား ထည့်ပါ",
+  "enterSerialNumberHint": "serial number ထည့်ပါ",
+  "enterValidQtyMessage": "မှန်ကန်သော အရေအတွက်ထည့်ပါ",
+  "enterNegativeQtyMessage": "အနုတ်အရေအတွက် ထည့်ပါ",
+  "enterValidRateMessage": "မှန်ကန်သော နှုန်းထားထည့်ပါ",
+  "purchaseInvoiceAtLeastOneLineMessage": "အနည်းဆုံး item line တစ်ကြောင်း ထည့်ပါ။",
+  "returnNotAllowedForPurchaseInvoiceMessage": "ဤဝယ်ယူမှုဘောင်ချာအတွက် return မလုပ်နိုင်ပါ။",
+  "purchaseInvoiceNotAvailableForPaymentMessage": "ဤဝယ်ယူမှုဘောင်ချာသည် ငွေပေးချေမှုအတွက် မရနိုင်သေးပါ။",
+  "purchaseInvoiceReturnAgainstRequiredMessage": "Return Against လိုအပ်ပါသည်။",
+  "purchaseInvoiceModeOfPaymentRequiredWhenPaidMessage": "Is Paid ဖွင့်ထားလျှင် Mode of Payment လိုအပ်ပါသည်။",
+  "purchaseInvoiceCashBankAccountRequiredWhenPaidMessage": "Is Paid ဖွင့်ထားလျှင် Cash/Bank Account လိုအပ်ပါသည်။",
+  "purchaseInvoicePaymentAmountCannotBeZeroWhenPaidMessage": "Is Paid ဖွင့်ထားလျှင် Payment Amount သည် သုည မဖြစ်ရပါ။",
+  "purchaseInvoicePaymentAmountMustBePositiveWhenPaidMessage": "Is Paid ဖွင့်ထားလျှင် Payment Amount သည် သုညထက် ကြီးရပါမည်။",
+  "stockBalanceCreatedMessage": "ကုန်လက်ကျန် ဖန်တီးပြီးပါပြီ။",
+  "stockBalanceUpdatedMessage": "ကုန်လက်ကျန် ပြင်ဆင်ပြီးပါပြီ။",
+  "failedToLoadStockBalancesMessage": "ကုန်လက်ကျန်များကို မတင်နိုင်ပါ။",
+  "noStockBalancesFoundMessage": "ကုန်လက်ကျန် မတွေ့ပါ။",
+  "noStockBalancesMatchSearchMessage": "လက်ရှိ filter များနှင့် ကိုက်ညီသော ကုန်လက်ကျန် မရှိပါ။",
+  "noPermissionStockBalancesViewMessage": "ကုန်လက်ကျန်များကို ကြည့်ရှုခွင့် မရှိပါ။",
+  "scanBarcodeOrQrTooltip": "Barcode / QR scan လုပ်မည်",
+  "@noStockItemFoundForBarcodeMessage": {
+    "placeholders": {
+      "barcode": {
+        "type": "String"
+      }
+    }
+  },
+  "noStockItemFoundForBarcodeMessage": "barcode {barcode} အတွက် ကုန်ပစ္စည်းမတွေ့ပါ။",
+  "actualQtyRequiredMessage": "အမှန်တကယ် အရေအတွက် လိုအပ်သည်",
+  "actualQtyValidNumberMessage": "အမှန်တကယ် အရေအတွက်သည် မှန်ကန်သော ဂဏန်းဖြစ်ရပါမည်",
+  "valuationRateRequiredMessage": "တန်ဖိုးသတ်မှတ်နှုန်း လိုအပ်သည်",
+  "valuationRateGreaterThanZeroMessage": "တန်ဖိုးသတ်မှတ်နှုန်းသည် 0 ထက် ကြီးရပါမည်",
+  "autoGeneratedLabel": "အလိုအလျောက်ဖန်တီးထားသည်",
+  "failedToLoadExpenseEntriesMessage": "အသုံးစရိတ်စာရင်းများကို မတင်နိုင်ပါ။",
+  "failedToLoadExpenseEntryFormMessage": "အသုံးစရိတ်စာရင်း form ကို မတင်နိုင်ပါ။",
+  "failedToLoadExpenseTypesMessage": "အသုံးစရိတ်အမျိုးအစားများကို မတင်နိုင်ပါ။",
+  "noExpenseEntriesFoundMessage": "အသုံးစရိတ်စာရင်း မတွေ့ပါ။",
+  "noExpenseEntriesMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော အသုံးစရိတ်စာရင်း မရှိပါ။",
+  "noExpenseTypesFoundMessage": "အသုံးစရိတ်အမျိုးအစား မတွေ့ပါ။",
+  "noExpenseTypesMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော အသုံးစရိတ်အမျိုးအစား မရှိပါ။",
+  "noPermissionExpenseEntriesViewMessage": "အသုံးစရိတ်စာရင်းများကို ကြည့်ရှုခွင့် မရှိပါ။",
+  "noPermissionExpenseEntriesAccessMessage": "အသုံးစရိတ်စာရင်းကို အသုံးပြုခွင့် မရှိပါ။",
+  "noPermissionExpenseTypesViewMessage": "အသုံးစရိတ်အမျိုးအစားများကို ကြည့်ရှုခွင့် မရှိပါ။",
+  "expenseEntrySubmittedMessage": "အသုံးစရိတ်စာရင်း တင်ပြီးပါပြီ။",
+  "expenseEntryCancelledMessage": "အသုံးစရိတ်စာရင်း ပယ်ဖျက်ပြီးပါပြီ။ ယခု delete လုပ်နိုင်ပါပြီ။",
+  "expenseEntryDeletedMessage": "အသုံးစရိတ်စာရင်း ဖျက်ပြီးပါပြီ။",
+  "expenseEntrySavedDraftMessage": "အသုံးစရိတ်စာရင်းကို draft အဖြစ်သိမ်းပြီးပါပြီ။",
+  "submittedExpenseEntriesMustBeCancelledBeforeDeletionMessage": "တင်ပြီးသော အသုံးစရိတ်စာရင်းများကို မဖျက်ခင် ပယ်ဖျက်ရပါမည်။",
+  "noExpenseTypesAvailableMessage": "အသုံးစရိတ်အမျိုးအစား မရှိသေးပါ။",
+  "noPaymentModesAvailableMessage": "ငွေပေးချေမှုနည်းလမ်း မရှိသေးပါ။",
+  "writeRemarkHint": "မှတ်ချက်ရေးပါ",
+  "cameraNotConnectedExpenseEntriesMessage": "အသုံးစရိတ်စာရင်းများအတွက် image capture မချိတ်ရသေးပါ။",
+  "voiceInputNotConnectedExpenseEntriesMessage": "အသုံးစရိတ်စာရင်းများအတွက် voice input မချိတ်ရသေးပါ။",
+  "processToPaymentTitle": "ငွေပေးချေမှု ဆက်လုပ်ရန်",
+  "selectCurrencyTitle": "ငွေကြေးရွေးပါ",
+  "selectExpenseTypeTitle": "အသုံးစရိတ်အမျိုးအစားရွေးပါ",
+  "selectModeOfPaymentTitle": "ငွေပေးချေမှုနည်းလမ်းရွေးပါ",
+  "yesterdayLabel": "မနေ့က",
+  "todayLabel": "ယနေ့",
+  "failedToSubmitExpenseEntryMessage": "အသုံးစရိတ်စာရင်းကို submit မလုပ်နိုင်ပါ။",
+  "failedToSaveExpenseEntryMessage": "အသုံးစရိတ်စာရင်းကို မသိမ်းနိုင်ပါ။",
+  "@fieldRequiredMessage": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldRequiredMessage": "{field} လိုအပ်သည်။",
+  "@fieldValidNumberMessage": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldValidNumberMessage": "{field} သည် မှန်ကန်သော ကိန်းဂဏန်း ဖြစ်ရမည်။",
+  "@fieldValidDateMessage": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldValidDateMessage": "{field} သည် မှန်ကန်သော ရက်စွဲ ဖြစ်ရမည်။",
+  "failedToLoadCustomersMessage": "ဝယ်သူများကို မတင်နိုင်ပါ။",
+  "failedToLoadWarehousesMessage": "ကုန်လှောင်ရုံများကို မတင်နိုင်ပါ။",
+  "failedToLoadSuppliersMessage": "ပေးသွင်းသူများကို မတင်နိုင်ပါ။",
+  "failedToLoadBrandsMessage": "ကုန်အမှတ်တံဆိပ်များကို မတင်နိုင်ပါ။",
+  "failedToLoadItemGroupsMessage": "ကုန်ပစ္စည်းအုပ်စုများကို မတင်နိုင်ပါ။",
+  "failedToLoadItemPricesMessage": "ဈေးနှုန်းများကို မတင်နိုင်ပါ။",
+  "noCustomersFoundMessage": "ဝယ်သူမရှိသေးပါ။ ပထမ ဝယ်သူကို ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "noWarehousesFoundMessage": "ကုန်လှောင်ရုံမရှိသေးပါ။ ပထမ ကုန်လှောင်ရုံကို ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "noSuppliersFoundMessage": "ပေးသွင်းသူမရှိသေးပါ။ ပထမ ပေးသွင်းသူကို ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "noBrandsFoundMessage": "ကုန်အမှတ်တံဆိပ်မရှိသေးပါ။ ပထမ ကုန်အမှတ်တံဆိပ်ကို ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "noItemGroupsFoundMessage": "ကုန်ပစ္စည်းအုပ်စုမရှိသေးပါ။ ပထမ ကုန်ပစ္စည်းအုပ်စုကို ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "noItemPricesFoundMessage": "ဈေးနှုန်းမရှိသေးပါ။ Add ကိုနှိပ်၍ ဖန်တီးပါ။",
+  "noWarehousesMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်လှောင်ရုံမရှိပါ။",
+  "noSuppliersMatchSearchMessage": "လက်ရှိ filter များနှင့် ကိုက်ညီသော ပေးသွင်းသူမရှိပါ။",
+  "noBrandsMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်အမှတ်တံဆိပ်မရှိပါ။",
+  "noItemGroupsMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်ပစ္စည်းအုပ်စုမရှိပါ။",
+  "itemGroupIsGroupHint": "ဤအုပ်စုအောက်တွင် ကုန်ပစ္စည်းအုပ်စုခွဲများ ထည့်မည်ဆိုပါက ဖွင့်ပါ။",
+  "warehouseIsGroupHint": "ဤကုန်လှောင်ရုံအောက်တွင် ကုန်လှောင်ရုံခွဲများ ထည့်မည်ဆိုပါက ဖွင့်ပါ။",
+  "warehouseEnabledHint": "ဤကုန်လှောင်ရုံကို မသုံးတော့ပါက ပိတ်ပါ။"
+,
+  "usersLabel": "အသုံးပြုသူများ",
+  "userLabel": "အသုံးပြုသူ",
+  "userIdLabel": "အသုံးပြုသူ ID",
+  "userTypeLabel": "အသုံးပြုသူ အမျိုးအစား",
+  "firstNameLabel": "ပထမအမည်",
+  "lastNameLabel": "နောက်ဆုံးအမည်",
+  "usernameLabel": "အသုံးပြုသူအမည်",
+  "passwordLabel": "စကားဝှက်",
+  "profileImageLabel": "ကိုယ်ရေးပုံ",
+  "searchUsersHint": "အမည်၊ အီးမေးလ် သို့မဟုတ် username ဖြင့် ရှာမည်...",
+  "failedToLoadUsersMessage": "အသုံးပြုသူများကို မတင်နိုင်ပါ။",
+  "noUsersFoundMessage": "အသုံးပြုသူများ မတွေ့ပါ။ Add ကိုနှိပ်ပြီး ပထမအသုံးပြုသူကို ဖန်တီးပါ။",
+  "noUsersMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော အသုံးပြုသူများ မရှိပါ။",
+  "profileUpdatedMessage": "ကိုယ်ရေးအချက်အလက် ပြင်ဆင်ပြီးပါပြီ။",
+  "accountOverviewTitle": "အကောင့်အနှစ်ချုပ်",
+  "accountOverviewSubtitle": "သင့်အသုံးပြုသူအကောင့်နှင့် လော့ဂ်အင်အချက်အလက်များ။",
+  "posWorkspaceTitle": "POS အလုပ်ခွင်",
+  "posWorkspaceSubtitle": "ဤအကောင့်အတွက် မူရင်း POS profile၊ warehouse၊ price list နှင့် ငွေချေမှု setting များ။",
+  "posProfileUnavailableTitle": "POS profile မရရှိနိုင်ပါ",
+  "posProfileUnavailableMessage": "ဤအကောင့်နှင့် ချိတ်ထားသော POS profile မတွေ့ပါ။",
+  "unableToLoadPosProfileTitle": "POS profile ကို မတင်နိုင်ပါ",
+  "noPosProfileAssignedTitle": "POS profile မသတ်မှတ်ရသေးပါ",
+  "noPosProfileAssignedMessage": "warehouse၊ price list၊ currency၊ batch နှင့် payment setting များကို auto-fill လုပ်နိုင်ရန် ဤအသုံးပြုသူအတွက် default POS profile သတ်မှတ်ပါ။",
+  "posProfileLabel": "POS Profile",
+  "defaultUserLabel": "မူရင်းအသုံးပြုသူ",
+  "writeOffAccountLabel": "Write Off Account",
+  "costCenterLabel": "Cost Center",
+  "writeOffLimitLabel": "Write Off Limit",
+  "updatedLabel": "ပြင်ဆင်ထားချိန်",
+  "turnOffIfUserInactiveHint": "ဤအသုံးပြုသူအကောင့်ကို မအသုံးပြုတော့ပါက ပိတ်ပါ။",
+  "optionalUsernameHint": "username ထည့်ရန် မလိုအပ်ပါ",
+  "newPasswordOptionalLabel": "စကားဝှက်အသစ် (မဖြည့်လည်းရ)",
+  "passwordOptionalLabel": "စကားဝှက် (မဖြည့်လည်းရ)",
+  "leaveBlankToKeepCurrentPasswordHint": "လက်ရှိစကားဝှက်ကို ဆက်ထားလိုပါက ဗလာထားပါ",
+  "setInitialPasswordHint": "မူလစကားဝှက် သတ်မှတ်ပါ",
+  "territoriesLabel": "နယ်မြေများ",
+  "territoryNameLabel": "နယ်မြေအမည်",
+  "parentTerritoryLabel": "မိခင်နယ်မြေ",
+  "territoryIsGroupHint": "ဤနယ်မြေအောက်တွင် နယ်မြေခွဲများ ထည့်မည်ဆိုပါက ဖွင့်ပါ။",
+  "searchTerritoriesHint": "နယ်မြေအမည် သို့မဟုတ် မိခင်နယ်မြေ ဖြင့် ရှာမည်...",
+  "failedToLoadTerritoriesMessage": "နယ်မြေများကို မတင်နိုင်ပါ။",
+  "noTerritoriesFoundMessage": "နယ်မြေများ မတွေ့ပါ။ Add ကိုနှိပ်ပြီး ပထမနယ်မြေကို ဖန်တီးပါ။",
+  "noTerritoriesMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော နယ်မြေများ မရှိပါ။",
+  "containsChildTerritoriesHint": "ဤနယ်မြေထဲတွင် အောက်နယ်မြေများ ပါဝင်မည်ဆိုပါက ဖွင့်ပါ။",
+  "modeOfPaymentsLabel": "ငွေပေးချေမှုနည်းလမ်းများ",
+  "searchModeOfPaymentsHint": "အမည် သို့မဟုတ် အမျိုးအစား ဖြင့် ရှာမည်...",
+  "failedToLoadModeOfPaymentsMessage": "ငွေပေးချေမှုနည်းလမ်းများကို မတင်နိုင်ပါ။",
+  "noModeOfPaymentsFoundMessage": "ငွေပေးချေမှုနည်းလမ်းများ မတွေ့ပါ။ Add ကိုနှိပ်ပြီး တစ်ခုဖန်တီးပါ။",
+  "noModeOfPaymentsMatchSearchMessage": "လက်ရှိ filter များနှင့် ကိုက်ညီသော ငွေပေးချေမှုနည်းလမ်း မရှိပါ။",
+  "documentIdLabel": "Document ID",
+  "disableModeOfPaymentHint": "ဤနည်းလမ်းကို transaction များတွင် မသုံးစေချင်ပါက ပိတ်ပါ။",
+  "modeOfPaymentRequiredMessage": "ငွေပေးချေမှုနည်းလမ်း လိုအပ်သည်။",
+  "paymentTypeHint": "ငွေပေးချေမှု အမျိုးအစား",
+  "searchItemsHint": "Code၊ Name၊ Barcode ဖြင့် ရှာမည်...",
+  "failedToLoadItemsMessage": "ကုန်ပစ္စည်းများကို မတင်နိုင်ပါ။",
+  "loadingItemsLabel": "ကုန်ပစ္စည်းများကို တင်နေသည်...",
+  "@searchingItemsForMessage": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchingItemsForMessage": "\"{query}\" အတွက် ကုန်ပစ္စည်းများကို ရှာနေသည်...",
+  "noItemsFoundMessage": "ကုန်ပစ္စည်းများ မတွေ့ပါ။ Add ကိုနှိပ်ပြီး ပထမကုန်ပစ္စည်းကို ဖန်တီးပါ။",
+  "noItemsMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်ပစ္စည်းများ မရှိပါ။",
+  "selectItemToSeeDetailsMessage": "အသေးစိတ်ကြည့်ရန် ကုန်ပစ္စည်းတစ်ခုရွေးပါ",
+  "sortItemCodeAscLabel": "Item Code A-Z",
+  "sortItemCodeDescLabel": "Item Code Z-A",
+  "sortQtyLowHighLabel": "Qty Low-High",
+  "@noItemFoundForBarcodeMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "noItemFoundForBarcodeMessage": "barcode {code} အတွက် ကုန်ပစ္စည်း မတွေ့ပါ။",
+  "scanBarcodeQrTitle": "Barcode / QR Scan",
+  "barcodeScannerUnavailableTitle": "Barcode scanner မရရှိနိုင်ပါ",
+  "cameraPermissionRequiredToScanBarcodesMessage": "barcode scan လုပ်ရန် camera permission လိုအပ်သည်။ camera access ခွင့်ပြုပြီး ထပ်စမ်းပါ။",
+  "deviceDoesNotSupportBarcodeScanningMessage": "ဤစက်ပစ္စည်းတွင် barcode scanning မပံ့ပိုးပါ။",
+  "unableToStartBarcodeScannerMessage": "လောလောဆယ် barcode scanner ကို မစနိုင်ပါ။ ထပ်စမ်းပါ။",
+  "tryAgainLabel": "ထပ်စမ်းမည်",
+  "openSettingsLabel": "Settings ဖွင့်မည်",
+  "startingCameraLabel": "Camera စတင်နေသည်...",
+  "pointCameraAtBarcodeOrQrMessage": "Camera ကို barcode သို့မဟုတ် QR code ပေါ်သို့ ညွှန်ပါ",
+  "preparingScannerLabel": "Scanner ပြင်ဆင်နေသည်...",
+  "itemUpdatedMessage": "ကုန်ပစ္စည်း ပြင်ဆင်ပြီးပါပြီ။",
+  "itemCreatedMessage": "ကုန်ပစ္စည်း ဖန်တီးပြီးပါပြီ။",
+  "itemDisabledMessage": "ကုန်ပစ္စည်းကို inactive ပြောင်းပြီးပါပြီ။",
+  "barcodeScannedSaveItemMessage": "Barcode ကို scan လုပ်ပြီးပါပြီ။ item ထဲသို့သိမ်းရန် Save လုပ်ပါ။",
+  "barcodeScannedSavedMessage": "Barcode ကို scan လုပ်ပြီး သိမ်းပြီးပါပြီ။",
+  "barcodeLabel": "Barcode",
+  "enterValidOpeningStockMessage": "Opening stock ကို မှန်ကန်စွာ ထည့်ပါ။",
+  "enterValidValuationRateMessage": "Valuation rate ကို မှန်ကန်စွာ ထည့်ပါ။",
+  "enterValidStandardSellingPriceMessage": "Standard selling price ကို မှန်ကန်စွာ ထည့်ပါ။",
+  "shelfLifePositiveWholeNumberMessage": "Shelf life days သည် အပေါင်း ကိန်းပြည့် ဖြစ်ရပါမည်။",
+  "eachUomRowNeedsUnitMessage": "UOM row တိုင်းတွင် unit of measure လိုအပ်သည်။",
+  "duplicateUomRowsNotAllowedMessage": "တူညီသော UOM row များ မခွင့်ပြုပါ။",
+  "conversionFactorPositiveNumberMessage": "Conversion factor သည် သုညထက်ကြီးသော ကိန်းဖြစ်ရပါမည်။",
+  "basicInformationLabel": "အခြေခံအချက်အလက်",
+  "classificationLabel": "အမျိုးအစားခွဲခြားမှု",
+  "trackingLabel": "ခြေရာခံမှု",
+  "multiUomLabel": "Multi-UOM",
+  "inventoryAndPricingLabel": "စတော့နှင့် ဈေးနှုန်း",
+  "statusSectionLabel": "အခြေအနေ",
+  "typeOrScanBarcodeHint": "Barcode ကိုရေးပါ သို့မဟုတ် scan လုပ်ပါ",
+  "searchItemGroupHint": "ကုန်ပစ္စည်းအုပ်စုကို ရှာမည်",
+  "searchBrandHint": "ကုန်အမှတ်တံဆိပ်ကို ရှာမည်",
+  "defaultUnitOfMeasureLabel": "မူရင်း Unit of Measure",
+  "hasBatchNoLabel": "Batch No ရှိသည်",
+  "autoCreateNewBatchLabel": "Batch အသစ်ကို အလိုအလျောက်ဖန်တီးမည်",
+  "hasSerialNoLabel": "Serial No ရှိသည်",
+  "hasExpiryDateLabel": "Expiry Date ရှိသည်",
+  "shelfLifeDaysLabel": "Shelf Life (Days)",
+  "addUomRowLabel": "UOM Row ထည့်မည်",
+  "maintainStockLabel": "စတော့ ထိန်းမည်",
+  "openingStockLabel": "Opening Stock",
+  "standardSellingPriceLabel": "Standard Selling Price",
+  "itemReadOnlyPermissionMessage": "Item အတွက် ဖတ်ရန်ခွင့်သာ ရှိပါသည်။",
+  "inactiveLabel": "Inactive",
+  "itemInactiveHint": "Item ကို အပြီးမဖျက်ဘဲ inactive အဖြစ် သတ်မှတ်လိုပါက ဖွင့်ပါ။",
+  "setItemInactiveTitle": "Item ကို Inactive ပြောင်းမည်",
+  "setItemInactiveConfirmationMessage": "ဤ item ကို inactive အဖြစ် သတ်မှတ်မည်။ ဆက်လုပ်မလား။",
+  "confirmLabel": "အတည်ပြုမည်",
+  "hardDeleteItemTitle": "Item ကို အပြီးဖျက်မည်",
+  "hardDeleteItemConfirmationMessage": "ဤလုပ်ဆောင်ချက်သည် item ကို အပြီးတိုင်ဖျက်မည်။ ဆက်လုပ်မလား။",
+  "hardDeleteLabel": "Hard Delete",
+  "trackBatchNumbersLabel": "Batch Number များကို ခြေရာခံမည်",
+  "trackSerialNumbersLabel": "Serial Number များကို ခြေရာခံမည်",
+  "trackExpiryLabel": "Expiry ကို ခြေရာခံမည်",
+  "qtyStockLabel": "Qty (Stock)",
+  "standardRateLabel": "Standard Rate",
+  "noPhotoLabel": "ဓာတ်ပုံမရှိပါ",
+  "uploadLabel": "Upload",
+  "uploadingLabel": "Uploading...",
+  "cameraLabel": "Camera",
+  "removeLabel": "ဖယ်ရှားမည်",
+  "unitOfMeasureHint": "Unit of measure",
+  "selectUnitOfMeasureHint": "Unit of measure ကို ရွေးပါ",
+  "conversionFactorLabel": "Conversion Factor",
+  "conversionFactorHint": "ဥပမာ 12",
+  "conversionRowLabel": "Conversion Row",
+  "stockUomLabel": "Stock UOM",
+  "fixedOneLabel": "1.0 အတည်",
+  "removeUomRowLabel": "UOM row ဖယ်ရှားမည်",
+  "itemPhotoLabel": "ကုန်ပစ္စည်းပုံ",
+  "itemPhotoSubtitle": "ကုန်ပစ္စည်းကို အလွယ်တကူသိနိုင်ရန် ပုံထည့်ပါ။"
+  ,
+  "salesInvoiceRequiredMessage": "Sales Invoice လိုအပ်သည်။",
+  "paymentDateRequiredMessage": "ငွေပေးချေသည့်ရက်စွဲ လိုအပ်သည်။",
+  "cashBankAccountRequiredMessage": "Cash/Bank Account လိုအပ်သည်။",
+  "paidAmountMustBeGreaterThanZeroMessage": "Paid Amount သည် သုညထက် ကြီးရပါမည်။",
+  "paymentEntryMissingDocumentNameMessage": "ERPNext က Payment Entry ဖန်တီးခဲ့သော်လည်း document name ကို မပြန်ပေးပါ။",
+  "paymentEntryDidNotReachSubmittedMessage": "ERPNext က Payment Entry ဖန်တီးခဲ့သော်လည်း Submitted အခြေအနေသို့ မရောက်ပါ။",
+  "salesInvoicePaymentFallbackFailureMessage": "ဤ Sales Invoice အတွက် ငွေပေးချေမှုကို ERPNext က မှတ်တမ်းမတင်နိုင်ပါ။ Payment method၊ cash/bank account နှင့် receivable setup ကို စစ်ပါ။",
+  "salesInvoicePaymentRejectedMessage": "ERPNext က Sales Invoice ကို လက်မခံပါ။ Currency၊ item price/rate၊ POS payment details၊ receivable account နှင့် tax/company setup ကို စစ်ပါ။",
+  "purchaseInvoiceRequiredMessage": "Purchase Invoice လိုအပ်သည်။",
+  "purchaseInvoiceUnableToRecordPaymentMessage": "Purchase invoice ငွေပေးချေမှုကို မှတ်တမ်းမတင်နိုင်ပါ။",
+  "purchaseInvoicePaymentFallbackFailureMessage": "ဤ Purchase Invoice အတွက် ငွေပေးချေမှုကို ERPNext က မှတ်တမ်းမတင်နိုင်ပါ။ Payment method၊ cash/bank account နှင့် payable setup ကို စစ်ပါ။",
+  "purchaseInvoicePaymentRecordedSuccessfullyMessage": "Purchase invoice ငွေပေးချေမှုကို အောင်မြင်စွာ မှတ်တမ်းတင်ပြီးပါပြီ။",
+  "purchaseInvoicePaymentEntryRecordedSuccessfullyMessage": "Payment {paymentEntryId} ကို အောင်မြင်စွာ မှတ်တမ်းတင်ပြီးပါပြီ။",
+  "@purchaseInvoicePaymentEntryRecordedSuccessfullyMessage": {
+    "placeholders": {
+      "paymentEntryId": {
+        "type": "String"
+      }
+    }
+  },
+  "selectItemTitle": "ပစ္စည်းရွေးပါ",
+  "searchHintLabel": "ရှာမည်...",
+  "searchingLabel": "ရှာနေသည်...",
+  "noItemsFoundLabel": "ပစ္စည်းမတွေ့ပါ။",
+  "noResultsFoundLabel": "ရလဒ်မတွေ့ပါ။",
+  "failedToLoadResultsMessage": "ရလဒ်များကို မတင်နိုင်ပါ။",
+  "savedLabel": "သိမ်းထားပြီး",
+  "availablePrintersLabel": "ရနိုင်သော ပရင်တာများ",
+  "chooseBluetoothPrinterTitle": "Bluetooth ပရင်တာ ရွေးပါ",
+  "selectNearbyBluetoothPrinterDescription": "ဘောက်ချာထုတ်ရန် အနီးအနားရှိ သို့မဟုတ် pair လုပ်ထားသော ပရင်တာကို ရွေးပါ။",
+  "searchingBluetoothPrintersMessage": "Bluetooth ပရင်တာများကို ရှာနေသည်...",
+  "unableToSearchBluetoothPrintersMessage": "Bluetooth ပရင်တာများကို ယခုမရှာနိုင်ပါ။ Bluetooth ဖွင့်ထားကြောင်း စစ်ပြီး ထပ်စမ်းပါ။",
+  "unableToRefreshBluetoothPrintersMessage": "Bluetooth ပရင်တာများကို ယခုမ refresh လုပ်နိုင်ပါ။",
+  "showingPairedPrintersOnlyMessage": "အနီးအနား scan မပြီးသေးပါ။ Pair လုပ်ထားသော ပရင်တာများကိုသာ ပြထားသည်။",
+  "noBluetoothPrintersFoundLabel": "Bluetooth ပရင်တာ မတွေ့ပါ",
+  "noBluetoothPrintersFoundMessage": "ပရင်တာဖွင့်ထားပြီး Bluetooth ဖွင့်ထားကြောင်း စစ်ပြီး Refresh ထပ်လုပ်ပါ။",
+  "pairedLabel": "Pair လုပ်ပြီး",
+  "tapToPairLabel": "Pair လုပ်ရန် နှိပ်ပါ",
+  "pairingPrinterMessage": "{printerName} ကို pair လုပ်နေသည်...",
+  "@pairingPrinterMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToPairPrinterMessage": "{printerName} ကို pair မလုပ်နိုင်ပါ။ ပရင်တာကို pairing mode ထဲထားပြီး ထပ်စမ်းပါ။",
+  "@unableToPairPrinterMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseUsbPrinterTitle": "USB ပရင်တာ ရွေးပါ",
+  "selectUsbPrinterDescription": "ဘောက်ချာထုတ်ရန် ချိတ်ဆက်ထားသော USB ပရင်တာကို ရွေးပါ။",
+  "noUsbPrintersFoundLabel": "USB ပရင်တာ မတွေ့ပါ",
+  "connectPrinterAndOpenAgainMessage": "ပရင်တာကို ချိတ်ပြီး ဒီစာရင်းကို ပြန်ဖွင့်ပါ။",
+  "usbDeviceLabel": "USB စက်",
+  "salesInvoiceLoadingInvoiceDetailsForPrintingMessage": "ပရင့်ထုတ်ရန် invoice အသေးစိတ်ကို တင်နေသည်...",
+  "salesInvoiceUnableToLoadInvoiceDetailsForPrintingMessage": "ပရင့်ထုတ်ရန် invoice အသေးစိတ်ကို မတင်နိုင်ပါ။",
+  "salesInvoicePreparingPdfForSharingMessage": "မျှဝေရန် PDF ဖိုင်ကို ပြင်ဆင်နေသည်...",
+  "salesInvoicePreparingPdfForPrintingMessage": "PDF ကို ပြင်ဆင်ပြီး ပရင်တာသို့ ပို့နေသည်...",
+  "salesInvoiceChooseThermalReceiptFormatTitle": "Thermal Receipt Format ကို ရွေးပါ",
+  "salesInvoiceThermalReceiptFormatDescription": "ဒီ Bluetooth ပရင်တာအတွက် server ခွင့်ပြုထားသော receipt formats များကိုသာ ပြထားသည်။",
+  "salesInvoicePreparingFastBluetoothReceiptMessage": "မြန်ဆန်သော receipt ကို ပြင်ဆင်ပြီး Bluetooth ပရင်တာသို့ ပို့နေသည်...",
+  "salesInvoicePreparingBluetoothReceiptMessage": "Receipt ကို ပြင်ဆင်ပြီး Bluetooth ပရင်တာသို့ ပို့နေသည်...",
+  "salesInvoiceUnableToPrepareFastThermalReceiptMessage": "မြန်ဆန်သော thermal receipt ကို မပြင်ဆင်နိုင်ပါ။",
+  "salesInvoiceSavedPrinterShownBelowMessage": "သိမ်းထားသော ပရင်တာကို အောက်တွင် ပြထားသည်။ အနီးအနား ပရင်တာများကို ရှာရန် Refresh လုပ်ပါ။",
+  "salesInvoiceChooseUsbReceiptFormatTitle": "USB Receipt Format ကို ရွေးပါ",
+  "salesInvoiceUsbReceiptFormatDescription": "ဒီ USB ပရင်တာအတွက် server ခွင့်ပြုထားသော receipt formats များကိုသာ ပြထားသည်။",
+  "salesInvoicePreparingFastUsbReceiptMessage": "မြန်ဆန်သော receipt ကို ပြင်ဆင်ပြီး USB ပရင်တာသို့ ပို့နေသည်...",
+  "salesInvoicePreparingUsbReceiptMessage": "Receipt ကို ပြင်ဆင်ပြီး USB ပရင်တာသို့ ပို့နေသည်...",
+  "salesInvoiceUnableToPrepareFastUsbReceiptMessage": "မြန်ဆန်သော USB receipt ကို မပြင်ဆင်နိုင်ပါ။"
+  ,
+  "openPrinterSetupChoosePrinterBeforePrintingMessage": "မပရင့်မီ Printer Setup ကိုဖွင့်ပြီး ပရင့်တာကိုရွေးပါ။",
+  "choosePrintFormatTitle": "Print Format ကို ရွေးပါ",
+  "useServerPrintFormatForSalesInvoiceDescription": "ဒီ sales invoice အတွက် server print format ကို အသုံးပြုပါ။"
+  ,
+  "salesInvoiceSubmitFailedMessage": "ERPNext က ဒီ Sales Invoice ကို submit မလုပ်နိုင်ပါ။ stock၊ payments၊ receivable account နှင့် tax/company setup ကို စစ်ပါ။",
+  "salesInvoiceCancelFailedMessage": "ERPNext က ဒီ Sales Invoice ကို cancel မလုပ်နိုင်ပါ။ stock၊ payments သို့မဟုတ် accounting entries များနှင့် ချိတ်ဆက်နေနိုင်ပါသည်။",
+  "salesInvoiceDeleteFailedMessage": "ERPNext က ဒီ Sales Invoice ကို delete မလုပ်နိုင်ပါ။ draft သို့မဟုတ် cancelled invoices များကိုသာ delete လုပ်နိုင်ပြီး linked records များကို အရင်ဖယ်ရှားရပါမည်။",
+  "salesInvoiceMissingReceivableAccountMessage": "Sales Invoice တွင် receivable account မရှိပါ။ receivable account setup ကို စစ်ပါ။",
+  "salesInvoiceRejectedByErpnextMessage": "ERPNext က Sales Invoice ကို လက်မခံပါ။ currency၊ item price/rate၊ POS payment details၊ receivable account နှင့် tax/company setup ကို စစ်ပါ။",
+  "purchaseInvoiceSubmitFailedMessage": "ERPNext က ဒီ Purchase Invoice ကို submit မလုပ်နိုင်ပါ။ supplier၊ warehouse၊ stock receipt dependencies နှင့် payable account setup ကို စစ်ပါ။",
+  "purchaseInvoiceCancelFailedMessage": "ERPNext က ဒီ Purchase Invoice ကို cancel မလုပ်နိုင်ပါ။ stock၊ payments သို့မဟုတ် accounting entries များနှင့် ချိတ်ဆက်နေနိုင်ပါသည်။",
+  "purchaseInvoiceDeleteFailedMessage": "ERPNext က ဒီ Purchase Invoice ကို delete မလုပ်နိုင်ပါ။ draft သို့မဟုတ် cancelled invoices များကိုသာ delete လုပ်နိုင်ပြီး linked records များကို အရင်ဖယ်ရှားရပါမည်။",
+  "purchaseInvoiceMissingPayableAccountMessage": "Purchase Invoice တွင် payable account မရှိပါ။ payable account setup ကို စစ်ပါ။",
+  "purchaseInvoiceRejectedByErpnextMessage": "ERPNext က Purchase Invoice ကို လက်မခံပါ။ supplier၊ company defaults၊ payable account၊ warehouse၊ currency နှင့် item lines ကို စစ်ပါ။",
+  "purchaseInvoiceBuyingSettingsRequirePurchaseOrderMessage": "ERPNext Buying Settings အရ Purchase Invoice မဖန်တီးမီ Purchase Order လိုအပ်ပါသည်။",
+  "purchaseInvoiceBuyingSettingsRequirePurchaseReceiptMessage": "ERPNext Buying Settings အရ Purchase Invoice မဖန်တီးမီ Purchase Receipt လိုအပ်ပါသည်။"
+  ,
+  "batchesTitle": "အသုတ်များ",
+  "batchDetailTitle": "အသုတ်အသေးစိတ်",
+  "createBatchTitle": "အသုတ်အသစ်ဖန်တီးမည်",
+  "editBatchTitle": "အသုတ်ပြင်ဆင်မည်",
+  "batchIdLabel": "အသုတ် ID",
+  "manufacturingDateLabel": "ထုတ်လုပ်သည့်ရက်စွဲ",
+  "searchBatchIdOrItemHint": "အသုတ် ID သို့မဟုတ် ပစ္စည်းဖြင့်ရှာပါ...",
+  "failedToLoadBatchesMessage": "အသုတ်များကို မတင်နိုင်ပါ။",
+  "noBatchesMatchCurrentSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသောအသုတ်မတွေ့ပါ။",
+  "noBatchesFoundMessage": "အသုတ်မတွေ့ပါ။ ပထမအသုတ်ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "deleteBatchTitle": "အသုတ်ဖျက်မည်",
+  "deleteBatchConfirmationMessage": "{batchId} ကို ဖျက်မလား။",
+  "@deleteBatchConfirmationMessage": {
+    "placeholders": {
+      "batchId": {
+        "type": "String"
+      }
+    }
+  },
+  "batchDeletedMessage": "အသုတ်ကို ဖျက်ပြီးပါပြီ။",
+  "batchCreatedMessage": "အသုတ်ကို ဖန်တီးပြီးပါပြီ။",
+  "batchUpdatedMessage": "အသုတ်ကို ပြင်ဆင်ပြီးပါပြီ။",
+  "batchIdRequiredMessage": "အသုတ် ID လိုအပ်သည်။",
+  "itemRequiredMessage": "ပစ္စည်း လိုအပ်သည်။",
+  "manufacturingDateMustBeValidMessage": "ထုတ်လုပ်သည့်ရက်စွဲသည် မှန်ကန်သောရက်စွဲ ဖြစ်ရမည်။",
+  "expiryDateMustBeValidMessage": "ကုန်ဆုံးရက်သည် မှန်ကန်သောရက်စွဲ ဖြစ်ရမည်။",
+  "searchBatchItemsHint": "ပစ္စည်းများကို ရှာပါ...",
+  "mfgLabel": "ထုတ်လုပ်",
+  "warehouseTypeLabel": "ကုန်လှောင်ရုံအမျိုးအစား",
+  "totalQtyLabel": "စုစုပေါင်းအရေအတွက်",
+  "voucherTypeLabel": "ဘောင်ချာအမျိုးအစား",
+  "voucherNoLabel": "ဘောင်ချာနံပါတ်",
+  "debitLabel": "အဝင်",
+  "creditLabel": "အထွက်",
+  "balanceLabel": "လက်ကျန်",
+  "againstAccountLabel": "ဆန့်ကျင်စာရင်း",
+  "columnNumberLabel": "ကော်လံ {number}",
+  "@columnNumberLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "noBluetoothPrinterSelectedMessage": "Bluetooth ပရင်တာ မရွေးရသေးပါ",
+  "noUsbPrinterSelectedMessage": "USB ပရင်တာ မရွေးရသေးပါ",
+  "printerSetupTitle": "ပရင်တာ ဆက်တင်",
+  "receiptFormTitle": "ပြေစာ ဖောင်",
+  "printerSetupIntroMessage": "ဒီနေရာမှာ ပရင်တာကို တစ်ခါရွေးပါ။ Sales Invoice ကို print နှိပ်တဲ့အခါ ဒီ setup ကို တိုက်ရိုက်သုံးမည်။",
+  "paperSizeLabel": "စာရွက်အရွယ်အစား",
+  "printerPaperSize58ProfileTitle": "58 mm အကျစ်",
+  "printerPaperSize80ProfileTitle": "80 mm အကျယ်",
+  "printerPaperSize58ProfileBadge": "သယ်ဆောင်သုံး ပရင်တာ",
+  "printerPaperSize80ProfileBadge": "ကောင်တာသုံး ပရင်တာ",
+  "interfaceLabel": "ချိတ်ဆက်ပုံ",
+  "printerLabel": "ပရင်တာ",
+  "defaultPrintFormatLabel": "မူလ Print Format",
+  "chooseDefaultPrintFormatTitle": "မူလ Print Format ကို ရွေးပါ",
+  "chooseDefaultPrintFormatDescription": "Sales Invoice မှာ Print နှိပ်တဲ့အခါ ဒီ format ကို သုံးမည်။",
+  "useMyanmarFontLabel": "မြန်မာဖောင့် သုံးမည်",
+  "chooseBluetoothPrinterFirstMessage": "အရင် Bluetooth ပရင်တာကို ရွေးပါ။",
+  "chooseUsbPrinterFirstMessage": "အရင် USB ပရင်တာကို ရွေးပါ။",
+  "printerSetupSavedMessage": "ပရင်တာ setup ကို သိမ်းပြီးပါပြီ။",
+  "searchLabel": "ရှာမည်",
+  "savingLabel": "သိမ်းနေသည်...",
+  "standardFormatLabel": "စံ",
+  "chooseThermalPrinterTitle": "Thermal Printer ကို ရွေးပါ",
+  "printA4PdfLabel": "A4 / PDF ကို ပရင့်ထုတ်မည်",
+  "printA4PdfDescription": "server PDF ကို system print dialog နဲ့ အသုံးပြုပါ။",
+  "sharePdfLabel": "PDF မျှဝေမည်",
+  "sharePdfDescription": "server PDF ကို အခြား app နဲ့ မျှဝေပါ။",
+  "salesInvoicePrintReceiptSavedPrinterLabel": "ပြေစာ ပရင့်ထုတ်မည် (သိမ်းထားသော ပရင်တာ)",
+  "salesInvoicePrintReceiptLabel": "ပြေစာ ပရင့်ထုတ်မည်",
+  "salesInvoicePrintThermalReceiptDescription": "သိမ်းထားသော Bluetooth ပရင်တာကို သုံးပြီး receipt အတွက် server print format ကို ရွေးပါ။",
+  "chooseThermalPrinterDescription": "Bluetooth receipt printer နှင့် paper size ကို ရွေး သို့မဟုတ် ပြောင်းပါ။",
+  "salesInvoicePrintUsbReceiptSavedPrinterLabel": "USB ပြေစာ ပရင့်ထုတ်မည် (သိမ်းထားသော ပရင်တာ)",
+  "salesInvoicePrintUsbReceiptLabel": "USB ပြေစာ ပရင့်ထုတ်မည်",
+  "salesInvoicePrintUsbReceiptDescription": "သိမ်းထားသော USB ပရင်တာကို သုံးပြီး receipt အတွက် server print format ကို ရွေးပါ။",
+  "chooseUsbPrinterDescription": "ချိတ်ထားသော USB ပရင်တာနှင့် paper size ကို ရွေး သို့မဟုတ် ပြောင်းပါ။",
+  "serverDefaultPrintFormatLabel": "Server မူလ print format",
+  "serverPrintFormatLabel": "Server print format",
+  "printingLabel": "ပရင့်ထုတ်နေသည်...",
+  "openSetupLabel": "Setup ဖွင့်မည်",
+  "currentPrinterLabel": "လက်ရှိ ပရင်တာ",
+  "printerSetupLoadingMessage": "Printer setup ကို ဖတ်နေပါသည်...",
+  "refreshPrinterStatusLabel": "Printer Status ကို ပြန်ဖတ်မည်",
+  "headerLabel": "ခေါင်းစဉ်",
+  "subtitleLabel": "စာတန်းငယ်",
+  "metadataLabel": "အချက်အလက်",
+  "footerLabel": "အောက်ခြေစာ",
+  "totalsLabel": "စုစုပေါင်း",
+  "receiptTitleLabel": "Receipt ခေါင်းစဉ်",
+  "footerLinesLabel": "Footer line များ",
+  "labelLabel": "အညွှန်း",
+  "valueLabel": "တန်ဖိုး",
+  "itemNameLabel": "Item အမည်",
+  "detailLinesLabel": "အသေးစိတ်စာကြောင်းများ",
+  "emphasizeThisRowLabel": "ဒီ row ကို ထင်ရှားအောင်ပြ",
+  "addRowLabel": "Row ထည့်မည်",
+  "addItemLabel": "Item ထည့်မည်",
+  "addTotalLabel": "Total ထည့်မည်",
+  "printReceiptLabel": "Receipt ပရင့်ထုတ်မည်",
+  "qtyLineLabel": "Qty စာသား",
+  "amountLineLabel": "Amount စာသား",
+  "standaloneReceiptPrintTitleRequiredMessage": "မပရင့်မီ receipt title ကို ထည့်ပါ။",
+  "standaloneReceiptUnableToPrintMessage": "ယခု receipt ကို ပရင့်မထုတ်နိုင်ပါ။",
+  "standaloneReceiptPreparingToPrintMessage": "receipt ကို ပြင်ဆင်ပြီး ပရင်တာသို့ ပို့နေပါသည်...",
+  "standaloneReceiptIntroMessage": "ဒီစာမျက်နှာက standalone receipt builder ဖြစ်ပြီး Sales Invoice data ကို မမှီခိုပါ။ သိမ်းထားသော printer setup ကို သုံးပြီး တိုက်ရိုက် ပရင့်ထုတ်မည်။",
+  "standaloneReceiptCurrentPrinterDescription": "Direct print က သိမ်းထားသော setup ကို သုံးသည်။ လိုအပ်လျှင် Printer Setup မှာ တစ်ခါပြောင်းပါ။",
+  "standaloneReceiptHeaderDescription": "အဓိကခေါင်းစဉ်နှင့် optional subtitle။",
+  "standaloneReceiptMetadataDescription": "ခေါင်းစဉ်အောက်တွင် ပြမည့် label/value row များ။",
+  "standaloneReceiptItemsDescription": "row တစ်ခုစီကို receipt item အဖြစ် ပရင့်ထုတ်မည်။",
+  "standaloneReceiptTotalsDescription": "အောက်ပိုင်းတွင် ပြမည့် summary row များ။",
+  "standaloneReceiptFooterDescription": "footer row ကို တစ်ကြောင်းစီ ပြမည်။",
+  "standaloneReceiptDefaultSubtitle": "ဒီဖောင်မှ standalone receipt တစ်စောင် ပြုလုပ်ပါ။",
+  "standaloneReceiptSampleInvoiceValue": "ACC-SINV-2026-0001",
+  "standaloneReceiptSampleCustomerValue": "လက်လီဝယ်သူ",
+  "standaloneReceiptSampleItemTitle": "နမူနာ ကုန်ပစ္စည်း",
+  "standaloneReceiptSampleQuantityLabel": "အရေအတွက် 2 ခု",
+  "standaloneReceiptSampleAmountValue": "MMK 4,000.00",
+  "standaloneReceiptSampleItemSubtitle": "တစ်ယူနစ် MMK 2,000.00",
+  "standaloneReceiptSampleTotalValue": "MMK 10,800.00",
+  "receiptTitleHint": "POS Receipt",
+  "subtitleHint": "ACC-SINV-2026-0001",
+  "footerLinesHint": "ကျေးဇူးတင်ပါသည်\nထပ်မံလာရောက်ပါ",
+  "standaloneReceiptDetailLinesHint": "အသေးစိတ် တစ်ကြောင်းလျှင် တစ်ကြောင်း\nBatch B-001\nCashier: Shop1",
+  "standaloneReceiptRowNumberLabel": "Row {number}",
+  "@standaloneReceiptRowNumberLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "standaloneReceiptItemNumberLabel": "Item {number}",
+  "@standaloneReceiptItemNumberLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "standaloneReceiptTotalNumberLabel": "Total {number}",
+  "@standaloneReceiptTotalNumberLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "removeRowLabel": "Row ဖျက်မည်",
+  "removeItemLabel": "Item ဖျက်မည်",
+  "removeTotalLabel": "Total ဖျက်မည်",
+  "bluetoothLabel": "Bluetooth",
+  "usbLabel": "USB",
+  "standaloneReceiptPrinterNotConfiguredMessage": "{interfaceLabel} printer ကို မသတ်မှတ်ရသေးပါ။",
+  "@standaloneReceiptPrinterNotConfiguredMessage": {
+    "placeholders": {
+      "interfaceLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "standaloneReceiptPrinterSummaryMessage": "{interfaceLabel} printer: {printerName} ({paperSize})",
+  "@standaloneReceiptPrinterSummaryMessage": {
+    "placeholders": {
+      "interfaceLabel": {
+        "type": "String"
+      },
+      "printerName": {
+        "type": "String"
+      },
+      "paperSize": {
+        "type": "String"
+      }
+    }
+  },
+  "openPrinterSetupChooseUsbBeforePrintingMessage": "မပရင့်မီ Printer Setup ကိုဖွင့်ပြီး USB ပရင်တာကို ရွေးပါ။",
+  "openPrinterSetupChooseBluetoothBeforePrintingMessage": "မပရင့်မီ Printer Setup ကိုဖွင့်ပြီး Bluetooth ပရင်တာကို ရွေးပါ။",
+  "standaloneReceiptSentToPrinterMessage": "Receipt ကို {printerName} သို့ ပို့ပြီးပါပြီ။",
+  "@standaloneReceiptSentToPrinterMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothReceiptPrintingNotSupportedMessage": "ဒီစက်မှာ Bluetooth receipt printing ကို မပံ့ပိုးပါ။",
+  "bluetoothPermissionRequiredToPrintReceiptsMessage": "Receipt print ထုတ်ရန် Bluetooth permission လိုအပ်ပါသည်။",
+  "locationPermissionRequiredToScanBluetoothPrintersMessage": "အနီးရှိ Bluetooth ပရင်တာများကို ရှာရန် Location permission လိုအပ်ပါသည်။",
+  "bluetoothIsOffEnableAndTryAgainMessage": "Bluetooth ပိတ်ထားပါသည်။ ဖွင့်ပြီး ထပ်မံစမ်းပါ။",
+  "usbReceiptPrintingNotSupportedMessage": "ဒီစက်မှာ USB receipt printing ကို မပံ့ပိုးပါ။",
+  "unableToConnectToPrinterMessage": "{printerName} သို့ ချိတ်ဆက်၍ မရပါ။",
+  "@unableToConnectToPrinterMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "allowUsbAccessForPrinterThenTapPrintAgainMessage": "{printerName} အတွက် USB access ကို ခွင့်ပြုပြီး Print ကို ထပ်နှိပ်ပါ။",
+  "@allowUsbAccessForPrinterThenTapPrintAgainMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToPrepareReceiptMessage": "Receipt ကို ပြင်ဆင်၍ မရပါ။",
+  "unableToPrepareUsbReceiptMessage": "USB receipt ကို ပြင်ဆင်၍ မရပါ။",
+  "receiptWasNotSentToPrinterMessage": "Receipt ကို ပရင်တာသို့ မပို့နိုင်ပါ။",
+  "unableToPrintReceiptMessage": "Receipt ကို ပရင့်ထုတ်၍ မရပါ။",
+  "unableToPrintUsbReceiptMessage": "USB receipt ကို ပရင့်ထုတ်၍ မရပါ။"
+}

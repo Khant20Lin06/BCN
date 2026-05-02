@@ -16,6 +16,8 @@ import '../../../../core/printing/widgets/server_print_format_picker_sheet.dart'
 import '../../../../core/printing/widgets/thermal_printer_picker_sheet.dart';
 import '../../../../core/printing/widgets/usb_printer_picker_sheet.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 
 class PrinterSetupPage extends ConsumerStatefulWidget {
   const PrinterSetupPage({super.key});
@@ -148,33 +150,43 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       ? _thermalFormat
       : _usbFormat;
 
-  String get _selectedFormatLabel {
+  String _selectedFormatLabel(AppLocalizations l10n) {
     final String? selectedValue = _selectedFormatValue;
     if (selectedValue == null || selectedValue.trim().isEmpty) {
-      return 'Standard';
+      return l10n.standardFormatLabel;
     }
     for (final ServerPrintFormatOption format in _printFormats) {
       if ((format.serverValue ?? '') == selectedValue) {
-        return format.label;
+        return format.serverValue == null ? l10n.standardFormatLabel : format.label;
       }
     }
     return selectedValue;
   }
 
-  String get _selectedPrinterLabel {
+  String _selectedPrinterLabel(AppLocalizations l10n) {
     if (_selectedInterface == PrinterInterface.bluetooth) {
       final ThermalPrinterConfig? printer = _thermalPrinter;
       if (printer == null) {
-        return 'No Bluetooth printer selected';
+        return l10n.noBluetoothPrinterSelectedMessage;
       }
       return printer.displayName;
     }
 
     final UsbPrinterConfig? printer = _usbPrinter;
     if (printer == null) {
-      return 'No USB printer selected';
+      return l10n.noUsbPrinterSelectedMessage;
     }
     return printer.displayName;
+  }
+
+  String _printerInterfaceLabel(
+    AppLocalizations l10n,
+    PrinterInterface value,
+  ) {
+    return switch (value) {
+      PrinterInterface.bluetooth => l10n.bluetoothLabel,
+      PrinterInterface.usb => l10n.usbLabel,
+    };
   }
 
   void _setSelectedPaperSize(ThermalPrinterPaperSize paperSize) {
@@ -208,6 +220,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   Future<ThermalPrinterPickerRefreshResult> _loadThermalPrinterPickerState({
     ThermalPrinterConfig? savedPrinter,
   }) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThermalReceiptService thermalService = ref.read(
       thermalReceiptServiceProvider,
     );
@@ -220,7 +233,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
           const <ThermalPrinterDevice>[],
           savedPrinter: savedPrinter,
         ),
-        helperMessage: readyError,
+        helperMessage: l10n.localizedPrinterSetupMessage(readyError),
       );
     }
 
@@ -234,7 +247,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       return ThermalPrinterPickerRefreshResult(
         printers: mergedPrinters,
         helperMessage: mergedPrinters.isEmpty
-            ? 'No nearby Bluetooth printers were found. Make sure the printer is on and Bluetooth is enabled.'
+            ? l10n.noBluetoothPrintersFoundMessage
             : null,
       );
     } catch (_) {
@@ -254,7 +267,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
           savedPrinter: savedPrinter,
         ),
         helperMessage:
-            'Nearby scan did not finish. Showing paired printers only.',
+            l10n.showingPairedPrintersOnlyMessage,
       );
     }
   }
@@ -310,6 +323,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   }
 
   Future<void> _chooseBluetoothPrinter() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThermalReceiptService thermalService = ref.read(
       thermalReceiptServiceProvider,
     );
@@ -323,8 +337,8 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
           savedPrinter: _thermalPrinter,
           initialPaperSize: _thermalPaperSize,
           helperMessage: _thermalPrinter == null
-              ? 'Searching Bluetooth printers...'
-              : 'Saved printer shown below. Refresh to search nearby printers.',
+              ? l10n.searchingBluetoothPrintersMessage
+              : l10n.salesInvoiceSavedPrinterShownBelowMessage,
           onPair: (ThermalPrinterDevice printer) =>
               thermalService.pairPrinter(printer.macAddress),
           onRefreshPrinters: () =>
@@ -343,11 +357,12 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   }
 
   Future<void> _chooseUsbPrinter() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final UsbReceiptService usbService = ref.read(usbReceiptServiceProvider);
     final String? readyError = await usbService.ensureUsbReady();
     if (readyError != null) {
       if (mounted) {
-        context.showAppError(readyError);
+        context.showAppError(l10n.localizedPrinterSetupMessage(readyError));
       }
       return;
     }
@@ -375,13 +390,13 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   }
 
   Future<void> _chooseFormat() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ServerPrintFormatOption? selectedFormat =
         await showServerPrintFormatPickerSheet(
           context,
           printFormats: _printFormats,
-          title: 'Choose Default Print Format',
-          description:
-              'This format will be used when you tap Print from Sales Invoice.',
+          title: l10n.chooseDefaultPrintFormatTitle,
+          description: l10n.chooseDefaultPrintFormatDescription,
           selectedServerValue: _selectedFormatValue,
         );
     if (!mounted || selectedFormat == null) {
@@ -398,13 +413,14 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   }
 
   Future<void> _save() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (_selectedInterface == PrinterInterface.bluetooth &&
         _thermalPrinter == null) {
-      context.showAppError('Choose a Bluetooth printer first.');
+      context.showAppError(l10n.chooseBluetoothPrinterFirstMessage);
       return;
     }
     if (_selectedInterface == PrinterInterface.usb && _usbPrinter == null) {
-      context.showAppError('Choose a USB printer first.');
+      context.showAppError(l10n.chooseUsbPrinterFirstMessage);
       return;
     }
 
@@ -438,7 +454,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       if (!mounted) {
         return;
       }
-      context.showAppSuccess('Printer setup saved.');
+      context.showAppSuccess(l10n.printerSetupSavedMessage);
     } finally {
       if (mounted) {
         setState(() {
@@ -451,6 +467,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -475,7 +492,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Printer Setup',
+                    l10n.printerSetupTitle,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -483,7 +500,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                 ),
                 FilledButton(
                   onPressed: _isSaving ? null : _save,
-                  child: Text(_isSaving ? 'Saving...' : 'Save'),
+                  child: Text(_isSaving ? l10n.savingLabel : l10n.saveLabel),
                 ),
               ],
             ),
@@ -493,7 +510,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: <Widget>[
                 Text(
-                  'Choose the printer once here. Sales Invoice print will use this setup directly without asking again.',
+                  l10n.printerSetupIntroMessage,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -506,7 +523,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          'Paper Size',
+                          l10n.paperSizeLabel,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -544,7 +561,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          'Interface',
+                          l10n.interfaceLabel,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -555,7 +572,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                           children: PrinterInterface.values
                               .map(
                                 (PrinterInterface value) => ChoiceChip(
-                                  label: Text(value.label),
+                                  label: Text(_printerInterfaceLabel(l10n, value)),
                                   selected: _selectedInterface == value,
                                   onSelected: (bool selected) {
                                     if (!selected) {
@@ -582,14 +599,14 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          'Printer',
+                          l10n.printerLabel,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          _selectedPrinterLabel,
+                          _selectedPrinterLabel(l10n),
                           style: theme.textTheme.bodyLarge,
                         ),
                         const SizedBox(height: 12),
@@ -602,7 +619,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                                   ? Icons.bluetooth_searching_rounded
                                   : Icons.usb_rounded,
                             ),
-                            label: const Text('Search'),
+                            label: Text(l10n.searchLabel),
                           ),
                         ),
                       ],
@@ -612,8 +629,8 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                 const SizedBox(height: 12),
                 Card(
                   child: ListTile(
-                    title: const Text('Default Print Format'),
-                    subtitle: Text(_selectedFormatLabel),
+                    title: Text(l10n.defaultPrintFormatLabel),
+                    subtitle: Text(_selectedFormatLabel(l10n)),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: _chooseFormat,
                   ),
@@ -627,7 +644,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                         _useEscPosImageFallback = value;
                       });
                     },
-                    title: const Text('Use Myanmar Font'),
+                    title: Text(l10n.useMyanmarFontLabel),
                   ),
                 ),
               ],

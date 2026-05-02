@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/territory_entity.dart';
 import '../controllers/territories_controller.dart';
@@ -136,14 +137,16 @@ class _TerritoryFormPageState extends ConsumerState<TerritoryFormPage> {
       return;
     }
 
-    context.showAppSuccess(
-      widget.isEdit ? 'Territory updated.' : 'Territory created.',
-    );
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    context.showAppSuccess(widget.isEdit
+        ? l10n.updatedSuccessfullyMessage(l10n.territoryLabel)
+        : l10n.createdSuccessfullyMessage(l10n.territoryLabel));
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -155,7 +158,9 @@ class _TerritoryFormPageState extends ConsumerState<TerritoryFormPage> {
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Territory' : 'Create Territory',
+          title: widget.isEdit
+              ? l10n.editTitle(l10n.territoryLabel)
+              : l10n.createTitle(l10n.territoryLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -186,25 +191,27 @@ class _TerritoryFormPageState extends ConsumerState<TerritoryFormPage> {
                                 ),
                               ),
                             ),
-                          const AppFieldLabel(label: 'Territory Name *'),
+                          AppFieldLabel(label: '${l10n.territoryNameLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _territoryNameController,
-                            decoration: const InputDecoration(
-                              hintText: 'Yangon',
+                            decoration: InputDecoration(
+                              hintText: l10n.territoryNameLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Territory name is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.territoryNameLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Parent Territory'),
+                          AppFieldLabel(label: l10n.parentTerritoryLabel),
                           if (_parentOptions.isNotEmpty)
                             AppSearchableMenuField(
                               controller: _parentTerritoryController,
-                              hintText: 'Parent territory',
+                              hintText: l10n.parentTerritoryLabel,
                               options: _parentOptions,
                               onSelected: isBusy
                                   ? null
@@ -218,15 +225,14 @@ class _TerritoryFormPageState extends ConsumerState<TerritoryFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _parentTerritoryController,
-                              decoration: const InputDecoration(
-                                hintText: 'Parent territory',
+                              decoration: InputDecoration(
+                                hintText: l10n.parentTerritoryLabel,
                               ),
                             ),
                           const SizedBox(height: 14),
                           AppFormSwitchTile(
-                            title: 'Is Group',
-                            subtitle:
-                                'Enable this if the territory should contain child territories.',
+                            title: l10n.isGroupLabel,
+                            subtitle: l10n.territoryIsGroupHint,
                             value: _isGroup,
                             onChanged: isBusy
                                 ? null

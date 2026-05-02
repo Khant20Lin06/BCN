@@ -10,6 +10,7 @@ import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/hover_clear_suffix.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../controllers/expense_entry_form_controller.dart';
@@ -145,9 +146,11 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
 
   String get _screenTitle {
     if (_currentId == null && !widget.readOnly) {
-      return 'Expense Entry Add';
+      return AppLocalizations.of(context)!.createTitle(
+        AppLocalizations.of(context)!.expenseEntryLabel,
+      );
     }
-    return 'Expense Entry';
+    return AppLocalizations.of(context)!.expenseEntryLabel;
   }
 
   @override
@@ -248,12 +251,13 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!_canRead && !_canCreate) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Text(
-            'You do not have permission to access expense entries.',
+            l10n.noPermissionExpenseEntriesAccessMessage,
             textAlign: TextAlign.center,
           ),
         ),
@@ -266,7 +270,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
 
     if (_fieldMap == null) {
       return AppLoadErrorReporter(
-        message: _errorMessage ?? 'Failed to load expense entry form.',
+        message: _errorMessage ?? l10n.failedToLoadExpenseEntryFormMessage,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -274,13 +278,13 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(
-                  _errorMessage ?? 'Failed to load expense entry form.',
+                  _errorMessage ?? l10n.failedToLoadExpenseEntryFormMessage,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: _initialize,
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -341,14 +345,14 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                     ),
                     if (_canSubmitAction)
                       _HeaderActionChip(
-                        label: _busy ? '...' : 'Submit',
+                        label: _busy ? '...' : l10n.submitLabel,
                         selected: false,
                         onTap: _busy ? null : _handleSubmit,
                       ),
                     if (_canSaveAction) ...<Widget>[
                       if (_canSubmitAction) const SizedBox(width: 8),
                       _HeaderActionChip(
-                        label: _busy ? 'Saving' : 'Save',
+                        label: _busy ? '...' : l10n.saveLabel,
                         selected: true,
                         onTap: _busy ? null : _handleSave,
                       ),
@@ -367,14 +371,16 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                         background: scheme.surface,
                       ),
                     _MetaPill(
-                      label: _status,
+                      label: _status == 'Draft'
+                          ? l10n.draftLabel
+                          : _status,
                       foreground: statusTone.foreground,
                       background: statusTone.background,
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _SectionTitle(title: 'Amount'),
+                _SectionTitle(title: l10n.amountLabel),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerRight,
@@ -394,7 +400,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                           Text(
                             _selectedCurrency?.trim().isNotEmpty == true
                                 ? _selectedCurrency!
-                                : 'Currency',
+                                : l10n.currencyLabel,
                             style: theme.textTheme.titleSmall?.copyWith(
                               color: scheme.onSurface,
                               fontWeight: FontWeight.w700,
@@ -476,7 +482,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                         ),
                 ),
                 const SizedBox(height: 18),
-                _SectionTitle(title: 'Date'),
+                _SectionTitle(title: l10n.dateLabel),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 12,
@@ -492,7 +498,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                       onTap: _isReadOnlyDocument ? null : _pickDate,
                     ),
                     _DateChip(
-                      label: 'Yesterday',
+                      label: l10n.yesterdayLabel,
                       selected: _isSameDay(
                         _selectedDate,
                         DateTime.now().subtract(const Duration(days: 1)),
@@ -509,7 +515,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                             },
                     ),
                     _DateChip(
-                      label: 'Today',
+                      label: l10n.todayLabel,
                       selected: _isSameDay(_selectedDate, DateTime.now()),
                       onTap: _isReadOnlyDocument
                           ? null
@@ -523,7 +529,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                _SectionTitle(title: 'Expense Type'),
+                _SectionTitle(title: l10n.expenseTypeLabel),
                 const SizedBox(height: 14),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -531,7 +537,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                     children: _expenseTypeOptions.isEmpty
                         ? <Widget>[
                             Text(
-                              'No expense types available.',
+                              l10n.noExpenseTypesAvailableMessage,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -560,7 +566,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                _SectionTitle(title: 'Mode of Payment'),
+                _SectionTitle(title: l10n.modeOfPaymentLabel),
                 const SizedBox(height: 12),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -568,7 +574,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                     children: _paymentModeOptions.isEmpty
                         ? <Widget>[
                             Text(
-                              'No payment modes available.',
+                              l10n.noPaymentModesAvailableMessage,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -597,7 +603,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                _SectionTitle(title: 'Remark'),
+                _SectionTitle(title: l10n.remarkLabel),
                 const SizedBox(height: 12),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -605,14 +611,14 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                     _SquareIconButton(
                       icon: Icons.camera_alt_outlined,
                       onTap: () => context.showAppInfo(
-                        'Image capture is not connected for expense entries.',
+                        l10n.cameraNotConnectedExpenseEntriesMessage,
                       ),
                     ),
                     const SizedBox(width: 12),
                     _SquareIconButton(
                       icon: Icons.mic_none_rounded,
                       onTap: () => context.showAppInfo(
-                        'Voice input is not connected for expense entries.',
+                        l10n.voiceInputNotConnectedExpenseEntriesMessage,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -673,7 +679,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                                     focusedErrorBorder: InputBorder.none,
                                     isCollapsed: true,
                                     contentPadding: EdgeInsets.zero,
-                                    hintText: 'Write a remark',
+                                    hintText: l10n.writeRemarkHint,
                                     hintStyle: theme.textTheme.bodyLarge
                                         ?.copyWith(
                                           color: scheme.onSurfaceVariant
@@ -694,7 +700,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                       child: FilledButton.tonalIcon(
                         onPressed: _handleCancel,
                         icon: const Icon(Icons.undo_rounded),
-                        label: const Text('Cancel Expense Entry'),
+                        label: Text(l10n.cancelEntryLabel),
                       ),
                     ),
                     if (_canDeleteAction) const SizedBox(height: 12),
@@ -705,7 +711,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
                       child: FilledButton.icon(
                         onPressed: _handleDelete,
                         icon: const Icon(Icons.delete_forever_rounded),
-                        label: const Text('Delete Expense Entry'),
+                        label: Text(l10n.deleteTitle(l10n.expenseEntryLabel)),
                       ),
                     ),
                 ],
@@ -814,8 +820,9 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
         _selectedPaymentMode ??= _formController.firstValueOrNull(
           _paymentModeOptions,
         );
-        _errorMessage = _formController.extractServerMessage(error) ??
-            'Failed to load expense entry form.';
+        _errorMessage =
+            _formController.extractServerMessage(error) ??
+            AppLocalizations.of(context)!.failedToLoadExpenseEntryFormMessage;
       });
     } finally {
       if (mounted) {
@@ -917,6 +924,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
   }
 
   Future<void> _openPicker(_PickerKind kind) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (_isReadOnlyDocument) {
       return;
     }
@@ -927,15 +935,15 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     switch (kind) {
       case _PickerKind.currency:
         options = _currencyOptions;
-        title = 'Select Currency';
+        title = l10n.selectCurrencyTitle;
         currentValue = _selectedCurrency;
       case _PickerKind.expenseType:
         options = _expenseTypeOptions;
-        title = 'Select Expense Type';
+        title = l10n.selectExpenseTypeTitle;
         currentValue = _selectedExpenseType;
       case _PickerKind.paymentMode:
         options = _paymentModeOptions;
-        title = 'Select Mode of Payment';
+        title = l10n.selectModeOfPaymentTitle;
         currentValue = _selectedPaymentMode;
     }
 
@@ -1014,6 +1022,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
   }
 
   Future<void> _handleSubmit() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final Failure? validationFailure = _validateForm();
     if (validationFailure != null) {
       context.showAppFailure(validationFailure);
@@ -1047,7 +1056,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       }
       _formController.rememberSubmitted(id);
       ref.read(expenseEntriesControllerProvider.notifier).markSubmitted(id);
-      context.showAppSuccess('Expense entry submitted.');
+      context.showAppSuccess(l10n.expenseEntrySubmittedMessage);
       if (widget.isCreate && context.canPop()) {
         context.pop(true);
       }
@@ -1056,7 +1065,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
         return;
       }
       final String message = _formController.extractServerMessage(error) ??
-          'Failed to submit expense entry.';
+          l10n.failedToSubmitExpenseEntryMessage;
       setState(() {
         _errorMessage = message;
       });
@@ -1071,6 +1080,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
   }
 
   Future<void> _handleCancel() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String id = (_currentId ?? '').trim();
     if (id.isEmpty || !_canCancelAction) {
       return;
@@ -1080,16 +1090,16 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Cancel Expense Entry'),
-          content: Text('Cancel $id?'),
+          title: Text(l10n.cancelEntryLabel),
+          content: Text('${l10n.cancelEntryLabel} $id?'),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Keep Submitted'),
+              child: Text(l10n.keepSubmittedLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Cancel Entry'),
+              child: Text(l10n.cancelEntryLabel),
             ),
           ],
         );
@@ -1140,9 +1150,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       if (!mounted) {
         return;
       }
-      context.showAppSuccess(
-        'Expense entry cancelled. You can delete it now.',
-      );
+      context.showAppSuccess(l10n.expenseEntryCancelledMessage);
     } finally {
       if (mounted) {
         setState(() {
@@ -1153,6 +1161,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
   }
 
   Future<void> _handleDelete() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String id = (_currentId ?? '').trim();
     if (id.isEmpty || !_canDeleteAction) {
       return;
@@ -1162,16 +1171,16 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Expense Entry'),
-          content: Text('Delete $id?'),
+          title: Text(l10n.deleteTitle(l10n.expenseEntryLabel)),
+          content: Text(l10n.deleteConfirmationMessage(id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -1200,7 +1209,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       }
 
       _formController.clearRememberedSubmitted(id);
-      context.showAppSuccess('Expense entry deleted.');
+      context.showAppSuccess(l10n.expenseEntryDeletedMessage);
       context.go('/expense-entries');
     } finally {
       if (mounted) {
@@ -1215,6 +1224,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
     required bool showSuccess,
     bool navigateOnCreate = true,
   }) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (_fieldMap == null) {
       return null;
     }
@@ -1250,7 +1260,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
       }
 
       if (showSuccess) {
-        context.showAppSuccess('Expense entry saved as draft.');
+        context.showAppSuccess(l10n.expenseEntrySavedDraftMessage);
       }
 
       if (widget.isCreate && navigateOnCreate && context.canPop()) {
@@ -1262,7 +1272,7 @@ class _ExpenseEntryFormPageState extends ConsumerState<ExpenseEntryFormPage> {
         return null;
       }
       final String message = _formController.extractServerMessage(error) ??
-          'Failed to save expense entry.';
+          l10n.failedToSaveExpenseEntryMessage;
       setState(() {
         _errorMessage = message;
       });

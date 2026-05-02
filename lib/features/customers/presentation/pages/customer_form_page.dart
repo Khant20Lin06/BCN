@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/customer_entity.dart';
 import '../controllers/customers_controller.dart';
@@ -247,14 +248,16 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
       return;
     }
 
-    context.showAppSuccess(
-      widget.isEdit ? 'Customer updated.' : 'Customer created.',
-    );
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    context.showAppSuccess(widget.isEdit
+        ? l10n.updatedSuccessfullyMessage(l10n.customerLabel)
+        : l10n.createdSuccessfullyMessage(l10n.customerLabel));
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -267,7 +270,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Customer' : 'Create Customer',
+          title: widget.isEdit
+              ? l10n.editTitle(l10n.customerLabel)
+              : l10n.createTitle(l10n.customerLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -298,24 +303,26 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                                 ),
                               ),
                             ),
-                          const AppFieldLabel(label: 'Customer Name *'),
+                          AppFieldLabel(label: '${l10n.customerNameLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _customerNameController,
-                            decoration: const InputDecoration(
-                              hintText: 'Customer name',
+                            decoration: InputDecoration(
+                              hintText: l10n.customerNameLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Customer name is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.customerNameLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Customer Type *'),
+                          AppFieldLabel(label: '${l10n.customerTypeLabel} *'),
                           AppSearchableMenuField(
                             controller: _customerTypeController,
-                            hintText: 'Customer type',
+                            hintText: l10n.customerTypeLabel,
                             options: customerTypeOptions,
                             onSelected: isBusy
                                 ? null
@@ -328,17 +335,19 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                                   },
                             validator: (String? value) {
                               if ((_customerType ?? '').trim().isEmpty) {
-                                return 'Customer type is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.customerTypeLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Customer Group *'),
+                          AppFieldLabel(label: '${l10n.customerGroupLabel} *'),
                           if (_customerGroupOptions.isNotEmpty)
                             AppSearchableMenuField(
                               controller: _customerGroupController,
-                              hintText: 'Customer group',
+                              hintText: l10n.customerGroupLabel,
                               options: _customerGroupOptions,
                               onSelected: isBusy
                                   ? null
@@ -350,7 +359,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                                     },
                               validator: (String? value) {
                                 if (_customerGroupController.text.trim().isEmpty) {
-                                  return 'Customer group is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.customerGroupLabel,
+                                  );
                                 }
                                 return null;
                               },
@@ -358,22 +369,24 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _customerGroupController,
-                              decoration: const InputDecoration(
-                                hintText: 'Customer Group',
+                              decoration: InputDecoration(
+                                hintText: l10n.customerGroupLabel,
                               ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Customer group is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.customerGroupLabel,
+                                  );
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Territory *'),
+                          AppFieldLabel(label: '${l10n.territoryLabel} *'),
                           if (_territoryOptions.isNotEmpty)
                             AppSearchableMenuField(
                               controller: _territoryController,
-                              hintText: 'Territory',
+                              hintText: l10n.territoryLabel,
                               options: _territoryOptions,
                               onSelected: isBusy
                                   ? null
@@ -385,7 +398,9 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                                     },
                               validator: (String? value) {
                                 if (_territoryController.text.trim().isEmpty) {
-                                  return 'Territory is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.territoryLabel,
+                                  );
                                 }
                                 return null;
                               },
@@ -393,22 +408,24 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _territoryController,
-                              decoration: const InputDecoration(
-                                hintText: 'Territory',
+                              decoration: InputDecoration(
+                                hintText: l10n.territoryLabel,
                               ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Territory is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.territoryLabel,
+                                  );
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Default Price List'),
+                          AppFieldLabel(label: l10n.defaultPriceListLabel),
                           if (_defaultPriceListOptions.isNotEmpty)
                             AppSearchableMenuField(
                               controller: _defaultPriceListController,
-                              hintText: 'Default price list',
+                              hintText: l10n.defaultPriceListLabel,
                               options: _defaultPriceListOptions,
                               onSelected: isBusy
                                   ? null
@@ -422,27 +439,27 @@ class _CustomerFormPageState extends ConsumerState<CustomerFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _defaultPriceListController,
-                              decoration: const InputDecoration(
-                                hintText: 'Default price list',
+                              decoration: InputDecoration(
+                                hintText: l10n.defaultPriceListLabel,
                               ),
                             ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Email'),
+                          AppFieldLabel(label: l10n.emailLabel),
                           AppHoverClearTextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                              hintText: 'Email',
+                            decoration: InputDecoration(
+                              hintText: l10n.emailLabel,
                             ),
                             validator: _validateEmail,
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Phone Number'),
+                          AppFieldLabel(label: l10n.phoneNumberLabel),
                           AppHoverClearTextFormField(
                             controller: _phoneNumberController,
                             keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(
-                              hintText: 'Phone Number',
+                            decoration: InputDecoration(
+                              hintText: l10n.phoneNumberLabel,
                             ),
                           ),
                         ],

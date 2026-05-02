@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/navigation/app_navigation_config.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/printing/app_receipt_form_input.dart';
+import '../../../../core/printing/printer_interface.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../application/standalone_receipt_print_service.dart';
 import '../models/standalone_receipt_draft.dart';
 import '../widgets/standalone_receipt_item_editor.dart';
@@ -36,42 +39,27 @@ class _StandaloneReceiptFormPageState
   StandaloneReceiptPrinterStatus? _printerStatus;
   bool _isLoadingPrinter = true;
   bool _isPrinting = false;
+  bool _didSeedDefaults = false;
 
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: 'POS Receipt');
-    _subtitleController = TextEditingController(
-      text: 'Create a standalone receipt from this form.',
-    );
-    _footerController = TextEditingController(text: 'Thank you');
-    _metadataDrafts.addAll(<StandaloneReceiptMetaDraft>[
-      StandaloneReceiptMetaDraft(label: 'Invoice', value: 'ACC-SINV-2026-0001'),
-      StandaloneReceiptMetaDraft(label: 'Date', value: '22/04/2026'),
-      StandaloneReceiptMetaDraft(label: 'Customer', value: 'Walk In'),
-    ]);
-    _itemDrafts.add(
-      StandaloneReceiptItemDraft(
-        title: 'Spicy noodles',
-        quantityLabel: 'Qty 2 Nos',
-        amountLabel: 'MMK 4,000.00',
-        subtitle: 'Unit MMK 2,000.00',
-      ),
-    );
-    _totalDrafts.addAll(<StandaloneReceiptTotalDraft>[
-      StandaloneReceiptTotalDraft(
-        label: 'Grand Total',
-        value: 'MMK 4,000.00',
-        emphasize: true,
-      ),
-      StandaloneReceiptTotalDraft(
-        label: 'Paid Amount',
-        value: 'MMK 4,000.00',
-      ),
-    ]);
+    _titleController = TextEditingController();
+    _subtitleController = TextEditingController();
+    _footerController = TextEditingController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadPrinterStatus();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didSeedDefaults) {
+      return;
+    }
+    _didSeedDefaults = true;
+    _seedDefaultDrafts(AppLocalizations.of(context)!);
   }
 
   @override
@@ -108,9 +96,10 @@ class _StandaloneReceiptFormPageState
   }
 
   Future<void> _printReceipt() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String title = _titleController.text.trim();
     if (title.isEmpty) {
-      context.showAppError('Enter a receipt title before printing.');
+      context.showAppError(l10n.standaloneReceiptPrintTitleRequiredMessage);
       return;
     }
 
@@ -130,10 +119,10 @@ class _StandaloneReceiptFormPageState
       }
       Navigator.of(context, rootNavigator: true).pop();
       if (result.isSuccess) {
-        context.showAppSuccess(result.message);
+        context.showAppSuccess(l10n.localizedStandaloneReceiptMessage(result.message));
         return;
       }
-      context.showAppError(result.message);
+      context.showAppError(l10n.localizedStandaloneReceiptMessage(result.message));
       if (result.needsPrinterSetup) {
         await Future<void>.delayed(const Duration(milliseconds: 120));
         if (!mounted) {
@@ -146,7 +135,7 @@ class _StandaloneReceiptFormPageState
         return;
       }
       Navigator.of(context, rootNavigator: true).pop();
-      context.showAppError('Unable to print the receipt right now.');
+      context.showAppError(l10n.standaloneReceiptUnableToPrintMessage);
     } finally {
       if (mounted) {
         setState(() {
@@ -157,25 +146,90 @@ class _StandaloneReceiptFormPageState
   }
 
   void _showPrintingDialog() {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
-        return const AlertDialog(
+        return AlertDialog(
           content: Row(
             children: <Widget>[
-              SizedBox(
+              const SizedBox(
                 width: 22,
                 height: 22,
                 child: CircularProgressIndicator(strokeWidth: 2.4),
               ),
-              SizedBox(width: 14),
-              Expanded(child: Text('Preparing and sending receipt to printer...')),
+              const SizedBox(width: 14),
+              Expanded(child: Text(l10n.standaloneReceiptPreparingToPrintMessage)),
             ],
           ),
         );
       },
     );
+  }
+
+  void _seedDefaultDrafts(AppLocalizations l10n) {
+    _titleController.text = l10n.receiptTitleHint;
+    _subtitleController.text = l10n.standaloneReceiptDefaultSubtitle;
+    _footerController.text = l10n.footerLinesHint.split('\n').first;
+
+    _metadataDrafts.addAll(<StandaloneReceiptMetaDraft>[
+      StandaloneReceiptMetaDraft(
+        label: l10n.salesInvoiceLabel,
+        value: l10n.standaloneReceiptSampleInvoiceValue,
+      ),
+      StandaloneReceiptMetaDraft(label: l10n.dateLabel, value: '22/04/2026'),
+      StandaloneReceiptMetaDraft(
+        label: l10n.customerLabel,
+        value: l10n.standaloneReceiptSampleCustomerValue,
+      ),
+    ]);
+    _itemDrafts.add(
+      StandaloneReceiptItemDraft(
+        title: l10n.standaloneReceiptSampleItemTitle,
+        quantityLabel: l10n.standaloneReceiptSampleQuantityLabel,
+        amountLabel: l10n.standaloneReceiptSampleAmountValue,
+        subtitle: l10n.standaloneReceiptSampleItemSubtitle,
+      ),
+    );
+    _totalDrafts.addAll(<StandaloneReceiptTotalDraft>[
+      StandaloneReceiptTotalDraft(
+        label: l10n.grandTotalLabel,
+        value: l10n.standaloneReceiptSampleAmountValue,
+        emphasize: true,
+      ),
+      StandaloneReceiptTotalDraft(
+        label: l10n.paidAmountLabel,
+        value: l10n.standaloneReceiptSampleAmountValue,
+      ),
+    ]);
+  }
+
+  String _printerStatusSummary(AppLocalizations l10n) {
+    final StandaloneReceiptPrinterStatus? status = _printerStatus;
+    if (status == null) {
+      return l10n.printerSetupLoadingMessage;
+    }
+    if (!status.isConfigured) {
+      return l10n.standaloneReceiptPrinterNotConfiguredMessage(
+        _printerInterfaceLabel(l10n, status.interface),
+      );
+    }
+    return l10n.standaloneReceiptPrinterSummaryMessage(
+      _printerInterfaceLabel(l10n, status.interface),
+      status.printerName!,
+      status.paperSize!.label,
+    );
+  }
+
+  String _printerInterfaceLabel(
+    AppLocalizations l10n,
+    PrinterInterface interface,
+  ) {
+    return switch (interface) {
+      PrinterInterface.bluetooth => l10n.bluetoothLabel,
+      PrinterInterface.usb => l10n.usbLabel,
+    };
   }
 
   AppReceiptFormInput _buildInput() {
@@ -202,6 +256,7 @@ class _StandaloneReceiptFormPageState
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     return ColoredBox(
       color: theme.colorScheme.surfaceContainer,
@@ -222,7 +277,7 @@ class _StandaloneReceiptFormPageState
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Receipt Form',
+                    l10n.receiptFormTitle,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -231,7 +286,7 @@ class _StandaloneReceiptFormPageState
                 FilledButton.icon(
                   onPressed: _isPrinting ? null : _printReceipt,
                   icon: const Icon(Icons.print_rounded),
-                  label: Text(_isPrinting ? 'Printing...' : 'Print'),
+                  label: Text(_isPrinting ? l10n.printingLabel : l10n.printLabel),
                 ),
               ],
             ),
@@ -241,19 +296,18 @@ class _StandaloneReceiptFormPageState
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: <Widget>[
                 Text(
-                  'This is a standalone receipt builder. It does not depend on Sales Invoice data and prints directly using the saved printer setup.',
+                  l10n.standaloneReceiptIntroMessage,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 16),
                 StandaloneReceiptSectionCard(
-                  title: 'Current Printer',
-                  subtitle:
-                      'Direct print uses the saved setup. Change the printer once in Printer Setup if needed.',
+                  title: l10n.currentPrinterLabel,
+                  subtitle: l10n.standaloneReceiptCurrentPrinterDescription,
                   trailing: FilledButton.tonal(
                     onPressed: () => context.go(AppNavigationConfig.printerSetupRoute),
-                    child: const Text('Open Setup'),
+                    child: Text(l10n.openSetupLabel),
                   ),
                   child: _isLoadingPrinter
                       ? const Center(child: CircularProgressIndicator())
@@ -261,8 +315,7 @@ class _StandaloneReceiptFormPageState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              _printerStatus?.summary ??
-                                  'Printer setup is loading...',
+                              _printerStatusSummary(l10n),
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -271,30 +324,30 @@ class _StandaloneReceiptFormPageState
                             OutlinedButton.icon(
                               onPressed: _loadPrinterStatus,
                               icon: const Icon(Icons.refresh_rounded),
-                              label: const Text('Refresh Printer Status'),
+                              label: Text(l10n.refreshPrinterStatusLabel),
                             ),
                           ],
                         ),
                 ),
                 const SizedBox(height: 12),
                 StandaloneReceiptSectionCard(
-                  title: 'Header',
-                  subtitle: 'Main title and optional subtitle.',
+                  title: l10n.headerLabel,
+                  subtitle: l10n.standaloneReceiptHeaderDescription,
                   child: Column(
                     children: <Widget>[
                       TextField(
                         controller: _titleController,
-                        decoration: const InputDecoration(
-                          labelText: 'Receipt title',
-                          hintText: 'POS Receipt',
+                        decoration: InputDecoration(
+                          labelText: l10n.receiptTitleLabel,
+                          hintText: l10n.receiptTitleHint,
                         ),
                       ),
                       const SizedBox(height: 10),
                       TextField(
                         controller: _subtitleController,
-                        decoration: const InputDecoration(
-                          labelText: 'Subtitle',
-                          hintText: 'ACC-SINV-2026-0001',
+                        decoration: InputDecoration(
+                          labelText: l10n.subtitleLabel,
+                          hintText: l10n.subtitleHint,
                         ),
                       ),
                     ],
@@ -302,8 +355,8 @@ class _StandaloneReceiptFormPageState
                 ),
                 const SizedBox(height: 12),
                 StandaloneReceiptSectionCard(
-                  title: 'Metadata',
-                  subtitle: 'Label/value rows shown under the title.',
+                  title: l10n.metadataLabel,
+                  subtitle: l10n.standaloneReceiptMetadataDescription,
                   trailing: FilledButton.tonalIcon(
                     onPressed: () {
                       setState(() {
@@ -311,7 +364,7 @@ class _StandaloneReceiptFormPageState
                       });
                     },
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add Row'),
+                    label: Text(l10n.addRowLabel),
                   ),
                   child: Column(
                     children: <Widget>[
@@ -332,8 +385,8 @@ class _StandaloneReceiptFormPageState
                 ),
                 const SizedBox(height: 12),
                 StandaloneReceiptSectionCard(
-                  title: 'Items',
-                  subtitle: 'Each row prints as a receipt item.',
+                  title: l10n.itemsLabel,
+                  subtitle: l10n.standaloneReceiptItemsDescription,
                   trailing: FilledButton.tonalIcon(
                     onPressed: () {
                       setState(() {
@@ -341,7 +394,7 @@ class _StandaloneReceiptFormPageState
                       });
                     },
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add Item'),
+                    label: Text(l10n.addItemLabel),
                   ),
                   child: Column(
                     children: <Widget>[
@@ -362,8 +415,8 @@ class _StandaloneReceiptFormPageState
                 ),
                 const SizedBox(height: 12),
                 StandaloneReceiptSectionCard(
-                  title: 'Totals',
-                  subtitle: 'Summary rows shown near the bottom.',
+                  title: l10n.totalsLabel,
+                  subtitle: l10n.standaloneReceiptTotalsDescription,
                   trailing: FilledButton.tonalIcon(
                     onPressed: () {
                       setState(() {
@@ -371,7 +424,7 @@ class _StandaloneReceiptFormPageState
                       });
                     },
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add Total'),
+                    label: Text(l10n.addTotalLabel),
                   ),
                   child: Column(
                     children: <Widget>[
@@ -392,15 +445,15 @@ class _StandaloneReceiptFormPageState
                 ),
                 const SizedBox(height: 12),
                 StandaloneReceiptSectionCard(
-                  title: 'Footer',
-                  subtitle: 'One line per footer row.',
+                  title: l10n.footerLabel,
+                  subtitle: l10n.standaloneReceiptFooterDescription,
                   child: TextField(
                     controller: _footerController,
                     minLines: 2,
                     maxLines: 5,
-                    decoration: const InputDecoration(
-                      labelText: 'Footer lines',
-                      hintText: 'Thank you\nVisit again',
+                    decoration: InputDecoration(
+                      labelText: l10n.footerLinesLabel,
+                      hintText: l10n.footerLinesHint,
                     ),
                   ),
                 ),
@@ -408,7 +461,7 @@ class _StandaloneReceiptFormPageState
                 FilledButton.icon(
                   onPressed: _isPrinting ? null : _printReceipt,
                   icon: const Icon(Icons.print_rounded),
-                  label: const Text('Print Receipt'),
+                  label: Text(l10n.printReceiptLabel),
                 ),
               ],
             ),

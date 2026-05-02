@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../../core/widgets/app_retry_state.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../data/datasources/frappe_report_remote_ds.dart';
 import '../../domain/entities/app_report_catalog.dart';
@@ -35,6 +41,11 @@ class _BcnPaymentLedgerReportPageState
   static final AppReportDefinition _definition = AppReportCatalog.bySlug(
     BcnPaymentLedgerReportPage.reportSlug,
   )!;
+  static const List<String> _liveRefreshDoctypes = <String>[
+    'GL Entry',
+    'Payment Entry',
+    'Sales Invoice',
+  ];
 
   late final TextEditingController _searchController;
   late final TextEditingController _companyController;
@@ -52,6 +63,8 @@ class _BcnPaymentLedgerReportPageState
   List<String> _primarySelectedValues = const <String>[];
   FrappeReportFilterMetadata? _primaryFilter;
   FrappeReportFilterMetadata? _viewsFilter;
+  final List<DoctypeLiveRefreshBinding> _liveRefreshBindings =
+      <DoctypeLiveRefreshBinding>[];
 
   @override
   void initState() {
@@ -69,6 +82,9 @@ class _BcnPaymentLedgerReportPageState
 
   @override
   void dispose() {
+    for (final DoctypeLiveRefreshBinding binding in _liveRefreshBindings) {
+      binding.dispose();
+    }
     _searchController.dispose();
     _companyController.dispose();
     _primaryFilterController.dispose();
@@ -132,13 +148,39 @@ class _BcnPaymentLedgerReportPageState
           _validationMessage = _missingRequiredFilterMessage();
         });
       }
+      await _attachLiveRefreshBindings();
     } catch (_) {
       if (!mounted) {
         return;
       }
       setState(() => _filtersLoading = false);
       await _loadReport();
+      await _attachLiveRefreshBindings();
     }
+  }
+
+  Future<void> _attachLiveRefreshBindings() async {
+    if (_liveRefreshBindings.isNotEmpty) {
+      return;
+    }
+
+    final session = ref.read(authControllerProvider).session;
+    for (final String doctype in _liveRefreshDoctypes) {
+      _liveRefreshBindings.add(
+        DoctypeLiveRefreshBinding(
+          ref: ref,
+          session: session,
+          doctype: doctype,
+          onRefresh: () => _loadReport(forceRefresh: true),
+        ),
+      );
+    }
+
+    await Future.wait<void>(
+      _liveRefreshBindings.map((DoctypeLiveRefreshBinding binding) {
+        return binding.attach();
+      }),
+    );
   }
 
   Future<List<String>> _loadFilterOptions(
@@ -342,12 +384,13 @@ class _BcnPaymentLedgerReportPageState
     if (rows.isEmpty || _exporting) {
       return;
     }
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     setState(() => _exporting = true);
     try {
       final exportResult = await ref
           .read(reportExcelExportServiceProvider)
           .export(
-            title: _definition.title,
+            title: l10n.reportTitleForDefinition(_definition),
             reportName: _definition.reportName,
             filters: _buildFilters(),
             preferServerExport: _searchController.text.trim().isEmpty,
@@ -359,15 +402,17 @@ class _BcnPaymentLedgerReportPageState
         return;
       }
       if (exportResult.opened) {
-        context.showAppSuccess('Excel exported successfully.');
+        context.showAppSuccess(l10n.reportExcelExportedSuccessfullyMessage);
       } else {
-        context.showAppSuccess('Excel exported to ${exportResult.filePath}.');
+        context.showAppSuccess(
+          l10n.reportExcelExportedToMessage(exportResult.filePath),
+        );
       }
     } catch (_) {
       if (!mounted) {
         return;
       }
-      context.showAppError('Unable to export this report to Excel.');
+      context.showAppError(l10n.unableToExportReportToExcelMessage);
     } finally {
       if (mounted) {
         setState(() => _exporting = false);
@@ -380,12 +425,13 @@ class _BcnPaymentLedgerReportPageState
     if (rows.isEmpty || _exporting) {
       return;
     }
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     setState(() => _exporting = true);
     try {
       final exportResult = await ref
           .read(reportPdfExportServiceProvider)
           .export(
-            title: _definition.title,
+            title: l10n.reportTitleForDefinition(_definition),
             columns: result.columns,
             rows: rows,
             summary: result.summary,
@@ -395,15 +441,17 @@ class _BcnPaymentLedgerReportPageState
         return;
       }
       if (exportResult.opened) {
-        context.showAppSuccess('PDF exported successfully.');
+        context.showAppSuccess(l10n.reportPdfExportedSuccessfullyMessage);
       } else {
-        context.showAppSuccess('PDF exported to ${exportResult.filePath}.');
+        context.showAppSuccess(
+          l10n.reportPdfExportedToMessage(exportResult.filePath),
+        );
       }
     } catch (_) {
       if (!mounted) {
         return;
       }
-      context.showAppError('Unable to export this report to PDF.');
+      context.showAppError(l10n.unableToExportReportToPdfMessage);
     } finally {
       if (mounted) {
         setState(() => _exporting = false);
@@ -439,9 +487,11 @@ class _BcnPaymentLedgerReportPageState
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final FrappeReportState state = ref.watch(
       frappeReportControllerProvider(_definition.slug),
     );
+    final String localizedTitle = l10n.reportTitleForDefinition(_definition);
 
     return Column(
       children: <Widget>[
@@ -452,8 +502,7 @@ class _BcnPaymentLedgerReportPageState
           child: SearchField(
             controller: _searchController,
             onChanged: (_) => setState(() {}),
-            hintText:
-                _definition.searchHintText ?? 'Search in ${_definition.title}',
+            hintText: l10n.searchInLabel(localizedTitle),
           ),
         ),
         const SizedBox(height: 10),
@@ -468,12 +517,13 @@ class _BcnPaymentLedgerReportPageState
   }
 
   Widget _buildHeader(BuildContext context, FrappeReportState state) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool showSpinner =
         _filtersLoading || state.status == FrappeReportStatus.loading;
     final bool canExport =
         (state.result?.rows.isNotEmpty ?? false) && !_exporting;
     final Widget refreshButton = IconButton(
-      tooltip: 'Refresh',
+      tooltip: l10n.refreshLabel,
       onPressed: showSpinner ? null : () => _loadReport(forceRefresh: true),
       icon: showSpinner
           ? const SizedBox(
@@ -496,7 +546,7 @@ class _BcnPaymentLedgerReportPageState
             ),
           )
         : PopupMenuButton<String>(
-            tooltip: 'Export options',
+            tooltip: l10n.exportOptionsLabel,
             enabled: canExport,
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (String value) {
@@ -508,14 +558,14 @@ class _BcnPaymentLedgerReportPageState
                 _exportPdfReport(state.result!);
               }
             },
-            itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
               PopupMenuItem<String>(
                 value: 'excel',
-                child: Text('Excel'),
+                child: Text(l10n.excelLabel),
               ),
               PopupMenuItem<String>(
                 value: 'pdf',
-                child: Text('PDF'),
+                child: Text(l10n.pdfLabel),
               ),
             ],
           );
@@ -533,7 +583,7 @@ class _BcnPaymentLedgerReportPageState
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              _definition.title,
+              l10n.reportTitleForDefinition(_definition),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -550,6 +600,7 @@ class _BcnPaymentLedgerReportPageState
   }
 
   Widget _buildFiltersPanel(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       child: Column(
@@ -559,7 +610,7 @@ class _BcnPaymentLedgerReportPageState
               Expanded(
                 child: AppSearchableMenuField(
                   controller: _companyController,
-                  hintText: 'Company',
+                  hintText: l10n.companyLabel,
                   options: _companyOptions,
                   onSelected: (_) => _handleCompanySelected(),
                 ),
@@ -575,7 +626,7 @@ class _BcnPaymentLedgerReportPageState
               Expanded(
                 child: _buildDateField(
                   controller: _fromDateController,
-                  label: 'From Date',
+                  label: l10n.fromDateLabel,
                   onTap: () => _pickDate(_fromDateController),
                 ),
               ),
@@ -583,7 +634,7 @@ class _BcnPaymentLedgerReportPageState
               Expanded(
                 child: _buildDateField(
                   controller: _toDateController,
-                  label: 'To Date',
+                  label: l10n.toDateLabel,
                   onTap: () => _pickDate(_toDateController),
                 ),
               ),
@@ -598,9 +649,8 @@ class _BcnPaymentLedgerReportPageState
   }
 
   Widget _buildPrimaryFilterField() {
-    final String label = _primaryFilter?.label.trim().isNotEmpty ?? false
-        ? _primaryFilter!.label.trim()
-        : 'Filter';
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final String label = _resolveFilterLabel(_primaryFilter, l10n);
     if (_isMultiSelectField(_primaryFilter)) {
       return AppHoverClearTextField(
         controller: _primaryFilterController,
@@ -629,9 +679,8 @@ class _BcnPaymentLedgerReportPageState
   }
 
   Widget _buildViewsFilterField() {
-    final String label = _viewsFilter?.label.trim().isNotEmpty ?? false
-        ? _viewsFilter!.label.trim()
-        : 'Views';
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final String label = _resolveFilterLabel(_viewsFilter, l10n);
     if (_viewsOptions.isNotEmpty) {
       return AppSearchableMenuField(
         controller: _viewsController,
@@ -667,6 +716,7 @@ class _BcnPaymentLedgerReportPageState
   Widget _buildBody(BuildContext context, FrappeReportState state) {
     final FrappeReportResult? result = state.result;
     final String? validationMessage = _validationMessage;
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     if ((_filtersLoading || state.status == FrappeReportStatus.loading) &&
         result == null) {
@@ -679,11 +729,10 @@ class _BcnPaymentLedgerReportPageState
 
     if (state.status == FrappeReportStatus.error && result == null) {
       final String message =
-          state.errorMessage ??
-          'Unable to load the report from the server. Please try again.';
+          state.errorMessage ?? l10n.unableToLoadReportMessage;
       return ReportEmptyState(
         child: AppRetryState(
-          title: 'Unable to load report',
+          title: l10n.unableToLoadReportLabel,
           message: message,
           onRetry: () => _loadReport(forceRefresh: true),
         ),
@@ -691,8 +740,8 @@ class _BcnPaymentLedgerReportPageState
     }
 
     if (result == null) {
-      return const ReportEmptyState(
-        child: Text('No report data available yet.'),
+      return ReportEmptyState(
+        child: Text(l10n.noReportDataAvailableYetLabel),
       );
     }
 
@@ -711,7 +760,7 @@ class _BcnPaymentLedgerReportPageState
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                _sanitizeMessage(message),
+                l10n.localizedReportStatusMessage(_sanitizeMessage(message)),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -720,7 +769,7 @@ class _BcnPaymentLedgerReportPageState
           Expanded(
             child: hasRows
                 ? ReportTableView(
-                    columns: result.columns,
+                    columns: _localizedColumns(l10n, result.columns),
                     rows: filteredRows,
                     formatValue: _formatValue,
                     formatCell: _formatCellValue,
@@ -730,16 +779,37 @@ class _BcnPaymentLedgerReportPageState
                 : ReportEmptyState(
                     child: Text(
                       _searchController.text.trim().isEmpty
-                          ? _sanitizeMessage(
-                              result.statusMessage ?? 'No data found.',
+                          ? l10n.localizedReportStatusMessage(
+                              _sanitizeMessage(
+                                result.statusMessage ?? l10n.noDataFoundLabel,
+                              ),
                             )
-                          : 'No rows match your search.',
+                          : l10n.noRowsMatchSearchLabel,
                     ),
                   ),
           ),
         ],
       ),
     );
+  }
+
+  List<FrappeReportColumn> _localizedColumns(
+    AppLocalizations l10n,
+    List<FrappeReportColumn> columns,
+  ) {
+    return columns
+        .map(
+          (FrappeReportColumn column) => FrappeReportColumn(
+            label: l10n.localizedReportColumnLabel(
+              fieldname: column.fieldname,
+              fallback: column.label,
+            ),
+            fieldname: column.fieldname,
+            fieldtype: column.fieldtype,
+            options: column.options,
+          ),
+        )
+        .toList(growable: false);
   }
 
   Widget _buildSummaryCards(
@@ -864,6 +934,7 @@ class _BcnPaymentLedgerReportPageState
   }
 
   String? _missingRequiredFilterMessage() {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (_primaryFilter == null || !_primaryFilter!.required) {
       return null;
     }
@@ -874,10 +945,25 @@ class _BcnPaymentLedgerReportPageState
     } else if (_primaryFilterController.text.trim().isNotEmpty) {
       return null;
     }
-    final String label = _primaryFilter?.label.trim().isNotEmpty ?? false
-        ? _primaryFilter!.label.trim()
-        : 'required filter';
-    return 'Please select $label.';
+    final String label = _resolveFilterLabel(_primaryFilter, l10n);
+    final String fallback = label.trim().isEmpty ? l10n.requiredFilterLabel : label;
+    return l10n.pleaseSelect(fallback);
+  }
+
+  String _resolveFilterLabel(
+    FrappeReportFilterMetadata? filter,
+    AppLocalizations l10n,
+  ) {
+    if (filter == null) {
+      return l10n.filterLabel;
+    }
+    final String fallback = filter.label.trim().isEmpty
+        ? l10n.filterLabel
+        : filter.label.trim();
+    return l10n.localizedReportFilterLabel(
+      fieldname: filter.fieldname,
+      fallback: fallback,
+    );
   }
 
   Future<void> _handleCompanySelected() async {
@@ -908,7 +994,7 @@ class _BcnPaymentLedgerReportPageState
       isScrollControlled: true,
       builder: (BuildContext context) {
         return _MultiSelectSheet(
-          title: _primaryFilter!.label,
+          title: _resolveFilterLabel(_primaryFilter, AppLocalizations.of(context)!),
           options: _primaryFilterOptions,
           selectedValues: _primarySelectedValues,
         );
@@ -1026,6 +1112,7 @@ class _MultiSelectSheetState extends State<_MultiSelectSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
@@ -1049,16 +1136,16 @@ class _MultiSelectSheetState extends State<_MultiSelectSheet> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(<String>[]),
-                  child: const Text('Clear'),
+                  child: Text(l10n.clearLabel),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             Flexible(
               child: widget.options.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Text('No options available.'),
+                      child: Text(l10n.noOptionsAvailableLabel),
                     )
                   : ListView(
                       shrinkWrap: true,
@@ -1088,7 +1175,7 @@ class _MultiSelectSheetState extends State<_MultiSelectSheet> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text(l10n.cancelLabel),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1097,7 +1184,7 @@ class _MultiSelectSheetState extends State<_MultiSelectSheet> {
                     onPressed: () => Navigator.of(
                       context,
                     ).pop(_selected.toList(growable: false)),
-                    child: const Text('Apply'),
+                    child: Text(l10n.applyLabel),
                   ),
                 ),
               ],

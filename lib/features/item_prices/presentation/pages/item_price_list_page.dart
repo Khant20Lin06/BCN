@@ -6,6 +6,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/item_price_entity.dart';
@@ -39,6 +40,7 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ItemPricesState state = ref.watch(itemPricesControllerProvider);
     final ItemPricesController controller = ref.read(
       itemPricesControllerProvider.notifier,
@@ -76,9 +78,9 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Item Prices',
+                  l10n.itemPricesLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -86,7 +88,7 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
                 FilledButton.icon(
                   onPressed: () => context.push('/item-prices/new'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -96,6 +98,7 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
+            hintText: l10n.searchItemPricesHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -128,19 +131,21 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
     }
 
     if (state.status == ItemPricesStatus.error && state.itemPrices.isEmpty) {
+      final String message =
+          state.errorMessage ?? AppLocalizations.of(context)!.failedToLoadItemPricesMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load item prices',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load item prices'),
+                Text(message),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadItemPrices,
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context)!.retryLabel),
                 ),
               ],
             ),
@@ -150,10 +155,10 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
     }
 
     if (state.itemPrices.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('No item prices found. Tap Add to create one.'),
+          padding: const EdgeInsets.all(24),
+          child: Text(AppLocalizations.of(context)!.noItemPricesFoundMessage),
         ),
       );
     }
@@ -249,20 +254,21 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
     BuildContext context,
     ItemPriceEntity itemPrice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Item Price'),
-          content: Text('Delete price record ${itemPrice.id}?'),
+          title: Text(l10n.deleteTitle(l10n.itemPriceLabel)),
+          content: Text(l10n.deleteConfirmationMessage(itemPrice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -281,7 +287,7 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Item price deleted.');
+      context.showAppSuccess(l10n.deletedSuccessfullyMessage(l10n.itemPriceLabel));
     } else {
       context.showAppFailure(failure);
     }
@@ -293,6 +299,7 @@ class _ItemPriceTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -308,9 +315,9 @@ class _ItemPriceTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 4, child: Text('Item', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Price List', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Rate', style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.itemLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.priceListLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.rateLabel, style: headerStyle)),
           const SizedBox(width: 32),
         ],
       ),
@@ -523,30 +530,27 @@ class _ItemPriceActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!canRead && !canWrite && !canDelete) {
       return const SizedBox.shrink();
     }
 
     return PopupMenuButton<String>(
       padding: EdgeInsets.zero,
-      tooltip: 'Actions',
+      tooltip: l10n.actionsLabel,
       icon: const Icon(Icons.more_vert_rounded),
       onSelected: onAction,
       itemBuilder: (BuildContext context) {
         final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
         if (canRead) {
-          entries.add(
-            const PopupMenuItem<String>(value: 'view', child: Text('View')),
-          );
+          entries.add(PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)));
         }
         if (canWrite) {
-          entries.add(
-            const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
-          );
+          entries.add(PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)));
         }
         if (canDelete) {
           entries.add(
-            const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+            PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
           );
         }
         return entries;

@@ -69,6 +69,8 @@ class AppNavigationConfig {
   static const String expenseEntriesRoute = '/expense-entries';
   static const String printerSetupRoute = '/printer-setup';
   static const String standaloneReceiptRoute = '/standalone-receipt';
+  static const String saleOrdersRoute = '/sale-orders';
+  static const String saleOrdersCreateRoute = '/sale-orders/create';
   static const String themeStudioRoute = '/theme-studio';
   static const String availableBatchReportRoute = '/available-batch-report';
   static const String bcnPaymentLedgerRoute = '/bcn-payment-ledger';
@@ -255,6 +257,12 @@ class AppNavigationConfig {
         label: 'Receipt Form',
         icon: Icons.receipt_long_rounded,
       );
+
+  static const AppNavigationItem saleOrdersDrawerItem = AppNavigationItem(
+    routePath: saleOrdersRoute,
+    label: 'Sale Order',
+    icon: Icons.request_quote_outlined,
+  );
 
   static const AppNavigationItem themeStudioDrawerItem = AppNavigationItem(
     routePath: themeStudioRoute,

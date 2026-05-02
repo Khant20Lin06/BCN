@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/territory_entity.dart';
@@ -37,6 +38,7 @@ class _TerritoryListPageState extends ConsumerState<TerritoryListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final TerritoriesState state = ref.watch(territoriesControllerProvider);
     final TerritoriesController controller = ref.read(
       territoriesControllerProvider.notifier,
@@ -74,9 +76,9 @@ class _TerritoryListPageState extends ConsumerState<TerritoryListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Territories',
+                  l10n.territoriesLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -91,7 +93,7 @@ class _TerritoryListPageState extends ConsumerState<TerritoryListPage> {
                     }
                   },
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -101,7 +103,7 @@ class _TerritoryListPageState extends ConsumerState<TerritoryListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
-            hintText: 'Search by territory name or parent territory...',
+            hintText: l10n.searchTerritoriesHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -134,19 +136,21 @@ class _TerritoryListPageState extends ConsumerState<TerritoryListPage> {
     }
 
     if (state.status == TerritoriesStatus.error && state.territories.isEmpty) {
+      final String message =
+          state.errorMessage ?? AppLocalizations.of(context)!.failedToLoadTerritoriesMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load territories',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load territories'),
+                Text(message),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadTerritories,
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context)!.retryLabel),
                 ),
               ],
             ),
@@ -157,8 +161,8 @@ class _TerritoryListPageState extends ConsumerState<TerritoryListPage> {
 
     if (state.territories.isEmpty) {
       final String message = state.hasActiveFilters
-          ? 'No territories match the current search.'
-          : 'No territories found. Tap Add to create your first territory.';
+          ? AppLocalizations.of(context)!.noTerritoriesMatchSearchMessage
+          : AppLocalizations.of(context)!.noTerritoriesFoundMessage;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -274,20 +278,21 @@ class _TerritoryListPageState extends ConsumerState<TerritoryListPage> {
     BuildContext context,
     TerritoryEntity territory,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Territory'),
-          content: Text('Delete ${territory.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.territoryLabel)),
+          content: Text(l10n.deleteConfirmationMessage(territory.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -306,7 +311,9 @@ class _TerritoryListPageState extends ConsumerState<TerritoryListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Territory deleted.');
+      context.showAppSuccess(
+        l10n.deletedSuccessfullyMessage(l10n.territoryLabel),
+      );
     } else {
       context.showAppFailure(failure);
     }
@@ -318,6 +325,7 @@ class _TerritoryTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -333,9 +341,9 @@ class _TerritoryTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 4, child: Text('Territory', style: headerStyle)),
-          Expanded(flex: 4, child: Text('Parent', style: headerStyle)),
-          Expanded(flex: 2, child: Text('Type', style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.territoryLabel, style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.parentLabel, style: headerStyle)),
+          Expanded(flex: 2, child: Text(l10n.typeLabel, style: headerStyle)),
           const SizedBox(width: 32),
         ],
       ),
@@ -362,6 +370,7 @@ class _TerritoryListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle titleStyle = theme.textTheme.titleSmall!.copyWith(
       fontWeight: FontWeight.w800,
@@ -397,7 +406,7 @@ class _TerritoryListRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     territory.id.trim() == territory.displayName.trim()
-                        ? 'Territory'
+                        ? l10n.territoryLabel
                         : territory.id.trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -420,7 +429,7 @@ class _TerritoryListRow extends StatelessWidget {
             Expanded(
               flex: 2,
               child: Text(
-                territory.typeLabel,
+                territory.isGroup ? l10n.groupLabel : l10n.leafLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: valueStyle,
@@ -457,20 +466,21 @@ class _TerritoryActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
       entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
+        PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)),
       );
     }
     if (canWrite) {
       entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+        PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)),
       );
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 

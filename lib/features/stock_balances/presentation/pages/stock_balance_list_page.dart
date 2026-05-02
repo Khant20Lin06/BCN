@@ -9,6 +9,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/pages/item_scan_page.dart';
 import '../../../items/presentation/widgets/search_field.dart';
@@ -98,7 +99,11 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
     if (matched == null) {
       _searchController.text = normalized;
       controller.onSearchChanged(normalized);
-      context.showAppError('No stock item found for barcode $normalized.');
+      context.showAppError(
+        AppLocalizations.of(context)!.noStockItemFoundForBarcodeMessage(
+          normalized,
+        ),
+      );
       return;
     }
 
@@ -120,6 +125,7 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final StockBalancesState state = ref.watch(stockBalancesControllerProvider);
     final StockBalancesController controller = ref.read(
       stockBalancesControllerProvider.notifier,
@@ -136,7 +142,7 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
         _buildHeader(context),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: _buildFilterSection(controller),
+          child: _buildFilterSection(controller, l10n),
         ),
         const SizedBox(height: 10),
         Expanded(
@@ -151,6 +157,7 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
   }
 
   Widget _buildHeader(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
       child: Row(
@@ -162,7 +169,7 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              'Stock Balance',
+              l10n.stockBalancesLabel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -176,19 +183,22 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
     );
   }
 
-  Widget _buildFilterSection(StockBalancesController controller) {
+  Widget _buildFilterSection(
+    StockBalancesController controller,
+    AppLocalizations l10n,
+  ) {
     return Row(
       children: <Widget>[
         IconButton(
           onPressed: _scanBarcodeOrQr,
           icon: const Icon(Icons.qr_code_scanner_rounded),
-          tooltip: 'Scan Barcode / QR',
+          tooltip: l10n.scanBarcodeOrQrTooltip,
         ),
         Expanded(
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
-            hintText: 'Search by Item Code, Item Name, Barcode, Warehouse',
+            hintText: l10n.searchStockBalancesHint,
           ),
         ),
       ],
@@ -200,6 +210,7 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
     StockBalancesState state, {
     required bool canRead,
   }) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final StockBalancesController controller = ref.read(
       stockBalancesControllerProvider.notifier,
     );
@@ -219,15 +230,18 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
       return ReportEmptyState(
         onRefresh: controller.loadStockBalances,
         child: AppLoadErrorReporter(
-          message: state.errorMessage ?? 'Failed to load stock balances',
+          message:
+              state.errorMessage ?? l10n.failedToLoadStockBalancesMessage,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text(state.errorMessage ?? 'Failed to load stock balances'),
+              Text(
+                state.errorMessage ?? l10n.failedToLoadStockBalancesMessage,
+              ),
               const SizedBox(height: 10),
               FilledButton(
                 onPressed: controller.loadStockBalances,
-                child: const Text('Retry'),
+                child: Text(l10n.retryLabel),
               ),
             ],
           ),
@@ -238,14 +252,14 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
     if (state.stockBalances.isEmpty) {
       return ReportEmptyState(
         onRefresh: controller.loadStockBalances,
-        child: const Text('No stock balances found.'),
+        child: Text(l10n.noStockBalancesFoundMessage),
       );
     }
 
     if (filteredStockBalances.isEmpty) {
       return ReportEmptyState(
         onRefresh: controller.loadStockBalances,
-        child: const Text('No stock balances match the current filters.'),
+        child: Text(l10n.noStockBalancesMatchSearchMessage),
       );
     }
 
@@ -327,6 +341,7 @@ class _TableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final TextStyle? headerStyle = Theme.of(context).textTheme.labelSmall
         ?.copyWith(
           color: headerForeground,
@@ -344,28 +359,16 @@ class _TableHeader extends StatelessWidget {
         children: <Widget>[
           Expanded(
             flex: 4,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text('Item Code', style: headerStyle),
-                Text(
-                  '(Auto-generated)',
-                  style: headerStyle?.copyWith(
-                    color: headerForeground.withValues(alpha: 0.78),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+            child: Text(l10n.itemCodeLabel, style: headerStyle),
           ),
           Expanded(
             flex: 5,
-            child: Text('Warehouse', style: headerStyle),
+            child: Text(l10n.warehouseLabel, style: headerStyle),
           ),
           Expanded(
             flex: 2,
             child: Text(
-              'On Hand\nQty',
+              l10n.qtyLabel,
               textAlign: TextAlign.right,
               style: headerStyle,
             ),
@@ -525,20 +528,21 @@ class _StockBalanceActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!canRead) {
       return const SizedBox.shrink();
     }
 
     return PopupMenuButton<String>(
       padding: EdgeInsets.zero,
-      tooltip: 'Actions',
+      tooltip: l10n.actionsLabel,
       icon: Icon(
         Icons.more_vert_rounded,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
       onSelected: onAction,
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
+        PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)),
       ],
     );
   }

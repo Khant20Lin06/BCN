@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/expense_type_entity.dart';
@@ -36,6 +37,7 @@ class _ExpenseTypesPageState extends ConsumerState<ExpenseTypesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ExpenseTypesState state = ref.watch(expenseTypesControllerProvider);
     final ExpenseTypesController controller = ref.read(
       expenseTypesControllerProvider.notifier,
@@ -58,9 +60,9 @@ class _ExpenseTypesPageState extends ConsumerState<ExpenseTypesPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Expense Types',
+                  l10n.expenseTypesLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -72,7 +74,7 @@ class _ExpenseTypesPageState extends ConsumerState<ExpenseTypesPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
-            hintText: 'Search by expense type or ID...',
+            hintText: l10n.searchExpenseTypesHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -86,16 +88,17 @@ class _ExpenseTypesPageState extends ConsumerState<ExpenseTypesPage> {
     ExpenseTypesState state, {
     required bool canRead,
   }) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ExpenseTypesController controller = ref.read(
       expenseTypesControllerProvider.notifier,
     );
 
     if (!canRead) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Text(
-            'You do not have permission to view expense types.',
+            l10n.noPermissionExpenseTypesViewMessage,
             textAlign: TextAlign.center,
           ),
         ),
@@ -110,18 +113,20 @@ class _ExpenseTypesPageState extends ConsumerState<ExpenseTypesPage> {
     if (state.status == ExpenseTypesStatus.error &&
         state.visibleItems.isEmpty) {
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load expense types.',
+        message: state.errorMessage ?? l10n.failedToLoadExpenseTypesMessage,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load expense types.'),
+                Text(
+                  state.errorMessage ?? l10n.failedToLoadExpenseTypesMessage,
+                ),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadExpenseTypes,
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -132,8 +137,8 @@ class _ExpenseTypesPageState extends ConsumerState<ExpenseTypesPage> {
 
     if (state.visibleItems.isEmpty) {
       final String message = state.search.trim().isNotEmpty
-          ? 'No expense types match the current search.'
-          : 'No expense types found.';
+          ? l10n.noExpenseTypesMatchSearchMessage
+          : l10n.noExpenseTypesFoundMessage;
       return RefreshIndicator(
         onRefresh: controller.loadExpenseTypes,
         child: ListView(
@@ -193,6 +198,7 @@ class _ExpenseTypeTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -208,8 +214,11 @@ class _ExpenseTypeTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 7, child: Text('Expense Type', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Status', style: headerStyle)),
+          Expanded(
+            flex: 7,
+            child: Text(l10n.expenseTypeLabel, style: headerStyle),
+          ),
+          Expanded(flex: 3, child: Text(l10n.statusLabel, style: headerStyle)),
         ],
       ),
     );
@@ -223,6 +232,7 @@ class _ExpenseTypeListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final Color statusColor = item.isEnabled
         ? const Color(0xFF15803D)
@@ -275,7 +285,7 @@ class _ExpenseTypeListRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  item.isEnabled ? 'Enabled' : 'Disabled',
+                  item.isEnabled ? l10n.enabledLabel : l10n.disabledLabel,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: statusColor,
                     fontWeight: FontWeight.w800,

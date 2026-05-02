@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/supplier_entity.dart';
 import '../controllers/suppliers_controller.dart';
@@ -163,14 +164,16 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
       return;
     }
 
-    context.showAppSuccess(
-      widget.isEdit ? 'Supplier updated.' : 'Supplier created.',
-    );
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    context.showAppSuccess(widget.isEdit
+        ? l10n.updatedSuccessfullyMessage(l10n.supplierLabel)
+        : l10n.createdSuccessfullyMessage(l10n.supplierLabel));
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -182,7 +185,9 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Supplier' : 'Create Supplier',
+          title: widget.isEdit
+              ? l10n.editTitle(l10n.supplierLabel)
+              : l10n.createTitle(l10n.supplierLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -213,25 +218,27 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
                                 ),
                               ),
                             ),
-                          const AppFieldLabel(label: 'Supplier Name *'),
+                          AppFieldLabel(label: '${l10n.supplierNameLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _supplierNameController,
-                            decoration: const InputDecoration(
-                              hintText: 'Supplier legal name',
+                            decoration: InputDecoration(
+                              hintText: l10n.supplierNameLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Supplier name is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.supplierNameLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Supplier Group *'),
+                          AppFieldLabel(label: '${l10n.supplierGroupLabel} *'),
                           if (_supplierGroupOptions.isNotEmpty)
                             AppSearchableMenuField(
                               controller: _supplierGroupController,
-                              hintText: 'Supplier group',
+                              hintText: l10n.supplierGroupLabel,
                               options: _supplierGroupOptions,
                               onSelected: isBusy
                                   ? null
@@ -243,7 +250,9 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
                                     },
                               validator: (String? value) {
                                 if (_supplierGroupController.text.trim().isEmpty) {
-                                  return 'Supplier group is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.supplierGroupLabel,
+                                  );
                                 }
                                 return null;
                               },
@@ -251,12 +260,14 @@ class _SupplierFormPageState extends ConsumerState<SupplierFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _supplierGroupController,
-                              decoration: const InputDecoration(
-                                hintText: 'Supplier group',
+                              decoration: InputDecoration(
+                                hintText: l10n.supplierGroupLabel,
                               ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Supplier group is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.supplierGroupLabel,
+                                  );
                                 }
                                 return null;
                               },

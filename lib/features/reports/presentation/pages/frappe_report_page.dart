@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_retry_state.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../data/datasources/frappe_report_remote_ds.dart';
 import '../../domain/entities/app_report_definition.dart';
@@ -41,6 +47,22 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   List<String> _companyOptions = const <String>[];
   List<String> _warehouseOptions = const <String>[];
   List<String> _itemGroupOptions = const <String>[];
+  final List<DoctypeLiveRefreshBinding> _liveRefreshBindings =
+      <DoctypeLiveRefreshBinding>[];
+
+  List<String> get _liveRefreshDoctypes {
+    switch (widget.definition.dataMode) {
+      case AppReportDataMode.salesSummaryByItemList:
+        return const <String>['Sales Invoice', 'Sales Invoice Item'];
+      case AppReportDataMode.salesTotalByCustomerWithInvoiceList:
+        return const <String>['Sales Invoice'];
+      case AppReportDataMode.stockBalanceWithPricesList:
+        return const <String>['Stock Ledger Entry', 'Bin', 'Item Price'];
+      case AppReportDataMode.availableBatchList:
+      case AppReportDataMode.paymentLedgerList:
+        return const <String>[];
+    }
+  }
 
   @override
   void initState() {
@@ -59,6 +81,9 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
 
   @override
   void dispose() {
+    for (final DoctypeLiveRefreshBinding binding in _liveRefreshBindings) {
+      binding.dispose();
+    }
     _searchController.dispose();
     _companyController.dispose();
     _warehouseController.dispose();
@@ -94,13 +119,39 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
       );
       setState(() => _filtersLoading = false);
       await _loadReport();
+      await _attachLiveRefreshBindings();
     } catch (_) {
       if (!mounted) {
         return;
       }
       setState(() => _filtersLoading = false);
       await _loadReport();
+      await _attachLiveRefreshBindings();
     }
+  }
+
+  Future<void> _attachLiveRefreshBindings() async {
+    if (_liveRefreshBindings.isNotEmpty || _liveRefreshDoctypes.isEmpty) {
+      return;
+    }
+
+    final session = ref.read(authControllerProvider).session;
+    for (final String doctype in _liveRefreshDoctypes) {
+      _liveRefreshBindings.add(
+        DoctypeLiveRefreshBinding(
+          ref: ref,
+          session: session,
+          doctype: doctype,
+          onRefresh: () => _loadReport(forceRefresh: true),
+        ),
+      );
+    }
+
+    await Future.wait<void>(
+      _liveRefreshBindings.map((DoctypeLiveRefreshBinding binding) {
+        return binding.attach();
+      }),
+    );
   }
 
   Map<String, dynamic> _buildFilters() {
@@ -157,12 +208,13 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     if (rows.isEmpty || _exporting) {
       return;
     }
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     setState(() => _exporting = true);
     try {
       final exportResult = await ref
           .read(reportExcelExportServiceProvider)
           .export(
-            title: widget.definition.title,
+            title: l10n.reportTitleForDefinition(widget.definition),
             reportName: widget.definition.reportName,
             filters: _buildFilters(),
             preferServerExport: _searchController.text.trim().isEmpty,
@@ -174,15 +226,17 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
         return;
       }
       if (exportResult.opened) {
-        context.showAppSuccess('Excel exported successfully.');
+        context.showAppSuccess(l10n.reportExcelExportedSuccessfullyMessage);
       } else {
-        context.showAppSuccess('Excel exported to ${exportResult.filePath}.');
+        context.showAppSuccess(
+          l10n.reportExcelExportedToMessage(exportResult.filePath),
+        );
       }
     } catch (_) {
       if (!mounted) {
         return;
       }
-      context.showAppError('Unable to export this report to Excel.');
+      context.showAppError(l10n.unableToExportReportToExcelMessage);
     } finally {
       if (mounted) {
         setState(() => _exporting = false);
@@ -195,12 +249,13 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     if (rows.isEmpty || _exporting) {
       return;
     }
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     setState(() => _exporting = true);
     try {
       final exportResult = await ref
           .read(reportPdfExportServiceProvider)
           .export(
-            title: widget.definition.title,
+            title: l10n.reportTitleForDefinition(widget.definition),
             columns: result.columns,
             rows: rows,
             summary: result.summary,
@@ -210,15 +265,17 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
         return;
       }
       if (exportResult.opened) {
-        context.showAppSuccess('PDF exported successfully.');
+        context.showAppSuccess(l10n.reportPdfExportedSuccessfullyMessage);
       } else {
-        context.showAppSuccess('PDF exported to ${exportResult.filePath}.');
+        context.showAppSuccess(
+          l10n.reportPdfExportedToMessage(exportResult.filePath),
+        );
       }
     } catch (_) {
       if (!mounted) {
         return;
       }
-      context.showAppError('Unable to export this report to PDF.');
+      context.showAppError(l10n.unableToExportReportToPdfMessage);
     } finally {
       if (mounted) {
         setState(() => _exporting = false);
@@ -251,8 +308,12 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final FrappeReportState state = ref.watch(
       frappeReportControllerProvider(widget.definition.slug),
+    );
+    final String localizedTitle = l10n.reportTitleForDefinition(
+      widget.definition,
     );
 
     return Column(
@@ -264,9 +325,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: (_) => setState(() {}),
-            hintText:
-                widget.definition.searchHintText ??
-                'Search in ${widget.definition.title}',
+            hintText: l10n.searchInLabel(localizedTitle),
           ),
         ),
         const SizedBox(height: 10),
@@ -300,6 +359,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   }
 
   Widget _buildHeader(BuildContext context, FrappeReportState state) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool showSpinner =
         _filtersLoading || state.status == FrappeReportStatus.loading;
     final bool canExport =
@@ -311,7 +371,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     final bool swapHeaderActions = useOverflowExportMenu;
 
     final Widget exportButton = IconButton(
-      tooltip: 'Export to Excel',
+      tooltip: l10n.excelLabel,
       onPressed: canExport ? () => _exportReport(state.result!) : null,
       icon: _exporting
           ? const SizedBox(
@@ -322,7 +382,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
           : const Icon(Icons.table_view_rounded),
     );
     final Widget refreshButton = IconButton(
-      tooltip: 'Refresh',
+      tooltip: l10n.refreshLabel,
       onPressed: showSpinner ? null : () => _loadReport(forceRefresh: true),
       icon: showSpinner
           ? const SizedBox(
@@ -345,7 +405,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
             ),
           )
         : PopupMenuButton<String>(
-            tooltip: 'Export options',
+            tooltip: l10n.exportOptionsLabel,
             enabled: canExport,
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (String value) {
@@ -357,14 +417,14 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
                 _exportPdfReport(state.result!);
               }
             },
-            itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
               PopupMenuItem<String>(
                 value: 'excel',
-                child: Text('Excel'),
+                child: Text(l10n.excelLabel),
               ),
               PopupMenuItem<String>(
                 value: 'pdf',
-                child: Text('PDF'),
+                child: Text(l10n.pdfLabel),
               ),
             ],
           );
@@ -382,7 +442,7 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              widget.definition.title,
+              l10n.reportTitleForDefinition(widget.definition),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -444,16 +504,17 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     }
 
     if (state.status == FrappeReportStatus.error && result == null) {
+      final AppLocalizations l10n = AppLocalizations.of(context)!;
       final String message =
           state.errorMessage ??
-          'Unable to load the report from the server. Please try again.';
+          l10n.unableToLoadReportMessage;
       return AppLoadErrorReporter(
         message: message,
-        actionLabel: 'Retry',
+        actionLabel: l10n.retryLabel,
         onAction: () => _loadReport(forceRefresh: true),
         child: ReportEmptyState(
           child: AppRetryState(
-            title: 'Unable to load report',
+            title: l10n.unableToLoadReportLabel,
             message: message,
             onRetry: () => _loadReport(forceRefresh: true),
           ),
@@ -462,20 +523,26 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     }
 
     if (result == null) {
-      return const ReportEmptyState(
-        child: Text('No report data available yet.'),
+      return ReportEmptyState(
+        child: Text(AppLocalizations.of(context)!.noReportDataAvailableYetLabel),
       );
     }
 
     if (result.rows.isEmpty) {
       return ReportEmptyState(
-        child: Text(result.statusMessage ?? 'No data found.'),
+        child: Text(
+          AppLocalizations.of(context)!.localizedReportStatusMessage(
+            result.statusMessage ?? AppLocalizations.of(context)!.noDataFoundLabel,
+          ),
+        ),
       );
     }
 
     final List<List<dynamic>> filteredRows = _filteredRows(result);
     if (filteredRows.isEmpty) {
-      return const ReportEmptyState(child: Text('No rows match your search.'));
+      return ReportEmptyState(
+        child: Text(AppLocalizations.of(context)!.noRowsMatchSearchLabel),
+      );
     }
 
     final Widget content = Padding(
@@ -486,7 +553,9 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                message,
+                AppLocalizations.of(context)!.localizedReportStatusMessage(
+                  message,
+                ),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -498,10 +567,11 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     );
 
     if (state.errorMessage case final String errorMessage) {
+      final AppLocalizations l10n = AppLocalizations.of(context)!;
       return AppLoadErrorReporter(
         message: errorMessage,
         sticky: false,
-        actionLabel: 'Retry',
+        actionLabel: l10n.retryLabel,
         onAction: () => _loadReport(forceRefresh: true),
         child: content,
       );
@@ -515,12 +585,32 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     FrappeReportResult result,
     List<List<dynamic>> rows,
   ) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return ReportTableView(
-      columns: result.columns,
+      columns: _localizedColumns(l10n, result.columns),
       rows: rows,
       formatValue: _formatValue,
       formatCell: _formatCellValue,
     );
+  }
+
+  List<FrappeReportColumn> _localizedColumns(
+    AppLocalizations l10n,
+    List<FrappeReportColumn> columns,
+  ) {
+    return columns
+        .map(
+          (FrappeReportColumn column) => FrappeReportColumn(
+            label: l10n.localizedReportColumnLabel(
+              fieldname: column.fieldname,
+              fallback: column.label,
+            ),
+            fieldname: column.fieldname,
+            fieldtype: column.fieldtype,
+            options: column.options,
+          ),
+        )
+        .toList(growable: false);
   }
 
   String _formatCellValue(FrappeReportColumn column, dynamic value) {

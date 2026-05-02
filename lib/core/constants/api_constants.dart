@@ -25,6 +25,7 @@ class ApiConstants {
   static const String purchaseInvoicePath = '/api/resource/Purchase Invoice';
   static const String paymentEntryPath = '/api/resource/Payment Entry';
   static const String salesInvoicePath = '/api/resource/Sales Invoice';
+  static const String salesOrderPath = '/api/resource/Sales Order';
   static const String priceListPath = '/api/resource/Price List';
   static const String currencyPath = '/api/resource/Currency';
   static const String companyPath = '/api/resource/Company';
@@ -249,6 +250,23 @@ class ApiConstants {
     'is_return',
     'return_against',
     'amended_from',
+    'creation',
+    'modified',
+  ];
+
+  static const List<String> salesOrderFields = <String>[
+    'name',
+    'docstatus',
+    'customer',
+    'customer_name',
+    'company',
+    'transaction_date',
+    'delivery_date',
+    'currency',
+    'selling_price_list',
+    'set_warehouse',
+    'grand_total',
+    'status',
     'creation',
     'modified',
   ];

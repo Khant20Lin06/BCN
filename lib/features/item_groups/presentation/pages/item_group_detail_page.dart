@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/item_group_entity.dart';
 import '../controllers/item_groups_controller.dart';
@@ -16,6 +17,7 @@ class ItemGroupDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -47,7 +49,7 @@ class ItemGroupDetailPage extends ConsumerWidget {
                 FilledButton(
                   onPressed: () =>
                       ref.invalidate(itemGroupDetailProvider(itemGroupId)),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -66,9 +68,9 @@ class ItemGroupDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Item Group Detail',
+                      l10n.detailTitle(l10n.itemGroupLabel),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -86,7 +88,7 @@ class ItemGroupDetailPage extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -97,27 +99,27 @@ class ItemGroupDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _ReadOnlyField(label: 'Code', value: itemGroup.id),
+                    _ReadOnlyField(label: l10n.codeLabel, value: itemGroup.id),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Item Group Name',
+                      label: l10n.itemGroupNameLabel,
                       value: itemGroup.displayName,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Parent Item Group',
+                      label: l10n.parentItemGroupLabel,
                       value: itemGroup.parentItemGroup,
                     ),
                     const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Type', value: itemGroup.typeLabel),
+                    _ReadOnlyField(label: l10n.typeLabel, value: itemGroup.typeLabel),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDate(itemGroup.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDate(itemGroup.modified),
                     ),
                     const SizedBox(height: 20),
@@ -128,7 +130,7 @@ class ItemGroupDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmDelete(context, ref, itemGroup),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Item Group'),
+                          label: Text(l10n.deleteTitle(l10n.itemGroupLabel)),
                         ),
                       ),
                   ],
@@ -146,20 +148,21 @@ class ItemGroupDetailPage extends ConsumerWidget {
     WidgetRef ref,
     ItemGroupEntity itemGroup,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Item Group'),
-          content: Text('Delete ${itemGroup.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.itemGroupLabel)),
+          content: Text(l10n.deleteConfirmationMessage(itemGroup.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -178,7 +181,9 @@ class ItemGroupDetailPage extends ConsumerWidget {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Item group deleted.');
+      context.showAppSuccess(
+        l10n.deletedSuccessfullyMessage(l10n.itemGroupLabel),
+      );
       context.pop();
       return;
     }

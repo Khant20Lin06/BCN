@@ -6,6 +6,7 @@ List<Widget> _buildSalesInvoiceItemLines(
 ) {
   final List<Widget> widgets = <Widget>[];
   final ThemeData theme = Theme.of(state.context);
+  final AppLocalizations l10n = AppLocalizations.of(state.context)!;
 
   for (int index = 0; index < state._lines.length; index++) {
     final _SalesInvoiceLineDraft line = state._lines[index];
@@ -34,7 +35,7 @@ List<Widget> _buildSalesInvoiceItemLines(
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    'Line ${index + 1}',
+                    l10n.salesInvoiceLineLabel(index + 1),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -45,25 +46,25 @@ List<Widget> _buildSalesInvoiceItemLines(
                       ? null
                       : () => state._scanBarcodeForLine(index, line),
                   icon: const Icon(Icons.qr_code_scanner_rounded),
-                  tooltip: 'Scan barcode',
+                  tooltip: l10n.scanBarcodeTooltip,
                 ),
                 if (state._lines.length > 1)
                   IconButton(
                     onPressed: isBusy ? null : () => state._removeItemLine(index),
                     icon: const Icon(Icons.delete_outline_rounded),
-                    tooltip: 'Remove line',
+                    tooltip: l10n.removeLineTooltip,
                   ),
               ],
             ),
             const SizedBox(height: 8),
-            const _FieldLabel(label: 'Item *'),
+            _FieldLabel(label: '${l10n.itemLabel} *'),
             AppSearchableValueField(
               key: ValueKey<String>(
                 'sales-invoice-item-$index-${line.selectedItemCode ?? ''}',
               ),
               value: line.selectedItemCode,
               displayText: _displaySalesInvoiceItemLabel(state, line),
-              hintText: 'Search item',
+              hintText: l10n.searchItemHint,
               enabled: !isBusy,
               entries: state._itemOptions
                   .map(
@@ -115,18 +116,18 @@ List<Widget> _buildSalesInvoiceItemLines(
               },
               validator: (String? value) =>
                   value == null || value.trim().isEmpty
-                  ? 'Item is required'
+                  ? l10n.pleaseSelect(l10n.itemLabel)
                   : null,
             ),
             const SizedBox(height: 10),
-            const _FieldLabel(label: 'UOM *'),
+            _FieldLabel(label: '${l10n.uomLabel} *'),
             if (line.uomRows.isNotEmpty)
               AppSearchableValueField(
                 key: ValueKey<String>(
                   'sales-invoice-uom-$index-${line.selectedUom ?? ''}-${line.uomRows.length}',
                 ),
                 value: line.selectedUom,
-                hintText: 'Select UOM',
+                hintText: l10n.selectUomLabel,
                 enabled: !isBusy,
                 entries: line.uomRows
                     .map(
@@ -155,7 +156,7 @@ List<Widget> _buildSalesInvoiceItemLines(
               AppHoverClearTextFormField(
                 initialValue: line.selectedUom ?? '',
                 readOnly: true,
-                decoration: const InputDecoration(hintText: 'Select item first'),
+                decoration: InputDecoration(hintText: l10n.selectItemFirstHint),
               ),
             if (line.hasBatchNo || line.hasSerialNo || line.hasExpiryDate) ...<
               Widget
@@ -170,26 +171,25 @@ List<Widget> _buildSalesInvoiceItemLines(
                         children: <Widget>[
                           _FieldLabel(
                             label: state.widget.isReturn
-                                ? 'Batch No'
-                                : 'Batch No *',
+                                ? l10n.batchLabel
+                                : '${l10n.batchLabel} *',
                           ),
                           if (state.widget.isReturn)
                             AppHoverClearTextFormField(
                               controller: line.batchNoController,
                               readOnly: true,
-                              decoration: const InputDecoration(
-                                hintText:
-                                    'Auto-filled from original sales invoice',
+                              decoration: InputDecoration(
+                                hintText: l10n.autoFilledFromOriginalSalesInvoiceHint,
                               ),
                             )
                           else if (line.batchOptionsLoading)
-                            const AppLoadingValueField(
-                              label: 'Loading valid batches...',
+                            AppLoadingValueField(
+                              label: l10n.loadingValidBatchesLabel,
                             )
                           else if (batchChoices.length > 1)
                             AppSearchableMenuField(
                               controller: line.batchNoController,
-                              hintText: 'Choose batch number',
+                              hintText: l10n.chooseBatchNumberHint,
                               options: batchChoices,
                               onSelected: (String? value) {
                                 final String normalized = (value ?? '').trim();
@@ -219,8 +219,8 @@ List<Widget> _buildSalesInvoiceItemLines(
                               readOnly: batchChoices.length == 1,
                               decoration: InputDecoration(
                                 hintText: batchChoices.length == 1
-                                    ? 'Auto-filled from available batch'
-                                    : 'Enter batch number',
+                                    ? l10n.autoFilledFromAvailableBatchHint
+                                    : l10n.enterBatchNumberHint,
                               ),
                             ),
                         ],
@@ -229,11 +229,11 @@ List<Widget> _buildSalesInvoiceItemLines(
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const _FieldLabel(label: 'Serial No'),
+                          _FieldLabel(label: l10n.serialLabel),
                           AppHoverClearTextFormField(
                             controller: line.serialNoController,
-                            decoration: const InputDecoration(
-                              hintText: 'Enter serial number',
+                            decoration: InputDecoration(
+                              hintText: l10n.serialLabel,
                             ),
                             minLines: 1,
                             maxLines: 3,
@@ -244,7 +244,7 @@ List<Widget> _buildSalesInvoiceItemLines(
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const _FieldLabel(label: 'Expiry Date'),
+                          _FieldLabel(label: l10n.expiryDateLabel),
                           AppHoverClearTextFormField(
                             controller: line.expiryDateController,
                             readOnly: true,
@@ -296,7 +296,7 @@ List<Widget> _buildSalesInvoiceItemLines(
                 final Widget qtyField = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const _FieldLabel(label: 'Qty *'),
+                    _FieldLabel(label: '${l10n.qtyLabel} *'),
                     Container(
                       decoration: BoxDecoration(
                         color: theme.colorScheme.surface,
@@ -370,14 +370,14 @@ List<Widget> _buildSalesInvoiceItemLines(
                 final Widget rateField = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const _FieldLabel(label: 'Item Price'),
+                    _FieldLabel(label: l10n.itemPriceLabel),
                     AppHoverClearTextFormField(
                       controller: line.rateController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        hintText: 'Auto filled from Item Price',
+                      decoration: InputDecoration(
+                        hintText: l10n.itemPriceLabel,
                       ),
                       onChanged: (_) {
                         state._applyState(() {});
@@ -417,7 +417,7 @@ List<Widget> _buildSalesInvoiceItemLines(
             ),
             const SizedBox(height: 10),
             Text(
-              'Line Total ${NumberDisplay.amount(subtotal)}',
+              '${l10n.totalLabel} ${NumberDisplay.amount(subtotal)}',
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),

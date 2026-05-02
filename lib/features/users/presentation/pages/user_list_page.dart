@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/user_entity.dart';
 import '../controllers/users_controller.dart';
@@ -35,6 +36,7 @@ class _UserListPageState extends ConsumerState<UserListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final UsersState state = ref.watch(usersControllerProvider);
     final UsersController controller = ref.read(
       usersControllerProvider.notifier,
@@ -51,16 +53,16 @@ class _UserListPageState extends ConsumerState<UserListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Users',
+                  l10n.usersLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
               FilledButton.icon(
                 onPressed: () => context.push('/users/new'),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Add'),
+                label: Text(l10n.addLabel),
               ),
             ],
           ),
@@ -70,6 +72,7 @@ class _UserListPageState extends ConsumerState<UserListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
+            hintText: l10n.searchUsersHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -88,19 +91,21 @@ class _UserListPageState extends ConsumerState<UserListPage> {
     }
 
     if (state.status == UsersStatus.error && state.users.isEmpty) {
+      final String message =
+          state.errorMessage ?? AppLocalizations.of(context)!.failedToLoadUsersMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load users',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load users'),
+                Text(message),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadUsers,
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context)!.retryLabel),
                 ),
               ],
             ),
@@ -110,10 +115,13 @@ class _UserListPageState extends ConsumerState<UserListPage> {
     }
 
     if (state.users.isEmpty) {
-      return const Center(
+      final String message = state.searchQuery.trim().isNotEmpty
+          ? AppLocalizations.of(context)!.noUsersMatchSearchMessage
+          : AppLocalizations.of(context)!.noUsersFoundMessage;
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('No users found. Tap Add to create your first user.'),
+          padding: const EdgeInsets.all(24),
+          child: Text(message, textAlign: TextAlign.center),
         ),
       );
     }
@@ -152,11 +160,17 @@ class _UserListPageState extends ConsumerState<UserListPage> {
             trailing: PopupMenuButton<String>(
               onSelected: (String action) => _onAction(context, action, user),
               itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                const PopupMenuItem<String>(value: 'view', child: Text('View')),
-                const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
+                  value: 'view',
+                  child: Text(AppLocalizations.of(context)!.viewLabel),
+                ),
+                PopupMenuItem<String>(
+                  value: 'edit',
+                  child: Text(AppLocalizations.of(context)!.editLabel),
+                ),
+                PopupMenuItem<String>(
                   value: 'delete',
-                  child: Text('Delete'),
+                  child: Text(AppLocalizations.of(context)!.deleteLabel),
                 ),
               ],
               child: Container(
@@ -171,7 +185,9 @@ class _UserListPageState extends ConsumerState<UserListPage> {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  user.enabled ? 'Enabled' : 'Disabled',
+                  user.enabled
+                      ? AppLocalizations.of(context)!.enabledLabel
+                      : AppLocalizations.of(context)!.disabledLabel,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: user.enabled
@@ -206,20 +222,21 @@ class _UserListPageState extends ConsumerState<UserListPage> {
   }
 
   Future<void> _confirmDelete(BuildContext context, UserEntity user) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete User'),
-          content: Text('Delete ${user.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.userLabel)),
+          content: Text(l10n.deleteConfirmationMessage(user.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -238,7 +255,9 @@ class _UserListPageState extends ConsumerState<UserListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('User deleted.');
+      context.showAppSuccess(
+        l10n.deletedSuccessfullyMessage(l10n.userLabel),
+      );
     } else {
       context.showAppFailure(failure);
     }

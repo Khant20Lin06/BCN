@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/territory_entity.dart';
 import '../controllers/territories_controller.dart';
@@ -16,6 +17,7 @@ class TerritoryDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -48,7 +50,7 @@ class TerritoryDetailPage extends ConsumerWidget {
                   onPressed: () => ref.invalidate(
                     territoryDetailProvider(territoryId),
                   ),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -67,9 +69,9 @@ class TerritoryDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Territory Detail',
+                      l10n.detailTitle(l10n.territoryLabel),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -87,7 +89,7 @@ class TerritoryDetailPage extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -98,30 +100,30 @@ class TerritoryDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _ReadOnlyField(label: 'Code', value: territory.id),
+                    _ReadOnlyField(label: l10n.codeLabel, value: territory.id),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Territory Name',
+                      label: l10n.territoryNameLabel,
                       value: territory.displayName,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Parent Territory',
+                      label: l10n.parentTerritoryLabel,
                       value: territory.parentTerritory,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Type',
-                      value: territory.typeLabel,
+                      label: l10n.typeLabel,
+                      value: territory.isGroup ? l10n.groupLabel : l10n.leafLabel,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDate(territory.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDate(territory.modified),
                     ),
                     const SizedBox(height: 20),
@@ -132,7 +134,7 @@ class TerritoryDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmDelete(context, ref, territory),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Territory'),
+                          label: Text(l10n.deleteTitle(l10n.territoryLabel)),
                         ),
                       ),
                   ],
@@ -150,20 +152,21 @@ class TerritoryDetailPage extends ConsumerWidget {
     WidgetRef ref,
     TerritoryEntity territory,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Territory'),
-          content: Text('Delete ${territory.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.territoryLabel)),
+          content: Text(l10n.deleteConfirmationMessage(territory.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -182,7 +185,9 @@ class TerritoryDetailPage extends ConsumerWidget {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Territory deleted.');
+      context.showAppSuccess(
+        l10n.deletedSuccessfullyMessage(l10n.territoryLabel),
+      );
       context.pop(true);
       return;
     }

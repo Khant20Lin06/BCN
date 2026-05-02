@@ -282,6 +282,9 @@ class AppPermissionResolver {
         location.startsWith('/pop/cart/')) {
       return can(session, AppModule.purchaseInvoices, PermissionAction.create);
     }
+    if (location == '/sale-orders' || location.startsWith('/sale-orders/')) {
+      return canOpenPos(session);
+    }
     final _RoutePermission? routePermission = _routePermissionForLocation(
       location,
     );

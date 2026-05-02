@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/supplier_entity.dart';
@@ -76,6 +77,7 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final SuppliersState state = ref.watch(suppliersControllerProvider);
     final SuppliersController controller = ref.read(
       suppliersControllerProvider.notifier,
@@ -113,9 +115,9 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Suppliers',
+                  l10n.suppliersLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -123,7 +125,7 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
                 FilledButton.icon(
                   onPressed: () => context.push('/suppliers/new'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -135,7 +137,7 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
             onChanged: (String value) {
               controller.onSearchChanged(value);
             },
-            hintText: 'Search by supplier code, name, or group...',
+            hintText: l10n.searchSuppliersHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -168,20 +170,22 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
     }
 
     if (state.status == SuppliersStatus.error && state.suppliers.isEmpty) {
+      final String message =
+          state.errorMessage ?? AppLocalizations.of(context)!.failedToLoadSuppliersMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load suppliers',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load suppliers'),
+                Text(message),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: () =>
                       controller.loadSuppliers(refreshGroups: true),
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context)!.retryLabel),
                 ),
               ],
             ),
@@ -192,8 +196,8 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
 
     if (state.suppliers.isEmpty) {
       final String message = state.hasActiveFilters
-          ? 'No suppliers match the current filters.'
-          : 'No suppliers found. Tap Add to create your first supplier.';
+          ? AppLocalizations.of(context)!.noSuppliersMatchSearchMessage
+          : AppLocalizations.of(context)!.noSuppliersFoundMessage;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -302,20 +306,21 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
     BuildContext context,
     SupplierEntity supplier,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Supplier'),
-          content: Text('Delete ${supplier.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.supplierLabel)),
+          content: Text(l10n.deleteConfirmationMessage(supplier.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -334,7 +339,7 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Supplier deleted.');
+      context.showAppSuccess(l10n.deletedSuccessfullyMessage(l10n.supplierLabel));
     } else {
       context.showAppFailure(failure);
     }
@@ -346,6 +351,7 @@ class _SupplierTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -361,9 +367,9 @@ class _SupplierTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 5, child: Text('Supplier', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Group', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Status', style: headerStyle)),
+          Expanded(flex: 5, child: Text(l10n.supplierLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.groupLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.statusLabel, style: headerStyle)),
           const SizedBox(width: 32),
         ],
       ),
@@ -390,6 +396,7 @@ class _SupplierListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle titleStyle = theme.textTheme.titleSmall!.copyWith(
       fontWeight: FontWeight.w800,
@@ -443,7 +450,7 @@ class _SupplierListRow extends StatelessWidget {
                 primary: supplier.supplierGroup.trim().isEmpty
                     ? '-'
                     : supplier.supplierGroup.trim(),
-                secondary: 'Supplier Group',
+                secondary: l10n.supplierGroupLabel,
                 valueStyle: valueStyle,
                 secondaryStyle: secondaryStyle,
               ),
@@ -455,7 +462,9 @@ class _SupplierListRow extends StatelessWidget {
                     ? Icons.block_outlined
                     : Icons.check_circle_outline_rounded,
                 primary: supplier.statusLabel,
-                secondary: supplier.disabled ? 'Disabled' : 'Enabled',
+                secondary: supplier.disabled
+                    ? l10n.disabledLabel
+                    : l10n.enabledLabel,
                 valueStyle: valueStyle.copyWith(
                   color: supplier.disabled
                       ? theme.colorScheme.error
@@ -553,20 +562,17 @@ class _SupplierActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)));
     }
     if (canWrite) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)));
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 

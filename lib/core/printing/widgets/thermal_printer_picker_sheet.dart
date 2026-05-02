@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/app_localizations.dart';
+import '../../../l10n/app_localizations_x.dart';
 import '../thermal_printer_config.dart';
 import '../thermal_printer_device.dart';
 
@@ -29,13 +31,16 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
     showDragHandle: true,
     builder: (BuildContext context) {
       final ThemeData theme = Theme.of(context);
+      final AppLocalizations l10n = AppLocalizations.of(context)!;
       final ThermalPrinterPaperSize selectedPaperSize =
           initialPaperSize ??
           savedPrinter?.paperSize ??
           ThermalPrinterPaperSize.mm58;
       final List<ThermalPrinterDevice> modalPrinters =
           List<ThermalPrinterDevice>.of(printers);
-      String? statusMessage = helperMessage;
+      String? statusMessage = helperMessage == null
+          ? null
+          : l10n.localizedPrinterSetupMessage(helperMessage);
       String? pairingAddress;
       bool isLoading = false;
       bool hasStartedRefresh = false;
@@ -51,7 +56,7 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
             }
             setModalState(() {
               isLoading = true;
-              statusMessage = 'Searching Bluetooth printers...';
+              statusMessage = l10n.searchingBluetoothPrintersMessage;
             });
 
             try {
@@ -65,7 +70,11 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
                   ..clear()
                   ..addAll(refreshed.printers);
                 isLoading = false;
-                statusMessage = refreshed.helperMessage;
+                statusMessage = refreshed.helperMessage == null
+                    ? null
+                    : l10n.localizedPrinterSetupMessage(
+                        refreshed.helperMessage!,
+                      );
               });
             } catch (_) {
               if (!context.mounted) {
@@ -74,8 +83,8 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
               setModalState(() {
                 isLoading = false;
                 statusMessage = modalPrinters.isEmpty
-                    ? 'Unable to search Bluetooth printers right now. Make sure Bluetooth is on and try again.'
-                    : 'Unable to refresh Bluetooth printers right now.';
+                    ? l10n.unableToSearchBluetoothPrintersMessage
+                    : l10n.unableToRefreshBluetoothPrintersMessage;
               });
             }
           }
@@ -100,9 +109,9 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
                   children: <Widget>[
                     _PickerHeroCard(
                       icon: Icons.bluetooth_searching_rounded,
-                      title: 'Choose Bluetooth Printer',
+                      title: l10n.chooseBluetoothPrinterTitle,
                       description:
-                          'Select a nearby or paired printer for receipt printing.',
+                          l10n.selectNearbyBluetoothPrinterDescription,
                       trailing: onRefreshPrinters == null
                           ? null
                           : IconButton.filledTonal(
@@ -123,11 +132,15 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
                         children: <Widget>[
                           _PickerTag(
                             icon: Icons.straighten_rounded,
-                            label: selectedPaperSize.profileTitle,
+                            label: l10n.localizedPrinterPaperSizeProfileTitle(
+                              selectedPaperSize,
+                            ),
                           ),
                           _PickerTag(
                             icon: Icons.settings_suggest_rounded,
-                            label: selectedPaperSize.profileBadge,
+                            label: l10n.localizedPrinterPaperSizeProfileBadge(
+                              selectedPaperSize,
+                            ),
                           ),
                         ],
                       ),
@@ -144,7 +157,7 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
                       children: <Widget>[
                         Expanded(
                           child: Text(
-                            'Available printers',
+                            l10n.availablePrintersLabel,
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -161,11 +174,11 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
                     const SizedBox(height: 10),
                     Flexible(
                       child: modalPrinters.isEmpty
-                          ? const _PickerEmptyState(
+                          ? _PickerEmptyState(
                               icon: Icons.print_disabled_outlined,
-                              title: 'No Bluetooth printers found',
+                              title: l10n.noBluetoothPrintersFoundLabel,
                               description:
-                                  'Make sure the printer is on and Bluetooth is enabled, then refresh again.',
+                                  l10n.noBluetoothPrintersFoundMessage,
                             )
                           : ListView.builder(
                               padding: EdgeInsets.zero,
@@ -180,8 +193,8 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
                                 final bool isPairing =
                                     pairingAddress == printer.macAddress;
                                 final String stateLabel = printer.isPaired
-                                    ? 'Paired'
-                                    : 'Tap to pair';
+                                    ? l10n.pairedLabel
+                                    : l10n.tapToPairLabel;
 
                                 return Padding(
                                   padding: EdgeInsets.only(
@@ -202,9 +215,9 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
                                         label: stateLabel,
                                       ),
                                       if (isSaved)
-                                        const _PickerTag(
+                                        _PickerTag(
                                           icon: Icons.check_circle_rounded,
-                                          label: 'Saved',
+                                          label: l10n.savedLabel,
                                         ),
                                     ],
                                     selected: isSaved,
@@ -231,8 +244,10 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
 
                                       setModalState(() {
                                         pairingAddress = printer.macAddress;
-                                        statusMessage =
-                                            'Pairing ${printer.displayName}...';
+                                        statusMessage = l10n
+                                            .pairingPrinterMessage(
+                                              printer.displayName,
+                                            );
                                       });
 
                                       final bool paired = await onPair(printer);
@@ -243,8 +258,10 @@ Future<ThermalPrinterConfig?> showThermalPrinterPickerSheet(
                                       if (!paired) {
                                         setModalState(() {
                                           pairingAddress = null;
-                                          statusMessage =
-                                              'Unable to pair ${printer.displayName}. Make sure the printer is in pairing mode and try again.';
+                                          statusMessage = l10n
+                                              .unableToPairPrinterMessage(
+                                                printer.displayName,
+                                              );
                                         });
                                         return;
                                       }

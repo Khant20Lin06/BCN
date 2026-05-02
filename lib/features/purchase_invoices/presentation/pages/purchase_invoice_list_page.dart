@@ -8,6 +8,8 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/purchase_invoice_entity.dart';
@@ -99,6 +101,7 @@ class _PurchaseInvoiceListPageState
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final PurchaseInvoicesState state = ref.watch(
       purchaseInvoicesControllerProvider,
     );
@@ -153,9 +156,9 @@ class _PurchaseInvoiceListPageState
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Purchase Invoice',
+                  l10n.purchaseInvoicesLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -163,7 +166,7 @@ class _PurchaseInvoiceListPageState
                 FilledButton.icon(
                   onPressed: () => context.push('/purchase-invoices/new'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -175,7 +178,7 @@ class _PurchaseInvoiceListPageState
             onChanged: (String value) {
               controller.onSearchChanged(value);
             },
-            hintText: 'Search by supplier, company, or status...',
+            hintText: l10n.searchPurchaseInvoicesHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -207,6 +210,7 @@ class _PurchaseInvoiceListPageState
     required bool canCancel,
     required bool canAmend,
   }) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final PurchaseInvoicesController controller = ref.read(
       purchaseInvoicesControllerProvider.notifier,
     );
@@ -219,18 +223,20 @@ class _PurchaseInvoiceListPageState
     if (state.status == PurchaseInvoicesStatus.error &&
         state.purchaseInvoices.isEmpty) {
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load purchase invoices',
+        message: state.errorMessage ?? l10n.failedToLoadPurchaseInvoicesMessage,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load purchase invoices'),
+                Text(
+                  state.errorMessage ?? l10n.failedToLoadPurchaseInvoicesMessage,
+                ),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadPurchaseInvoices,
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -241,8 +247,8 @@ class _PurchaseInvoiceListPageState
 
     if (state.purchaseInvoices.isEmpty) {
       final String message = state.hasActiveFilters
-          ? 'No purchase invoices match the current search.'
-          : 'No purchase invoices found. Tap Add to create your first purchase invoice.';
+          ? l10n.noPurchaseInvoicesMatchSearchMessage
+          : l10n.noPurchaseInvoicesFoundMessage;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -416,9 +422,10 @@ class _PurchaseInvoiceListPageState
     BuildContext context,
     PurchaseInvoiceEntity purchaseInvoice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!purchaseInvoice.canDeleteDirectly) {
       context.showAppError(
-        'Submitted purchase invoices must be cancelled before deletion.',
+        l10n.submittedPurchaseInvoicesMustBeCancelledBeforeDeletionMessage,
       );
       return;
     }
@@ -427,16 +434,16 @@ class _PurchaseInvoiceListPageState
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Purchase Invoice'),
-          content: Text('Delete ${purchaseInvoice.id}?'),
+          title: Text(l10n.deleteTitle(l10n.purchaseInvoiceLabel)),
+          content: Text(l10n.deleteConfirmationMessage(purchaseInvoice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -455,9 +462,9 @@ class _PurchaseInvoiceListPageState
     }
 
     if (failure == null) {
-      context.showAppSuccess('Purchase Invoice deleted.');
+      context.showAppSuccess(l10n.purchaseInvoiceDeletedMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedPurchaseInvoiceFailure(failure));
     }
   }
 
@@ -465,20 +472,21 @@ class _PurchaseInvoiceListPageState
     BuildContext context,
     PurchaseInvoiceEntity purchaseInvoice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Submit Purchase Invoice'),
-          content: Text('Submit ${purchaseInvoice.id}?'),
+          title: Text('${l10n.submitLabel} ${l10n.purchaseInvoiceLabel}'),
+          content: Text('${l10n.submitLabel} ${purchaseInvoice.id}?'),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Submit'),
+              child: Text(l10n.submitLabel),
             ),
           ],
         );
@@ -497,9 +505,9 @@ class _PurchaseInvoiceListPageState
     }
 
     if (failure == null) {
-      context.showAppSuccess('Purchase invoice submitted.');
+      context.showAppSuccess(l10n.purchaseInvoiceSubmittedMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedPurchaseInvoiceFailure(failure));
     }
   }
 
@@ -507,20 +515,21 @@ class _PurchaseInvoiceListPageState
     BuildContext context,
     PurchaseInvoiceEntity purchaseInvoice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Cancel Purchase Invoice'),
-          content: Text('Cancel ${purchaseInvoice.id}?'),
+          title: Text(l10n.cancelInvoiceLabel),
+          content: Text('${l10n.cancelInvoiceLabel} ${purchaseInvoice.id}?'),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Keep Submitted'),
+              child: Text(l10n.keepSubmittedLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Cancel Invoice'),
+              child: Text(l10n.cancelInvoiceLabel),
             ),
           ],
         );
@@ -539,11 +548,9 @@ class _PurchaseInvoiceListPageState
     }
 
     if (failure == null) {
-      context.showAppSuccess(
-        'Purchase invoice cancelled. You can amend or delete it now.',
-      );
+      context.showAppSuccess(l10n.purchaseInvoiceCancelledMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedPurchaseInvoiceFailure(failure));
     }
   }
 }
@@ -553,6 +560,7 @@ class _PurchaseInvoiceTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -568,9 +576,9 @@ class _PurchaseInvoiceTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 4, child: Text('Supplier', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Amount', style: headerStyle)),
-          Expanded(flex: 2, child: Text('Status', style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.supplierLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.amountLabel, style: headerStyle)),
+          Expanded(flex: 2, child: Text(l10n.statusLabel, style: headerStyle)),
           const SizedBox(width: 32),
         ],
       ),
@@ -607,6 +615,7 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
 
     return InkWell(
@@ -654,44 +663,44 @@ class _PurchaseInvoiceListRow extends StatelessWidget {
                 itemBuilder: (BuildContext context) {
                   return <PopupMenuEntry<String>>[
                     if (canRead)
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'view',
-                        child: Text('View'),
+                        child: Text(l10n.viewLabel),
                       ),
                     if (canWrite)
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'edit',
-                        child: Text('Edit'),
+                        child: Text(l10n.editLabel),
                       ),
                     if (canSubmit)
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'submit',
-                        child: Text('Submit'),
+                        child: Text(l10n.submitLabel),
                       ),
                     if (canCancel)
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'cancel',
-                        child: Text('Cancel'),
+                        child: Text(l10n.cancelLabel),
                       ),
                     if (canAmend)
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'amend',
-                        child: Text('Amend'),
+                        child: Text(l10n.amendLabel),
                       ),
                     if (canReturn)
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'return',
-                        child: Text('Return'),
+                        child: Text(l10n.returnLabel),
                       ),
                     if (canPay)
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'payment',
-                        child: Text('Payment'),
+                        child: Text(l10n.paymentLabel),
                       ),
                     if (canDelete)
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'delete',
-                        child: Text('Delete'),
+                        child: Text(l10n.deleteLabel),
                       ),
                   ];
                 },
@@ -721,9 +730,10 @@ class _PurchaseInvoiceStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final _StatusTone tone = _resolveStatusTone(theme, status);
-    final String label = status.trim().isEmpty ? 'Draft' : status.trim();
+    final String label = status.trim().isEmpty ? l10n.draftLabel : status.trim();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

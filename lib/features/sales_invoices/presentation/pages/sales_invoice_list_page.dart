@@ -9,6 +9,8 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
@@ -101,6 +103,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final SalesInvoicesState state = ref.watch(salesInvoicesControllerProvider);
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
@@ -160,7 +163,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Sales Invoice',
+                  l10n.salesInvoiceLabel,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -170,7 +173,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
                 FilledButton.icon(
                   onPressed: () => context.go(AppNavigationConfig.posRoute),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -189,6 +192,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
           child: _buildBody(
             context,
             state,
+            l10n: l10n,
             canRead: canRead,
             canCreate: canCreate,
             canWrite: canWrite,
@@ -206,6 +210,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
   Widget _buildBody(
     BuildContext context,
     SalesInvoicesState state, {
+    required AppLocalizations l10n,
     required bool canRead,
     required bool canCreate,
     required bool canWrite,
@@ -227,18 +232,20 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     if (state.status == SalesInvoicesStatus.error &&
         state.salesInvoices.isEmpty) {
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load sales invoices',
+        message: state.errorMessage ?? l10n.salesInvoicesFailedToLoadMessage,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load sales invoices'),
+                Text(
+                  state.errorMessage ?? l10n.salesInvoicesFailedToLoadMessage,
+                ),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadSalesInvoices,
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -248,12 +255,10 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     }
 
     if (state.salesInvoices.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'No sales invoices found. Tap Add to create your first invoice.',
-          ),
+          padding: const EdgeInsets.all(24),
+          child: Text(l10n.salesInvoicesEmptyMessage),
         ),
       );
     }
@@ -312,6 +317,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
                           context,
                           action,
                           invoice,
+                          l10n: l10n,
                           canRead: canRead,
                           canCreate: canCreate,
                           canWrite: canWrite && invoice.isDraft,
@@ -353,6 +359,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     BuildContext context,
     String action,
     SalesInvoiceEntity invoice, {
+    required AppLocalizations l10n,
     required bool canRead,
     required bool canCreate,
     required bool canWrite,
@@ -378,12 +385,12 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
         return;
       case 'submit':
         if (canSubmit) {
-          await _confirmSubmit(context, invoice);
+          await _confirmSubmit(context, invoice, l10n: l10n);
         }
         return;
       case 'cancel':
         if (canCancel) {
-          await _confirmCancel(context, invoice);
+          await _confirmCancel(context, invoice, l10n: l10n);
         }
         return;
       case 'amend':
@@ -414,7 +421,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
         return;
       case 'delete':
         if (canDelete) {
-          await _confirmDelete(context, invoice);
+          await _confirmDelete(context, invoice, l10n: l10n);
         }
         return;
     }
@@ -423,11 +430,10 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
   Future<void> _confirmDelete(
     BuildContext context,
     SalesInvoiceEntity invoice,
+    {required AppLocalizations l10n}
   ) async {
     if (!invoice.canDeleteDirectly) {
-      context.showAppError(
-        'Submitted sales invoices must be cancelled before deletion.',
-      );
+      context.showAppError(l10n.salesInvoiceDeleteRequiresCancelMessage);
       return;
     }
 
@@ -435,16 +441,16 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Sales Invoice'),
-          content: Text('Delete ${invoice.id}?'),
+          title: Text(l10n.salesInvoiceDeleteActionLabel),
+          content: Text(l10n.salesInvoiceDeleteConfirmationMessage(invoice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -463,9 +469,9 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Sales invoice deleted.');
+      context.showAppSuccess(l10n.salesInvoiceDeletedSuccessfullyMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedSalesInvoiceFailure(failure));
     }
   }
 
@@ -541,21 +547,22 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
   Future<void> _confirmSubmit(
     BuildContext context,
     SalesInvoiceEntity invoice,
+    {required AppLocalizations l10n}
   ) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Submit Sales Invoice'),
-          content: Text('Submit ${invoice.id}?'),
+          title: Text(l10n.salesInvoiceSubmitActionLabel),
+          content: Text(l10n.salesInvoiceSubmitConfirmationMessage(invoice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Submit'),
+              child: Text(l10n.submitLabel),
             ),
           ],
         );
@@ -574,30 +581,31 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Sales invoice submitted.');
+      context.showAppSuccess(l10n.salesInvoiceSubmittedSuccessfullyMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedSalesInvoiceFailure(failure));
     }
   }
 
   Future<void> _confirmCancel(
     BuildContext context,
     SalesInvoiceEntity invoice,
+    {required AppLocalizations l10n}
   ) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Cancel Sales Invoice'),
-          content: Text('Cancel ${invoice.id}?'),
+          title: Text(l10n.salesInvoiceCancelActionLabel),
+          content: Text(l10n.salesInvoiceCancelConfirmationMessage(invoice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Keep Submitted'),
+              child: Text(l10n.keepSubmittedLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Cancel Invoice'),
+              child: Text(l10n.cancelInvoiceLabel),
             ),
           ],
         );
@@ -616,11 +624,9 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess(
-        'Sales invoice cancelled. You can amend or delete it now.',
-      );
+      context.showAppSuccess(l10n.salesInvoiceCancelledSuccessfullyMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedSalesInvoiceFailure(failure));
     }
   }
 }
@@ -631,6 +637,7 @@ class _SalesInvoiceTableHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
       color: theme.colorScheme.onSecondaryContainer,
@@ -645,18 +652,18 @@ class _SalesInvoiceTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 5, child: Text('Customer', style: headerStyle)),
+          Expanded(flex: 5, child: Text(l10n.customerLabel, style: headerStyle)),
           Expanded(
             flex: 3,
             child: Align(
               alignment: Alignment.centerRight,
-              child: Text('Amount', style: headerStyle),
+              child: Text(l10n.amountLabel, style: headerStyle),
             ),
           ),
           const SizedBox(width: 12),
           SizedBox(
             width: 88,
-            child: Text('Status', style: headerStyle),
+            child: Text(l10n.statusLabel, style: headerStyle),
           ),
           const SizedBox(width: 36),
         ],
@@ -818,50 +825,54 @@ class _SalesInvoiceActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
       entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
+        PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)),
       );
     }
     if (canWrite) {
       entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+        PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)),
       );
     }
     if (canSubmit) {
       entries.add(
-        const PopupMenuItem<String>(value: 'submit', child: Text('Submit')),
+        PopupMenuItem<String>(value: 'submit', child: Text(l10n.submitLabel)),
       );
     }
     if (canCancel) {
       entries.add(
-        const PopupMenuItem<String>(value: 'cancel', child: Text('Cancel')),
+        PopupMenuItem<String>(value: 'cancel', child: Text(l10n.cancelLabel)),
       );
     }
     if (canReturn) {
       entries.add(
-        const PopupMenuItem<String>(value: 'return', child: Text('Return')),
+        PopupMenuItem<String>(value: 'return', child: Text(l10n.returnLabel)),
       );
     }
     if (canPay) {
       entries.add(
-        const PopupMenuItem<String>(value: 'payment', child: Text('Payment')),
+        PopupMenuItem<String>(
+          value: 'payment',
+          child: Text(l10n.paymentLabel),
+        ),
       );
     }
     if (canPrint) {
       entries.add(
-        const PopupMenuItem<String>(value: 'print', child: Text('Print')),
+        PopupMenuItem<String>(value: 'print', child: Text(l10n.printLabel)),
       );
     }
     if (canAmend) {
       entries.add(
-        const PopupMenuItem<String>(value: 'amend', child: Text('Amend')),
+        PopupMenuItem<String>(value: 'amend', child: Text(l10n.amendLabel)),
       );
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 
@@ -890,8 +901,9 @@ class _SalesInvoiceStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final _StatusTone tone = _resolveStatusTone(theme, status);
-    final String label = status.trim().isEmpty ? 'Draft' : status.trim();
+    final String label = status.trim().isEmpty ? l10n.draftLabel : status.trim();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

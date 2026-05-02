@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/app_localizations.dart';
+import '../../../l10n/app_localizations_x.dart';
 import '../thermal_printer_config.dart';
 import '../usb_printer_config.dart';
 import '../usb_printer_device.dart';
@@ -16,6 +18,7 @@ Future<UsbPrinterConfig?> showUsbPrinterPickerSheet(
     showDragHandle: true,
     builder: (BuildContext context) {
       final ThemeData theme = Theme.of(context);
+      final AppLocalizations l10n = AppLocalizations.of(context)!;
       final ThermalPrinterPaperSize selectedPaperSize =
           initialPaperSize ??
           savedPrinter?.paperSize ??
@@ -34,20 +37,23 @@ Future<UsbPrinterConfig?> showUsbPrinterPickerSheet(
               children: <Widget>[
                 _PickerHeroCard(
                   icon: Icons.usb_rounded,
-                  title: 'Choose USB Printer',
-                  description:
-                      'Select a connected USB printer for receipt printing.',
+                  title: l10n.chooseUsbPrinterTitle,
+                  description: l10n.selectUsbPrinterDescription,
                   child: Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: <Widget>[
                       _PickerTag(
                         icon: Icons.straighten_rounded,
-                        label: selectedPaperSize.profileTitle,
+                        label: l10n.localizedPrinterPaperSizeProfileTitle(
+                          selectedPaperSize,
+                        ),
                       ),
                       _PickerTag(
                         icon: Icons.settings_suggest_rounded,
-                        label: selectedPaperSize.profileBadge,
+                        label: l10n.localizedPrinterPaperSizeProfileBadge(
+                          selectedPaperSize,
+                        ),
                       ),
                     ],
                   ),
@@ -57,7 +63,7 @@ Future<UsbPrinterConfig?> showUsbPrinterPickerSheet(
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        'Available printers',
+                        l10n.availablePrintersLabel,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -74,11 +80,10 @@ Future<UsbPrinterConfig?> showUsbPrinterPickerSheet(
                 const SizedBox(height: 10),
                 Flexible(
                   child: printers.isEmpty
-                      ? const _PickerEmptyState(
+                      ? _PickerEmptyState(
                           icon: Icons.usb_off_rounded,
-                          title: 'No USB printers found',
-                          description:
-                              'Connect the printer and open this sheet again.',
+                          title: l10n.noUsbPrintersFoundLabel,
+                          description: l10n.connectPrinterAndOpenAgainMessage,
                         )
                       : ListView.builder(
                           padding: EdgeInsets.zero,
@@ -106,14 +111,14 @@ Future<UsbPrinterConfig?> showUsbPrinterPickerSheet(
                                     ? null
                                     : printer.address.trim(),
                                 details: <Widget>[
-                                  const _PickerTag(
+                                  _PickerTag(
                                     icon: Icons.usb_rounded,
-                                    label: 'USB device',
+                                    label: l10n.usbDeviceLabel,
                                   ),
                                   if (isSaved)
-                                    const _PickerTag(
+                                    _PickerTag(
                                       icon: Icons.check_circle_rounded,
-                                      label: 'Saved',
+                                      label: l10n.savedLabel,
                                     ),
                                 ],
                                 selected: isSaved,

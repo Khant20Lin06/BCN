@@ -65,7 +65,10 @@ class RoleNavigationPolicy {
     final bool canReadItems = _canRead(session, AppModule.items);
     final bool canReadCustomers = _canRead(session, AppModule.customers);
     final bool canReadTerritories = _canRead(session, AppModule.territories);
-    final bool canReadStockBalances = _canRead(session, AppModule.stockBalances);
+    final bool canReadStockBalances = _canRead(
+      session,
+      AppModule.stockBalances,
+    );
     final bool canReadExpenseEntries = _canRead(
       session,
       AppModule.expenseEntries,
@@ -85,7 +88,8 @@ class RoleNavigationPolicy {
             if (canReadCustomers) AppNavigationConfig.customersShellTab,
             if (canOpenPos(session)) AppNavigationConfig.posShellTab,
             if (canReadStockBalances) AppNavigationConfig.stockShellTab,
-            if (canReadExpenseEntries) AppNavigationConfig.adminExpensesShellTab,
+            if (canReadExpenseEntries)
+              AppNavigationConfig.adminExpensesShellTab,
           ];
   }
 
@@ -106,6 +110,8 @@ class RoleNavigationPolicy {
     final bool isCashier = AppPermissionResolver.isCashier(session);
     final List<AppNavigationItem> items = <AppNavigationItem>[
       if (canOpenPos(session) && isCashier) AppNavigationConfig.posDrawerItem,
+      if (canOpenPos(session) && isCashier)
+        AppNavigationConfig.saleOrdersDrawerItem,
       if (_canRead(session, AppModule.items))
         AppNavigationConfig.itemsDrawerItem,
       if (_canRead(session, AppModule.itemGroups))
@@ -133,6 +139,8 @@ class RoleNavigationPolicy {
       if (_canRead(session, AppModule.modeOfPayments))
         AppNavigationConfig.modeOfPaymentsDrawerItem,
       if (canOpenPos(session) && !isCashier) AppNavigationConfig.posDrawerItem,
+      if (canOpenPos(session) && !isCashier)
+        AppNavigationConfig.saleOrdersDrawerItem,
       if (_canRead(session, AppModule.customers))
         AppNavigationConfig.customersDrawerItem,
       if (_canRead(session, AppModule.salesInvoices))

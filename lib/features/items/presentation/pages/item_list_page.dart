@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/item_entity.dart';
 import '../../domain/value_objects/item_query.dart';
@@ -78,6 +79,7 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
   }
 
   Future<void> _scanBarcodeOrQr() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String? code = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(builder: (_) => const ItemScanPage()),
     );
@@ -100,7 +102,7 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
       return;
     }
     if (matchedItemId == null || matchedItemId.trim().isEmpty) {
-      context.showAppError('No item found for barcode $normalized.');
+      context.showAppError(l10n.noItemFoundForBarcodeMessage(normalized));
       return;
     }
 
@@ -152,6 +154,7 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ItemsState state = ref.watch(itemsControllerProvider);
     final session = ref.watch(authControllerProvider).session;
     final String baseUrl = session?.baseUrl.trim() ?? '';
@@ -264,7 +267,7 @@ class _ItemListPageState extends ConsumerState<ItemListPage> {
             ),
             Expanded(
               child: state.selectedItemId == null
-                  ? const _PlaceholderDetail()
+                  ? _PlaceholderDetail(message: l10n.selectItemToSeeDetailsMessage)
                   : ItemDetailPage(
                       itemId: state.selectedItemId!,
                       embedded: true,
@@ -323,42 +326,42 @@ class _ListPane extends StatelessWidget {
 
   static const List<_SortChoice> _sortChoices = <_SortChoice>[
     _SortChoice(
-      label: 'Item Name A-Z',
+      labelKey: _SortLabelKey.itemNameAsc,
       field: ItemSortField.itemName,
       ascending: true,
     ),
     _SortChoice(
-      label: 'Item Name Z-A',
+      labelKey: _SortLabelKey.itemNameDesc,
       field: ItemSortField.itemName,
       ascending: false,
     ),
     _SortChoice(
-      label: 'Item Code A-Z',
+      labelKey: _SortLabelKey.itemCodeAsc,
       field: ItemSortField.itemCode,
       ascending: true,
     ),
     _SortChoice(
-      label: 'Item Code Z-A',
+      labelKey: _SortLabelKey.itemCodeDesc,
       field: ItemSortField.itemCode,
       ascending: false,
     ),
     _SortChoice(
-      label: 'Price Low-High',
+      labelKey: _SortLabelKey.priceAsc,
       field: ItemSortField.price,
       ascending: true,
     ),
     _SortChoice(
-      label: 'Price High-Low',
+      labelKey: _SortLabelKey.priceDesc,
       field: ItemSortField.price,
       ascending: false,
     ),
     _SortChoice(
-      label: 'Qty Low-High',
+      labelKey: _SortLabelKey.qtyAsc,
       field: ItemSortField.qty,
       ascending: true,
     ),
     _SortChoice(
-      label: 'Qty High-Low',
+      labelKey: _SortLabelKey.qtyDesc,
       field: ItemSortField.qty,
       ascending: false,
     ),
@@ -366,6 +369,7 @@ class _ListPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool compactHeader = MediaQuery.sizeOf(context).width < 360;
     return Column(
       children: <Widget>[
@@ -381,9 +385,9 @@ class _ListPane extends StatelessWidget {
                           icon: const Icon(Icons.menu_rounded),
                         ),
                         const SizedBox(width: 6),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Items',
+                            l10n.itemsLabel,
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
@@ -398,7 +402,7 @@ class _ListPane extends StatelessWidget {
                         child: FilledButton.icon(
                           onPressed: onAddTap,
                           icon: const Icon(Icons.add_rounded),
-                          label: const Text('Add'),
+                          label: Text(l10n.addLabel),
                         ),
                       ),
                   ],
@@ -410,9 +414,9 @@ class _ListPane extends StatelessWidget {
                       icon: const Icon(Icons.menu_rounded),
                     ),
                     const SizedBox(width: 6),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Items',
+                        l10n.itemsLabel,
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
@@ -423,7 +427,7 @@ class _ListPane extends StatelessWidget {
                       FilledButton.icon(
                         onPressed: onAddTap,
                         icon: const Icon(Icons.add_rounded),
-                        label: const Text('Add'),
+                        label: Text(l10n.addLabel),
                       ),
                   ],
                 ),
@@ -434,7 +438,7 @@ class _ListPane extends StatelessWidget {
             builder: (BuildContext context, BoxConstraints constraints) {
               final bool compactSearch = constraints.maxWidth < 360;
               final Widget sortButton = PopupMenuButton<_SortChoice>(
-                tooltip: 'Sort',
+                tooltip: l10n.sortLabel,
                 onSelected: (_SortChoice value) {
                   onSortChanged(field: value.field, ascending: value.ascending);
                 },
@@ -442,7 +446,7 @@ class _ListPane extends StatelessWidget {
                     .map(
                       (_SortChoice choice) => PopupMenuItem<_SortChoice>(
                         value: choice,
-                        child: Text(choice.label),
+                        child: Text(choice.label(context)),
                       ),
                     )
                     .toList(growable: false),
@@ -462,7 +466,7 @@ class _ListPane extends StatelessWidget {
                   children: <Widget>[
                     SearchField(
                       controller: searchController,
-                      hintText: 'Search by Code, Name, Barcode...',
+                      hintText: l10n.searchItemsHint,
                       onChanged: onSearch,
                     ),
                     const SizedBox(height: 8),
@@ -471,7 +475,7 @@ class _ListPane extends StatelessWidget {
                         IconButton(
                           onPressed: onScanTap,
                           icon: const Icon(Icons.qr_code_scanner_rounded),
-                          tooltip: 'Scan Barcode / QR',
+                          tooltip: l10n.scanBarcodeOrQrTooltip,
                         ),
                         const Spacer(),
                         sortButton,
@@ -486,12 +490,12 @@ class _ListPane extends StatelessWidget {
                   IconButton(
                     onPressed: onScanTap,
                     icon: const Icon(Icons.qr_code_scanner_rounded),
-                    tooltip: 'Scan Barcode / QR',
+                    tooltip: l10n.scanBarcodeOrQrTooltip,
                   ),
                   Expanded(
                     child: SearchField(
                       controller: searchController,
-                      hintText: 'Search by Code, Name, Barcode...',
+                      hintText: l10n.searchItemsHint,
                       onChanged: onSearch,
                     ),
                   ),
@@ -517,16 +521,16 @@ class _ListPane extends StatelessWidget {
                       ),
                     ),
                   ),
-                  segments: const <ButtonSegment<ItemListViewMode>>[
+                  segments: <ButtonSegment<ItemListViewMode>>[
                     ButtonSegment<ItemListViewMode>(
                       value: ItemListViewMode.list,
                       icon: Icon(Icons.list_rounded),
-                      label: Text('List View'),
+                      label: Text(l10n.listViewLabel),
                     ),
                     ButtonSegment<ItemListViewMode>(
                       value: ItemListViewMode.cart,
                       icon: Icon(Icons.grid_view_rounded),
-                      label: Text('Cart View'),
+                      label: Text(l10n.cardViewLabel),
                     ),
                   ],
                   selected: <ItemListViewMode>{state.viewMode},
@@ -558,6 +562,7 @@ class _ListPane extends StatelessWidget {
   }
 
   Widget _buildBody(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String activeSearch = (state.query.search ?? '').trim();
     final bool hasActiveSearch = activeSearch.isNotEmpty;
 
@@ -572,8 +577,8 @@ class _ListPane extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 hasActiveSearch
-                    ? 'Searching items for "$activeSearch"...'
-                    : 'Loading items...',
+                    ? l10n.searchingItemsForMessage(activeSearch)
+                    : l10n.loadingItemsLabel,
               ),
             ],
           ),
@@ -582,17 +587,18 @@ class _ListPane extends StatelessWidget {
     }
 
     if (state.status == ItemsStatus.error && state.items.isEmpty) {
+      final String message = state.errorMessage ?? l10n.failedToLoadItemsMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load items',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load items'),
+                Text(message),
                 const SizedBox(height: 10),
-                FilledButton(onPressed: onRetry, child: const Text('Retry')),
+                FilledButton(onPressed: onRetry, child: Text(l10n.retryLabel)),
               ],
             ),
           ),
@@ -606,8 +612,8 @@ class _ListPane extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             hasActiveSearch
-                ? 'No items matched "$activeSearch".'
-                : 'No items found. Tap Add to create your first item.',
+                ? l10n.noItemsMatchSearchMessage
+                : l10n.noItemsFoundMessage,
           ),
         ),
       );
@@ -687,26 +693,61 @@ class _ListPane extends StatelessWidget {
 
 class _SortChoice {
   const _SortChoice({
-    required this.label,
+    required this.labelKey,
     required this.field,
     required this.ascending,
   });
 
-  final String label;
+  final _SortLabelKey labelKey;
   final ItemSortField field;
   final bool ascending;
+
+  String label(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    switch (labelKey) {
+      case _SortLabelKey.itemNameAsc:
+        return l10n.sortItemNameAscLabel;
+      case _SortLabelKey.itemNameDesc:
+        return l10n.sortItemNameDescLabel;
+      case _SortLabelKey.itemCodeAsc:
+        return l10n.sortItemCodeAscLabel;
+      case _SortLabelKey.itemCodeDesc:
+        return l10n.sortItemCodeDescLabel;
+      case _SortLabelKey.priceAsc:
+        return l10n.sortPriceLowHighLabel;
+      case _SortLabelKey.priceDesc:
+        return l10n.sortPriceHighLowLabel;
+      case _SortLabelKey.qtyAsc:
+        return l10n.sortQtyLowHighLabel;
+      case _SortLabelKey.qtyDesc:
+        return l10n.sortQtyHighLowLabel;
+    }
+  }
 }
 
 class _PlaceholderDetail extends StatelessWidget {
-  const _PlaceholderDetail();
+  const _PlaceholderDetail({required this.message});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Text(
-        'Select an item to see details',
+        message,
         style: Theme.of(context).textTheme.titleMedium,
       ),
     );
   }
+}
+
+enum _SortLabelKey {
+  itemNameAsc,
+  itemNameDesc,
+  itemCodeAsc,
+  itemCodeDesc,
+  priceAsc,
+  priceDesc,
+  qtyAsc,
+  qtyDesc,
 }

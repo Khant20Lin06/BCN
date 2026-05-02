@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/navigation/app_navigation_config.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/domain/entities/item_entity.dart';
 import '../../../items/presentation/pages/item_scan_page.dart';
@@ -167,7 +168,9 @@ class _PosPageState extends ConsumerState<PosPage> {
       if (!mounted) {
         return;
       }
-      context.showAppError('Unable to load sales invoice for return.');
+      context.showAppError(
+        AppLocalizations.of(context)!.posUnableToLoadSalesInvoiceForReturnMessage,
+      );
       return;
     }
     if (!mounted) {
@@ -175,7 +178,8 @@ class _PosPageState extends ConsumerState<PosPage> {
     }
     if (!invoice.canCreateReturn) {
       context.showAppError(
-        'Return is not allowed for this Sales Invoice because a credit note has already been issued.',
+        AppLocalizations.of(context)!
+            .posReturnNotAllowedCreditNoteIssuedMessage,
       );
       return;
     }
@@ -187,7 +191,9 @@ class _PosPageState extends ConsumerState<PosPage> {
       return;
     }
     if (returnEntries.isEmpty) {
-      context.showAppError('This Sales Invoice has no returnable items.');
+      context.showAppError(
+        AppLocalizations.of(context)!.posNoReturnableItemsMessage,
+      );
       return;
     }
 
@@ -211,7 +217,9 @@ class _PosPageState extends ConsumerState<PosPage> {
       return;
     }
     context.showAppSuccess(
-      'Return loaded from ${invoice.id}. Review the cart and confirm the return.',
+      AppLocalizations.of(context)!.posReturnLoadedFromInvoiceMessage(
+        invoice.id,
+      ),
     );
     _openReturnCartIfNeeded();
   }
@@ -404,8 +412,8 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   Future<PosCheckoutDraft?> _showCheckoutInfoSheet(
     PosCheckoutDraft initialDraft, {
-    String title = 'User Information',
-    String submitLabel = 'Save Information',
+    String? title,
+    String? submitLabel,
   }) async {
     if (_showingCheckoutInfoSheet || !mounted) {
       return null;
@@ -418,8 +426,10 @@ class _PosPageState extends ConsumerState<PosPage> {
         useSafeArea: true,
         builder: (BuildContext context) => PosInformationSheet(
           initialDraft: initialDraft,
-          title: title,
-          submitLabel: submitLabel,
+          title: title ?? AppLocalizations.of(context)!.posUserInformationTitle,
+          submitLabel:
+              submitLabel ??
+              AppLocalizations.of(context)!.posSaveInformationLabel,
         ),
       );
       final bool catalogContextChanged =
@@ -572,8 +582,12 @@ class _PosPageState extends ConsumerState<PosPage> {
       final String label = (lookup.matchedLabel ?? normalized).trim();
       final String warehouse = (lookup.selectedWarehouse ?? '').trim();
       final String message = warehouse.isEmpty
-          ? '$label exists, but it is not available in the selected warehouse.'
-          : '$label exists, but it is not available in $warehouse.';
+          ? AppLocalizations.of(
+              context,
+            )!.posUnavailableSelectedWarehouseMessage(label)
+          : AppLocalizations.of(
+              context,
+            )!.posUnavailableWarehouseNamedMessage(label, warehouse);
       _clearSearch();
       context.showAppError(message);
       return;
@@ -582,7 +596,9 @@ class _PosPageState extends ConsumerState<PosPage> {
     if (matchedItemId.isEmpty) {
       _clearSearch();
       context.showAppError(
-        'No POS item found for barcode or item code "$normalized".',
+        AppLocalizations.of(
+          context,
+        )!.posNoItemFoundForCodeMessage(normalized),
       );
       return;
     }
@@ -599,7 +615,9 @@ class _PosPageState extends ConsumerState<PosPage> {
       if (matchedItem == null) {
         if (mounted) {
           _clearSearch();
-          context.showAppError('Unable to load the scanned item.');
+          context.showAppError(
+            AppLocalizations.of(context)!.posUnableToLoadScannedItemMessage,
+          );
         }
         return;
       }
@@ -688,7 +706,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     final PosCheckoutDraft draftState = ref.read(posCheckoutDraftProvider);
     if (draftState.isReturnMode) {
       context.showAppError(
-        'Return mode only allows items from the selected Sales Invoice. Review the return cart to adjust quantities.',
+        AppLocalizations.of(context)!.posReturnModeOnlyAllowsItemsMessage,
       );
       return;
     }
@@ -742,6 +760,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     final ItemsState state = ref.watch(posCatalogControllerProvider);
     final List<PosCartEntry> cartEntries = ref.watch(posCartControllerProvider);
     final PosCheckoutDraft checkoutDraft = ref.watch(posCheckoutDraftProvider);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final String baseUrl = session?.baseUrl.trim() ?? '';
     final List<ItemEntity> filteredItems = state.items
@@ -778,14 +797,14 @@ class _PosPageState extends ConsumerState<PosPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'Return Mode',
+                    l10n.posReturnModeLabel,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Sales Invoice: ${checkoutDraft.returnAgainstInvoiceId}',
+                    '${l10n.salesInvoiceLabel}: ${checkoutDraft.returnAgainstInvoiceId}',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 8),
@@ -793,7 +812,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton(
                       onPressed: () => context.push(AppNavigationConfig.posCartRoute),
-                      child: const Text('Open Return Cart'),
+                      child: Text(l10n.posOpenReturnCartLabel),
                     ),
                   ),
                 ],
@@ -811,13 +830,13 @@ class _PosPageState extends ConsumerState<PosPage> {
               Expanded(
                 child: SearchField(
                   controller: _searchController,
-                  hintText: 'Search POS items by code, name, barcode...',
+                  hintText: l10n.posSearchItemsHint,
                   onChanged: _applySearch,
                 ),
               ),
               const SizedBox(width: 6),
               PopupMenuButton<PosSortChoice>(
-                tooltip: 'Sort',
+                tooltip: l10n.sortLabel,
                 onSelected: (PosSortChoice value) {
                   setState(() => _visibleCount = _pageSize);
                   ref.read(posCatalogControllerProvider.notifier).onSortChanged(
@@ -825,7 +844,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                         ascending: value.ascending,
                       );
                 },
-                itemBuilder: (BuildContext context) => posSortChoices
+                itemBuilder: (BuildContext context) => buildPosSortChoices(l10n)
                     .map(
                       (PosSortChoice choice) => PopupMenuItem<PosSortChoice>(
                         value: choice,
@@ -857,16 +876,16 @@ class _PosPageState extends ConsumerState<PosPage> {
                       ),
                     ),
                   ),
-                  segments: const <ButtonSegment<_PosCatalogLayout>>[
+                  segments: <ButtonSegment<_PosCatalogLayout>>[
                     ButtonSegment<_PosCatalogLayout>(
                       value: _PosCatalogLayout.list,
-                      icon: Icon(Icons.list_rounded),
-                      label: Text('List View'),
+                      icon: const Icon(Icons.list_rounded),
+                      label: Text(l10n.listViewLabel),
                     ),
                     ButtonSegment<_PosCatalogLayout>(
                       value: _PosCatalogLayout.card,
-                      icon: Icon(Icons.grid_view_rounded),
-                      label: Text('Card View'),
+                      icon: const Icon(Icons.grid_view_rounded),
+                      label: Text(l10n.cardViewLabel),
                     ),
                   ],
                   selected: <_PosCatalogLayout>{_catalogLayout},
@@ -955,14 +974,15 @@ class _PosPageState extends ConsumerState<PosPage> {
       return const Center(child: CircularProgressIndicator());
     }
     if (state.status == ItemsStatus.error && state.items.isEmpty) {
-      final String message = state.errorMessage ?? 'Failed to load POS items.';
+      final String message =
+          state.errorMessage ?? AppLocalizations.of(context)!.posFailedToLoadItemsMessage;
       return AppLoadErrorReporter(
         message: message,
-        actionLabel: 'Retry',
+        actionLabel: AppLocalizations.of(context)!.retryLabel,
         onAction: _loadCatalogWithPosContext,
         child: Center(
           child: AppRetryState(
-            title: 'Unable to load POS items',
+            title: AppLocalizations.of(context)!.posUnableToLoadItemsLabel,
             message: message,
             onRetry: _loadCatalogWithPosContext,
           ),
@@ -979,8 +999,10 @@ class _PosPageState extends ConsumerState<PosPage> {
             const SizedBox(height: 14),
             Text(
               searchLabel.isEmpty
-                  ? 'Refreshing POS items...'
-                  : 'Searching POS items for "$searchLabel"...',
+                  ? AppLocalizations.of(context)!.posRefreshingItemsLabel
+                  : AppLocalizations.of(context)!.searchingPosItemsFor(
+                      searchLabel,
+                    ),
             ),
           ],
         );
@@ -988,8 +1010,8 @@ class _PosPageState extends ConsumerState<PosPage> {
       return Center(
         child: Text(
           searchLabel.isEmpty
-              ? 'No POS items found.'
-              : 'No POS items matched "$searchLabel".',
+              ? AppLocalizations.of(context)!.posNoItemsFoundLabel
+              : AppLocalizations.of(context)!.noPosItemsMatched(searchLabel),
         ),
       );
     }
@@ -1100,6 +1122,7 @@ class _PosCatalogLoadingState extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
       child: Row(
@@ -1115,7 +1138,7 @@ class _PosCatalogLoadingState extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Updating POS items...',
+              l10n.posUpdatingItemsLabel,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
@@ -1140,6 +1163,7 @@ class _PosCatalogRefreshBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     return Container(
       decoration: BoxDecoration(
@@ -1154,7 +1178,7 @@ class _PosCatalogRefreshBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'POS items updated. Tap to refresh.',
+              l10n.posItemsUpdatedTapToRefreshLabel,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: colors.onPrimaryContainer,
                 fontWeight: FontWeight.w600,
@@ -1163,11 +1187,11 @@ class _PosCatalogRefreshBanner extends StatelessWidget {
           ),
           TextButton(
             onPressed: onRefreshTap,
-            child: const Text('Refresh'),
+            child: Text(l10n.refreshLabel),
           ),
           IconButton(
             onPressed: onDismissTap,
-            tooltip: 'Dismiss',
+            tooltip: l10n.dismissLabel,
             icon: const Icon(Icons.close_rounded),
           ),
         ],

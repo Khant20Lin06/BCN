@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../items/domain/entities/item_entity.dart';
 
 class PosItemCard extends StatelessWidget {
@@ -20,6 +21,7 @@ class PosItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String imageUrl = _resolveImageUrl(item.image);
     final String qtyText = NumberDisplay.integer(item.stockQty);
     final String priceText = NumberDisplay.amount(item.standardRate);
@@ -86,7 +88,7 @@ class PosItemCard extends StatelessWidget {
                         border: Border.all(color: theme.colorScheme.outlineVariant),
                       ),
                       child: Text(
-                        'QTY: $qtyText',
+                        '${l10n.qtyLabel.toUpperCase()}: $qtyText',
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w900,
                         ),
@@ -107,7 +109,7 @@ class PosItemCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          'In cart: ${NumberDisplay.decimal(cartQuantity)}',
+                          l10n.posInCartLabel(NumberDisplay.decimal(cartQuantity)),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onPrimary,
                             fontWeight: FontWeight.w900,
@@ -149,7 +151,7 @@ class PosItemCard extends StatelessWidget {
                       child: FilledButton.icon(
                         onPressed: onAddTap,
                         icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Add'),
+                        label: Text(l10n.addLabel),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(42),
                           shape: RoundedRectangleBorder(

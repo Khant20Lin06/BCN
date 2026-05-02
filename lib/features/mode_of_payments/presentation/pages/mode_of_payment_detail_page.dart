@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/mode_of_payment_entity.dart';
 import '../controllers/mode_of_payments_controller.dart';
@@ -16,6 +17,7 @@ class ModeOfPaymentDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -48,7 +50,7 @@ class ModeOfPaymentDetailPage extends ConsumerWidget {
                   onPressed: () => ref.invalidate(
                     modeOfPaymentDetailProvider(modeOfPaymentId),
                   ),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -67,9 +69,9 @@ class ModeOfPaymentDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Mode of Payment Detail',
+                      l10n.detailTitle(l10n.modeOfPaymentLabel),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -89,7 +91,7 @@ class ModeOfPaymentDetailPage extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -101,29 +103,31 @@ class ModeOfPaymentDetailPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     _ReadOnlyField(
-                      label: 'Mode of Payment',
+                      label: l10n.modeOfPaymentLabel,
                       value: modeOfPayment.displayName,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Document ID',
+                      label: l10n.documentIdLabel,
                       value: modeOfPayment.id,
                     ),
                     const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Type', value: modeOfPayment.type),
+                    _ReadOnlyField(label: l10n.typeLabel, value: modeOfPayment.type),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Status',
-                      value: modeOfPayment.statusLabel,
+                      label: l10n.statusLabel,
+                      value: modeOfPayment.enabled
+                          ? l10n.enabledLabel
+                          : l10n.disabledLabel,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDate(modeOfPayment.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDate(modeOfPayment.modified),
                     ),
                     const SizedBox(height: 20),
@@ -134,7 +138,9 @@ class ModeOfPaymentDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmDelete(context, ref, modeOfPayment),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Mode of Payment'),
+                          label: Text(
+                            l10n.deleteTitle(l10n.modeOfPaymentLabel),
+                          ),
                         ),
                       ),
                   ],
@@ -152,20 +158,23 @@ class ModeOfPaymentDetailPage extends ConsumerWidget {
     WidgetRef ref,
     ModeOfPaymentEntity modeOfPayment,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Mode of Payment'),
-          content: Text('Delete ${modeOfPayment.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.modeOfPaymentLabel)),
+          content: Text(
+            l10n.deleteConfirmationMessage(modeOfPayment.displayName),
+          ),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -184,7 +193,9 @@ class ModeOfPaymentDetailPage extends ConsumerWidget {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Mode of payment deleted.');
+      context.showAppSuccess(
+        l10n.deletedSuccessfullyMessage(l10n.modeOfPaymentLabel),
+      );
       context.pop();
       return;
     }

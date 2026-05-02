@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/navigation/app_navigation_config.dart';
 import '../../../../app/navigation/role_navigation_policy.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../pos/presentation/controllers/pos_user_info_prompt_controller.dart';
 import '../widgets/sidebar_drawer.dart';
@@ -19,6 +21,7 @@ class AppShellPage extends ConsumerWidget {
     final String location = GoRouterState.of(context).uri.path;
     final ThemeData theme = Theme.of(context);
     final BcnThemePalette palette = theme.bcnPalette;
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final List<AppNavigationItem> visibleTabs = RoleNavigationPolicy
         .visibleShellTabs(session);
@@ -63,7 +66,10 @@ class AppShellPage extends ConsumerWidget {
                     (AppNavigationItem tab) => BottomNavigationBarItem(
                       icon: Icon(tab.icon),
                       activeIcon: Icon(tab.activeIcon),
-                      label: tab.label,
+                      label: l10n.navigationLabelForRoute(
+                        tab.routePath,
+                        fallback: tab.label,
+                      ),
                     ),
                   )
                   .toList(growable: false),

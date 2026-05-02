@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/customer_entity.dart';
 import '../controllers/customers_controller.dart';
@@ -16,6 +17,7 @@ class CustomerDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -47,7 +49,7 @@ class CustomerDetailPage extends ConsumerWidget {
                 FilledButton(
                   onPressed: () =>
                       ref.invalidate(customerDetailProvider(customerId)),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -66,9 +68,9 @@ class CustomerDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Customer Detail',
+                      l10n.detailTitle(l10n.customerLabel),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -86,7 +88,7 @@ class CustomerDetailPage extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -97,50 +99,50 @@ class CustomerDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _ReadOnlyField(label: 'ID', value: customer.id),
+                    _ReadOnlyField(label: l10n.idLabel, value: customer.id),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Customer Name',
+                      label: l10n.customerNameLabel,
                       value: customer.customerName,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Customer Type',
+                      label: l10n.customerTypeLabel,
                       value: customer.customerType,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Customer Group',
+                      label: l10n.customerGroupLabel,
                       value: customer.customerGroup,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Territory',
+                      label: l10n.territoryLabel,
                       value: customer.territory,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Default Price List',
+                      label: l10n.defaultPriceListLabel,
                       value: customer.defaultPriceList,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Email',
+                      label: l10n.emailLabel,
                       value: customer.email,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Phone Number',
+                      label: l10n.phoneNumberLabel,
                       value: customer.phoneNumber,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDate(customer.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDate(customer.modified),
                     ),
                     const SizedBox(height: 20),
@@ -151,7 +153,7 @@ class CustomerDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmDelete(context, ref, customer),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Customer'),
+                          label: Text(l10n.deleteTitle(l10n.customerLabel)),
                         ),
                       ),
                   ],
@@ -169,20 +171,21 @@ class CustomerDetailPage extends ConsumerWidget {
     WidgetRef ref,
     CustomerEntity customer,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Customer'),
-          content: Text('Delete ${customer.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.customerLabel)),
+          content: Text(l10n.deleteConfirmationMessage(customer.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -201,7 +204,7 @@ class CustomerDetailPage extends ConsumerWidget {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Customer deleted.');
+      context.showAppSuccess(l10n.deletedSuccessfullyMessage(l10n.customerLabel));
     } else {
       context.showAppFailure(failure);
     }

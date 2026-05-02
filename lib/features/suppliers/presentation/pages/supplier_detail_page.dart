@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/supplier_entity.dart';
 import '../controllers/suppliers_controller.dart';
@@ -16,6 +17,7 @@ class SupplierDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -47,7 +49,7 @@ class SupplierDetailPage extends ConsumerWidget {
                 FilledButton(
                   onPressed: () =>
                       ref.invalidate(supplierDetailProvider(supplierId)),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -66,9 +68,9 @@ class SupplierDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Supplier Detail',
+                      l10n.detailTitle(l10n.supplierLabel),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -86,7 +88,7 @@ class SupplierDetailPage extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -97,30 +99,30 @@ class SupplierDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _ReadOnlyField(label: 'Code', value: supplier.id),
+                    _ReadOnlyField(label: l10n.codeLabel, value: supplier.id),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Supplier Name',
+                      label: l10n.supplierNameLabel,
                       value: supplier.displayName,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Supplier Group',
+                      label: l10n.supplierGroupLabel,
                       value: supplier.supplierGroup,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Status',
+                      label: l10n.statusLabel,
                       value: supplier.statusLabel,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDate(supplier.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDate(supplier.modified),
                     ),
                     const SizedBox(height: 20),
@@ -131,7 +133,7 @@ class SupplierDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmDelete(context, ref, supplier),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Supplier'),
+                          label: Text(l10n.deleteTitle(l10n.supplierLabel)),
                         ),
                       ),
                   ],
@@ -149,20 +151,21 @@ class SupplierDetailPage extends ConsumerWidget {
     WidgetRef ref,
     SupplierEntity supplier,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Supplier'),
-          content: Text('Delete ${supplier.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.supplierLabel)),
+          content: Text(l10n.deleteConfirmationMessage(supplier.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -181,7 +184,7 @@ class SupplierDetailPage extends ConsumerWidget {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Supplier deleted.');
+      context.showAppSuccess(l10n.deletedSuccessfullyMessage(l10n.supplierLabel));
       context.pop();
       return;
     }

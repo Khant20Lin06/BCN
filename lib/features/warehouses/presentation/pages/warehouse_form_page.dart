@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/warehouse_entity.dart';
 import '../controllers/warehouses_controller.dart';
@@ -155,14 +156,16 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
       return;
     }
 
-    context.showAppSuccess(
-      widget.isEdit ? 'Warehouse updated.' : 'Warehouse created.',
-    );
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    context.showAppSuccess(widget.isEdit
+        ? l10n.updatedSuccessfullyMessage(l10n.warehouseLabel)
+        : l10n.createdSuccessfullyMessage(l10n.warehouseLabel));
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -174,7 +177,9 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Warehouse' : 'Create Warehouse',
+          title: widget.isEdit
+              ? l10n.editTitle(l10n.warehouseLabel)
+              : l10n.createTitle(l10n.warehouseLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -205,25 +210,27 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
                                 ),
                               ),
                             ),
-                          const AppFieldLabel(label: 'Warehouse Name *'),
+                          AppFieldLabel(label: '${l10n.warehouseNameLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _warehouseNameController,
-                            decoration: const InputDecoration(
-                              hintText: 'Stores',
+                            decoration: InputDecoration(
+                              hintText: l10n.warehouseNameLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Warehouse name is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.warehouseNameLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Company *'),
+                          AppFieldLabel(label: '${l10n.companyLabel} *'),
                           if (!widget.isEdit && _companyOptions.isNotEmpty)
                             AppSearchableMenuField(
                               controller: _companyController,
-                              hintText: 'Company',
+                              hintText: l10n.companyLabel,
                               options: _companyOptions,
                               onSelected: isBusy
                                   ? null
@@ -235,7 +242,9 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
                                     },
                               validator: (String? value) {
                                 if (_companyController.text.trim().isEmpty) {
-                                  return 'Company is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.companyLabel,
+                                  );
                                 }
                                 return null;
                               },
@@ -245,22 +254,24 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
                               controller: _companyController,
                               readOnly: widget.isEdit,
                               decoration: InputDecoration(
-                                hintText: 'Company',
+                                hintText: l10n.companyLabel,
                                 filled: widget.isEdit,
                               ),
                               validator: (String? value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'Company is required';
+                                  return l10n.fieldRequiredMessage(
+                                    l10n.companyLabel,
+                                  );
                                 }
                                 return null;
                               },
                             ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Parent Warehouse'),
+                          AppFieldLabel(label: l10n.parentWarehouseLabel),
                           if (_parentOptions.isNotEmpty)
                             AppSearchableMenuField(
                               controller: _parentWarehouseController,
-                              hintText: 'Parent warehouse',
+                              hintText: l10n.parentWarehouseLabel,
                               options: _parentOptions,
                               onSelected: isBusy
                                   ? null
@@ -274,15 +285,14 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _parentWarehouseController,
-                              decoration: const InputDecoration(
-                                hintText: 'Parent warehouse',
+                              decoration: InputDecoration(
+                                hintText: l10n.parentWarehouseLabel,
                               ),
                             ),
                           const SizedBox(height: 14),
                           AppFormSwitchTile(
-                            title: 'Is Group',
-                            subtitle:
-                                'Enable this if the warehouse should contain child warehouses.',
+                            title: l10n.isGroupLabel,
+                            subtitle: l10n.warehouseIsGroupHint,
                             value: _isGroup,
                             onChanged: isBusy
                                 ? null
@@ -294,9 +304,8 @@ class _WarehouseFormPageState extends ConsumerState<WarehouseFormPage> {
                           ),
                           const SizedBox(height: 6),
                           AppFormSwitchTile(
-                            title: 'Enabled',
-                            subtitle:
-                                'Turn this off if the warehouse should no longer be used.',
+                            title: l10n.enabledLabel,
+                            subtitle: l10n.warehouseEnabledHint,
                             value: !_disabled,
                             onChanged: isBusy
                                 ? null

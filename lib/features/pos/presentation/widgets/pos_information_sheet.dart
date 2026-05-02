@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../customers/presentation/controllers/customers_controller.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
@@ -90,6 +91,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final EdgeInsets insets = MediaQuery.viewInsetsOf(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 12, 16, insets.bottom + 16),
@@ -119,11 +121,11 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
               ),
               const SizedBox(height: 14),
               if (_loadingCustomers && _customerOptions.isEmpty)
-                const AppLoadingValueField(label: 'Loading customers...')
+                AppLoadingValueField(label: l10n.loadingCustomersLabel)
               else
                 AppSearchableValueField(
                   value: _selectedCustomer,
-                  hintText: 'Search customer name',
+                  hintText: l10n.searchCustomerNameHint,
                   entries: _customerOptions
                       .map(
                         (SalesInvoiceCustomerOption option) => AppMenuEntry(
@@ -134,7 +136,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
                       .toList(growable: false),
                   validator: (String? value) {
                     if ((value ?? '').trim().isEmpty) {
-                      return 'Customer is required';
+                      return l10n.customerRequiredMessage;
                     }
                     return null;
                   },
@@ -166,15 +168,15 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
                 ),
               const SizedBox(height: 12),
               if (_loadingWarehouses && _warehouseOptions.isEmpty)
-                const AppLoadingValueField(label: 'Loading warehouses...')
+                AppLoadingValueField(label: l10n.loadingWarehousesLabel)
               else
                 AppSearchableMenuField(
                   controller: _warehouseController,
-                  hintText: 'Search warehouse',
+                  hintText: l10n.searchWarehouseHint,
                   options: _warehouseOptions,
                   validator: (String? value) {
                     if ((value ?? '').trim().isEmpty) {
-                      return 'Warehouse is required';
+                      return l10n.warehouseRequiredMessage;
                     }
                     return null;
                   },
@@ -184,15 +186,13 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
                 ),
               const SizedBox(height: 12),
               if (_loadingPriceLists && _priceListOptions.isEmpty)
-                const AppLoadingValueField(label: 'Loading price lists...')
+                AppLoadingValueField(label: l10n.loadingPriceListsLabel)
               else if (_loadingCustomerDetails)
-                const AppLoadingValueField(
-                  label: 'Updating customer details...',
-                )
+                AppLoadingValueField(label: l10n.updatingCustomerDetailsLabel)
               else if (_priceListOptions.isNotEmpty)
                 AppSearchableMenuField(
                   controller: _priceListController,
-                  hintText: 'Search price list',
+                  hintText: l10n.searchPriceListHint,
                   options: _priceListOptions,
                   onSelected: (String? value) {
                     _priceListController.text = (value ?? '').trim();
@@ -202,52 +202,52 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
               else
                 AppHoverClearTextFormField(
                   controller: _priceListController,
-                  decoration: const InputDecoration(
-                    labelText: 'Price List',
-                    hintText: 'Enter price list',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.priceListLabel,
+                    hintText: l10n.enterPriceListHint,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               const SizedBox(height: 12),
               if (_loadingCustomerDetails)
-                const AppLoadingValueField(label: 'Updating email...')
+                AppLoadingValueField(label: l10n.updatingEmailLabel)
               else
                 AppHoverClearTextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    hintText: 'Enter email address',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.emailLabel,
+                    hintText: l10n.enterEmailAddressHint,
+                    border: const OutlineInputBorder(),
                   ),
                   validator: _validateEmail,
                 ),
               const SizedBox(height: 12),
               if (_loadingCustomerDetails)
-                const AppLoadingValueField(label: 'Updating phone number...')
+                AppLoadingValueField(label: l10n.updatingPhoneNumberLabel)
               else
                 AppHoverClearTextFormField(
                   controller: _phoneNumberController,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Phone Number',
-                    hintText: 'Enter phone number',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.phoneNumberLabel,
+                    hintText: l10n.enterPhoneNumberHint,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               const SizedBox(height: 12),
               AppHoverClearTextFormField(
                 controller: _dateController,
                 readOnly: true,
-                decoration: const InputDecoration(
-                  labelText: 'Date',
-                  border: OutlineInputBorder(),
-                  suffixIcon: Icon(Icons.calendar_today_rounded),
+                decoration: InputDecoration(
+                  labelText: l10n.dateLabel,
+                  border: const OutlineInputBorder(),
+                  suffixIcon: const Icon(Icons.calendar_today_rounded),
                 ),
                 onTap: _pickDate,
                 validator: (String? value) {
                   if ((value ?? '').trim().isEmpty) {
-                    return 'Date is required';
+                    return l10n.dateRequiredMessage;
                   }
                   return null;
                 },
@@ -613,7 +613,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
       r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
     ).hasMatch(normalized);
     if (!isValid) {
-      return 'Enter a valid email address';
+      return AppLocalizations.of(context)!.validEmailAddressMessage;
     }
     return null;
   }

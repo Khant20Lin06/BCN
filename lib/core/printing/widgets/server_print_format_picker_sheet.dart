@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/app_localizations.dart';
 import '../sales_invoice_pdf_service.dart';
 
 Future<ServerPrintFormatOption?> showServerPrintFormatPickerSheet(
   BuildContext context, {
   required List<ServerPrintFormatOption> printFormats,
-  String title = 'Choose Print Format',
-  String description = 'Use a server print format for this sales invoice.',
+  String? title,
+  String? description,
   String? selectedServerValue,
 }) {
   return showModalBottomSheet<ServerPrintFormatOption>(
@@ -14,6 +15,10 @@ Future<ServerPrintFormatOption?> showServerPrintFormatPickerSheet(
     showDragHandle: true,
     builder: (BuildContext context) {
       final ThemeData theme = Theme.of(context);
+      final AppLocalizations l10n = AppLocalizations.of(context)!;
+      final String resolvedTitle = title ?? l10n.choosePrintFormatTitle;
+      final String resolvedDescription =
+          description ?? l10n.useServerPrintFormatForSalesInvoiceDescription;
 
       return SafeArea(
         child: Padding(
@@ -28,14 +33,14 @@ Future<ServerPrintFormatOption?> showServerPrintFormatPickerSheet(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      title,
+                      resolvedTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      description,
+                      resolvedDescription,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -56,11 +61,15 @@ Future<ServerPrintFormatOption?> showServerPrintFormatPickerSheet(
                             ? Icons.description_outlined
                             : Icons.print_outlined,
                       ),
-                      title: Text(format.label),
+                      title: Text(
+                        format.serverValue == null
+                            ? l10n.standardFormatLabel
+                            : format.label,
+                      ),
                       subtitle: Text(
                         format.serverValue == null
-                            ? 'Server default print format'
-                            : 'Server print format',
+                            ? l10n.serverDefaultPrintFormatLabel
+                            : l10n.serverPrintFormatLabel,
                       ),
                       trailing:
                           ((format.serverValue ?? '') ==

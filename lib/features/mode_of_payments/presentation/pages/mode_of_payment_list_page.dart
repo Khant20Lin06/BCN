@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/mode_of_payment_entity.dart';
@@ -38,6 +39,7 @@ class _ModeOfPaymentListPageState extends ConsumerState<ModeOfPaymentListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ModeOfPaymentsState state = ref.watch(
       modeOfPaymentsControllerProvider,
     );
@@ -77,9 +79,9 @@ class _ModeOfPaymentListPageState extends ConsumerState<ModeOfPaymentListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Mode of Payment',
+                  l10n.modeOfPaymentsLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -87,7 +89,7 @@ class _ModeOfPaymentListPageState extends ConsumerState<ModeOfPaymentListPage> {
                 FilledButton.icon(
                   onPressed: () => context.push('/mode-of-payments/new'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -97,7 +99,7 @@ class _ModeOfPaymentListPageState extends ConsumerState<ModeOfPaymentListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
-            hintText: 'Search by name or type...',
+            hintText: l10n.searchModeOfPaymentsHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -132,19 +134,22 @@ class _ModeOfPaymentListPageState extends ConsumerState<ModeOfPaymentListPage> {
 
     if (state.status == ModeOfPaymentsStatus.error &&
         state.modeOfPayments.isEmpty) {
+      final String message =
+          state.errorMessage ??
+          AppLocalizations.of(context)!.failedToLoadModeOfPaymentsMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load mode of payments',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load mode of payments'),
+                Text(message),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadModeOfPayments,
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context)!.retryLabel),
                 ),
               ],
             ),
@@ -155,8 +160,8 @@ class _ModeOfPaymentListPageState extends ConsumerState<ModeOfPaymentListPage> {
 
     if (state.modeOfPayments.isEmpty) {
       final String message = state.hasActiveFilters
-          ? 'No mode of payment records match the current filters.'
-          : 'No mode of payment records found. Tap Add to create one.';
+          ? AppLocalizations.of(context)!.noModeOfPaymentsMatchSearchMessage
+          : AppLocalizations.of(context)!.noModeOfPaymentsFoundMessage;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -262,20 +267,23 @@ class _ModeOfPaymentListPageState extends ConsumerState<ModeOfPaymentListPage> {
     BuildContext context,
     ModeOfPaymentEntity modeOfPayment,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Mode of Payment'),
-          content: Text('Delete ${modeOfPayment.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.modeOfPaymentLabel)),
+          content: Text(
+            l10n.deleteConfirmationMessage(modeOfPayment.displayName),
+          ),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -294,7 +302,9 @@ class _ModeOfPaymentListPageState extends ConsumerState<ModeOfPaymentListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Mode of payment deleted.');
+      context.showAppSuccess(
+        l10n.deletedSuccessfullyMessage(l10n.modeOfPaymentLabel),
+      );
     } else {
       context.showAppFailure(failure);
     }
@@ -306,6 +316,7 @@ class _ModeOfPaymentTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -321,9 +332,9 @@ class _ModeOfPaymentTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 4, child: Text('Name', style: headerStyle)),
-          Expanded(flex: 2, child: Text('Type', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Status', style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.nameLabel, style: headerStyle)),
+          Expanded(flex: 2, child: Text(l10n.typeLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.statusLabel, style: headerStyle)),
           const SizedBox(width: 32),
         ],
       ),
@@ -350,6 +361,7 @@ class _ModeOfPaymentListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle titleStyle = theme.textTheme.titleSmall!.copyWith(
       fontWeight: FontWeight.w800,
@@ -390,7 +402,7 @@ class _ModeOfPaymentListRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     modeOfPayment.id.trim() == modeOfPayment.displayName.trim()
-                        ? 'Mode of Payment'
+                        ? l10n.modeOfPaymentLabel
                         : modeOfPayment.id.trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -411,7 +423,9 @@ class _ModeOfPaymentListRow extends StatelessWidget {
             Expanded(
               flex: 3,
               child: _InfoCell(
-                primary: modeOfPayment.statusLabel,
+                primary: modeOfPayment.enabled
+                    ? l10n.enabledLabel
+                    : l10n.disabledLabel,
                 icon: modeOfPayment.enabled
                     ? Icons.check_circle_outline_rounded
                     : Icons.block_outlined,
@@ -487,20 +501,21 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
       entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
+        PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)),
       );
     }
     if (canWrite) {
       entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+        PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)),
       );
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 

@@ -6,6 +6,7 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/item_price_entity.dart';
 import '../controllers/item_prices_controller.dart';
@@ -17,6 +18,7 @@ class ItemPriceDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -48,7 +50,7 @@ class ItemPriceDetailPage extends ConsumerWidget {
                 FilledButton(
                   onPressed: () =>
                       ref.invalidate(itemPriceDetailProvider(itemPriceId)),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -67,9 +69,9 @@ class ItemPriceDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Item Price Detail',
+                      l10n.detailTitle(l10n.itemPriceLabel),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -87,7 +89,7 @@ class ItemPriceDetailPage extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -98,29 +100,29 @@ class ItemPriceDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _ReadOnlyField(label: 'ID', value: itemPrice.id),
+                    _ReadOnlyField(label: l10n.idLabel, value: itemPrice.id),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Item Code',
+                      label: l10n.itemCodeLabel,
                       value: itemPrice.itemCode,
                     ),
                     const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Name', value: itemPrice.itemName),
+                    _ReadOnlyField(label: l10n.itemNameLabel, value: itemPrice.itemName),
                     const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'UOM', value: itemPrice.uom),
+                    _ReadOnlyField(label: l10n.uomLabel, value: itemPrice.uom),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Price List',
+                      label: l10n.priceListLabel,
                       value: itemPrice.priceList,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Currency',
+                      label: l10n.currencyLabel,
                       value: itemPrice.currency,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Valid From',
+                      label: l10n.validFromLabel,
                       value: AppDateFormat.formatDisplayDate(
                         itemPrice.validFrom,
                         fallback: '-',
@@ -128,17 +130,17 @@ class ItemPriceDetailPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Rate',
+                      label: l10n.rateLabel,
                       value: NumberDisplay.amount(itemPrice.priceListRate),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDateTime(itemPrice.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDateTime(itemPrice.modified),
                     ),
                     const SizedBox(height: 20),
@@ -149,7 +151,7 @@ class ItemPriceDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmDelete(context, ref, itemPrice),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Item Price'),
+                          label: Text(l10n.deleteTitle(l10n.itemPriceLabel)),
                         ),
                       ),
                   ],
@@ -167,20 +169,21 @@ class ItemPriceDetailPage extends ConsumerWidget {
     WidgetRef ref,
     ItemPriceEntity itemPrice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Item Price'),
-          content: Text('Delete ${itemPrice.id}?'),
+          title: Text(l10n.deleteTitle(l10n.itemPriceLabel)),
+          content: Text(l10n.deleteConfirmationMessage(itemPrice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -199,7 +202,7 @@ class ItemPriceDetailPage extends ConsumerWidget {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Item price deleted.');
+      context.showAppSuccess(l10n.deletedSuccessfullyMessage(l10n.itemPriceLabel));
     } else {
       context.showAppFailure(failure);
     }

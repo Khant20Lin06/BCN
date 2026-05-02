@@ -27,6 +27,8 @@ import '../../../../core/printing/widgets/thermal_printer_picker_sheet.dart';
 import '../../../../core/printing/widgets/usb_printer_picker_sheet.dart';
 import '../../../../core/settings/system_settings_remote_ds.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import 'sales_invoices_controller.dart';
 
@@ -191,6 +193,19 @@ class PrintActionCoordinator {
   final Map<String, _CachedNativeReceiptBytes> _nativeReceiptBytesCache =
       <String, _CachedNativeReceiptBytes>{};
 
+  AppLocalizations? _lookupLocalizations(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
+  }
+
+  String _localizedOrFallback(
+    BuildContext context, {
+    required String fallback,
+    required String Function(AppLocalizations l10n) lookup,
+  }) {
+    final AppLocalizations? l10n = _lookupLocalizations(context);
+    return l10n == null ? fallback : lookup(l10n);
+  }
+
   Future<void> printWithSavedSetup(
     BuildContext context, {
     required SalesInvoiceEntity invoice,
@@ -208,7 +223,12 @@ class PrintActionCoordinator {
     }
     if (setup == null) {
       context.showAppInfo(
-        'Open Printer Setup and choose a printer before printing.',
+        _localizedOrFallback(
+          context,
+          fallback: 'Open Printer Setup and choose a printer before printing.',
+          lookup: (AppLocalizations l10n) =>
+              l10n.openPrinterSetupChoosePrinterBeforePrintingMessage,
+        ),
       );
       context.go(AppNavigationConfig.printerSetupRoute);
       return;
@@ -657,12 +677,13 @@ class PrintActionCoordinator {
     String salesInvoiceId, {
     Future<void> Function()? onRetry,
   }) async {
+    final AppLocalizations? l10n = _lookupLocalizations(context);
     final NavigatorState navigator = Navigator.of(context, rootNavigator: true);
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
-        return const PopScope(
+        return PopScope(
           canPop: false,
           child: Dialog(
             child: Padding(
@@ -673,7 +694,10 @@ class PrintActionCoordinator {
                   CircularProgressIndicator(),
                   SizedBox(width: 16),
                   Flexible(
-                    child: Text('Loading invoice details for printing...'),
+                    child: Text(
+                      l10n?.salesInvoiceLoadingInvoiceDetailsForPrintingMessage ??
+                          'Loading invoice details for printing...',
+                    ),
                   ),
                 ],
               ),
@@ -703,7 +727,8 @@ class PrintActionCoordinator {
       );
       if (context.mounted) {
         context.showAppRetryError(
-          'Unable to load invoice details for printing.',
+          l10n?.salesInvoiceUnableToLoadInvoiceDetailsForPrintingMessage ??
+              'Unable to load invoice details for printing.',
           onRetry:
               onRetry ??
               () => showPrintActionsForId(
@@ -854,6 +879,7 @@ class PrintActionCoordinator {
 
   Future<ThermalPrinterPickerRefreshResult> _loadThermalPrinterPickerState({
     ThermalPrinterConfig? savedPrinter,
+    required AppLocalizations? l10n,
   }) async {
     final String? readyError = await _thermalReceiptService
         .ensureBluetoothReady(forDiscovery: true);
@@ -877,7 +903,8 @@ class PrintActionCoordinator {
       return ThermalPrinterPickerRefreshResult(
         printers: mergedPrinters,
         helperMessage: mergedPrinters.isEmpty
-            ? 'No nearby Bluetooth printers were found. Make sure the printer is on and Bluetooth is enabled.'
+            ? (l10n?.noBluetoothPrintersFoundMessage ??
+                  'Make sure the printer is on and Bluetooth is enabled, then refresh again.')
             : null,
       );
     } catch (_) {
@@ -898,8 +925,10 @@ class PrintActionCoordinator {
       return ThermalPrinterPickerRefreshResult(
         printers: mergedPrinters,
         helperMessage: mergedPrinters.isEmpty
-            ? 'Unable to search Bluetooth printers right now. Make sure Bluetooth is on and try again.'
-            : 'Nearby scan did not finish. Showing paired printers only.',
+            ? (l10n?.unableToSearchBluetoothPrintersMessage ??
+                  'Unable to search Bluetooth printers right now. Make sure Bluetooth is on and try again.')
+            : (l10n?.showingPairedPrintersOnlyMessage ??
+                  'Nearby scan did not finish. Showing paired printers only.'),
       );
     }
   }
@@ -929,7 +958,12 @@ class PrintActionCoordinator {
     if (action == _ServerPdfAction.share) {
       errorMessage = await _runWithPrintLoadingDialog(
         context,
-        message: 'Preparing the PDF file for sharing...',
+        message: _localizedOrFallback(
+          context,
+          fallback: 'Preparing the PDF file for sharing...',
+          lookup: (AppLocalizations l10n) =>
+              l10n.salesInvoicePreparingPdfForSharingMessage,
+        ),
         operation: () => _printService.shareServerPdf(
           invoice,
           printFormat: selectedFormat.serverValue,
@@ -938,7 +972,12 @@ class PrintActionCoordinator {
     } else {
       errorMessage = await _runWithPrintLoadingDialog(
         context,
-        message: 'Preparing the PDF and sending it to the printer...',
+        message: _localizedOrFallback(
+          context,
+          fallback: 'Preparing the PDF and sending it to the printer...',
+          lookup: (AppLocalizations l10n) =>
+              l10n.salesInvoicePreparingPdfForPrintingMessage,
+        ),
         operation: () => _printService.printServerPdf(
           invoice,
           printFormat: selectedFormat.serverValue,
@@ -975,9 +1014,19 @@ class PrintActionCoordinator {
     final ServerPrintFormatOption?
     selectedFormat = await _chooseServerPrintFormat(
       context,
-      title: 'Choose Thermal Receipt Format',
-      description:
-          'Only server-allowed receipt formats are shown for this Bluetooth printer.',
+      title: _localizedOrFallback(
+        context,
+        fallback: 'Choose Thermal Receipt Format',
+        lookup: (AppLocalizations l10n) =>
+            l10n.salesInvoiceChooseThermalReceiptFormatTitle,
+      ),
+      description: _localizedOrFallback(
+        context,
+        fallback:
+            'Only server-allowed receipt formats are shown for this Bluetooth printer.',
+        lookup: (AppLocalizations l10n) =>
+            l10n.salesInvoiceThermalReceiptFormatDescription,
+      ),
       loadPreferredFormat: _thermalReceiptService.getPreferredPrintFormat,
       savePreferredFormat: _thermalReceiptService.savePreferredPrintFormat,
     );
@@ -1006,9 +1055,11 @@ class PrintActionCoordinator {
     required SalesInvoiceEntity invoice,
     required ThermalPrinterConfig printer,
   }) async {
+    final AppLocalizations? l10n = _lookupLocalizations(context);
     return _runWithPrintLoadingDialog(
       context,
       message:
+          l10n?.salesInvoicePreparingFastBluetoothReceiptMessage ??
           'Preparing the fast receipt and sending it to the Bluetooth printer...',
       operation: () async {
         final Future<String?> warmConnectionFuture = _thermalReceiptService
@@ -1051,7 +1102,8 @@ class PrintActionCoordinator {
             error: error,
             stackTrace: stackTrace,
           );
-          return 'Unable to prepare the fast thermal receipt.';
+          return l10n?.salesInvoiceUnableToPrepareFastThermalReceiptMessage ??
+              'Unable to prepare the fast thermal receipt.';
         }
       },
     );
@@ -1068,8 +1120,13 @@ class PrintActionCoordinator {
       invoice: invoice,
       printerIdentifier: printer.macAddress,
       printFormat: selectedFormat.serverValue,
-      loadingMessage:
-          'Preparing the receipt and sending it to the Bluetooth printer...',
+      loadingMessage: _localizedOrFallback(
+        context,
+        fallback:
+            'Preparing the receipt and sending it to the Bluetooth printer...',
+        lookup: (AppLocalizations l10n) =>
+            l10n.salesInvoicePreparingBluetoothReceiptMessage,
+      ),
       stagePrefix: 'thermal',
       warmConnection: () =>
           _thermalReceiptService.warmConnection(printer: printer),
@@ -1099,6 +1156,7 @@ class PrintActionCoordinator {
   Future<ThermalPrinterConfig?> _selectThermalPrinterOnly(
     BuildContext context,
   ) async {
+    final AppLocalizations? l10n = _lookupLocalizations(context);
     final ThermalPrinterConfig? savedPrinter = await _thermalReceiptService
         .getSavedPrinter();
     final _ThermalPrinterLookupResult lookupResult =
@@ -1108,8 +1166,10 @@ class PrintActionCoordinator {
             savedPrinter: savedPrinter,
           ),
           helperMessage: savedPrinter == null
-              ? 'Searching Bluetooth printers...'
-              : 'Saved printer shown below. Refresh to search nearby printers.',
+              ? (l10n?.searchingBluetoothPrintersMessage ??
+                    'Searching Bluetooth printers...')
+              : (l10n?.salesInvoiceSavedPrinterShownBelowMessage ??
+                    'Saved printer shown below. Refresh to search nearby printers.'),
         );
     if (!context.mounted) {
       return null;
@@ -1123,7 +1183,10 @@ class PrintActionCoordinator {
       onPair: (ThermalPrinterDevice printer) =>
           _thermalReceiptService.pairPrinter(printer.macAddress),
       onRefreshPrinters: () =>
-          _loadThermalPrinterPickerState(savedPrinter: savedPrinter),
+          _loadThermalPrinterPickerState(
+            savedPrinter: savedPrinter,
+            l10n: l10n,
+          ),
       autoRefresh: true,
     );
     return selectedPrinter;
@@ -1318,9 +1381,19 @@ class PrintActionCoordinator {
     final ServerPrintFormatOption?
     selectedFormat = await _chooseServerPrintFormat(
       context,
-      title: 'Choose USB Receipt Format',
-      description:
-          'Only server-allowed receipt formats are shown for this USB printer.',
+      title: _localizedOrFallback(
+        context,
+        fallback: 'Choose USB Receipt Format',
+        lookup: (AppLocalizations l10n) =>
+            l10n.salesInvoiceChooseUsbReceiptFormatTitle,
+      ),
+      description: _localizedOrFallback(
+        context,
+        fallback:
+            'Only server-allowed receipt formats are shown for this USB printer.',
+        lookup: (AppLocalizations l10n) =>
+            l10n.salesInvoiceUsbReceiptFormatDescription,
+      ),
       loadPreferredFormat: _usbReceiptService.getPreferredPrintFormat,
       savePreferredFormat: _usbReceiptService.savePreferredPrintFormat,
     );
@@ -1349,9 +1422,11 @@ class PrintActionCoordinator {
     required SalesInvoiceEntity invoice,
     required UsbPrinterConfig printer,
   }) async {
+    final AppLocalizations? l10n = _lookupLocalizations(context);
     return _runWithPrintLoadingDialog(
       context,
       message:
+          l10n?.salesInvoicePreparingFastUsbReceiptMessage ??
           'Preparing the fast receipt and sending it to the USB printer...',
       operation: () async {
         final Future<String?> warmConnectionFuture = _usbReceiptService
@@ -1394,7 +1469,8 @@ class PrintActionCoordinator {
             error: error,
             stackTrace: stackTrace,
           );
-          return 'Unable to prepare the fast USB receipt.';
+          return l10n?.salesInvoiceUnableToPrepareFastUsbReceiptMessage ??
+              'Unable to prepare the fast USB receipt.';
         }
       },
     );
@@ -1411,8 +1487,12 @@ class PrintActionCoordinator {
       invoice: invoice,
       printerIdentifier: printer.vendorProductKey,
       printFormat: selectedFormat.serverValue,
-      loadingMessage:
-          'Preparing the receipt and sending it to the USB printer...',
+      loadingMessage: _localizedOrFallback(
+        context,
+        fallback: 'Preparing the receipt and sending it to the USB printer...',
+        lookup: (AppLocalizations l10n) =>
+            l10n.salesInvoicePreparingUsbReceiptMessage,
+      ),
       stagePrefix: 'usb',
       warmConnection: () => _usbReceiptService.warmConnection(printer: printer),
       printPdfReceipt: (Uint8List pdfBytes) => _usbReceiptService
@@ -1516,11 +1596,12 @@ class PrintActionCoordinator {
 
   Future<ServerPrintFormatOption?> _chooseServerPrintFormat(
     BuildContext context, {
-    String title = 'Choose Print Format',
-    String description = 'Use a server print format for this sales invoice.',
+    String? title,
+    String? description,
     Future<String?> Function()? loadPreferredFormat,
     Future<void> Function(String?)? savePreferredFormat,
   }) async {
+    final AppLocalizations? l10n = _lookupLocalizations(context);
     final List<ServerPrintFormatOption> printFormats = await _printService
         .fetchServerPrintFormats();
     if (!context.mounted) {
@@ -1536,8 +1617,11 @@ class PrintActionCoordinator {
         await _selectServerPrintFormat(
           context,
           printFormats: printFormats,
-          title: title,
-          description: description,
+          title: title ?? l10n?.choosePrintFormatTitle ?? 'Choose Print Format',
+          description:
+              description ??
+              l10n?.useServerPrintFormatForSalesInvoiceDescription ??
+              'Use a server print format for this sales invoice.',
           selectedServerValue: selectedServerValue,
         );
     if (!context.mounted || selectedFormat == null) {
@@ -1673,8 +1757,9 @@ class PrintActionCoordinator {
     required String message,
     required Future<String?> Function() onRetry,
   }) {
+    final AppLocalizations? l10n = _lookupLocalizations(context);
     context.showAppRetryError(
-      message,
+      l10n?.localizedPrinterSetupMessage(message) ?? message,
       onRetry: () async {
         final String? retryError = await onRetry();
         if (!context.mounted || retryError == null) {

@@ -6,6 +6,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/batch_entity.dart';
@@ -39,6 +40,7 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final BatchesState state = ref.watch(batchesControllerProvider);
     final BatchesController controller = ref.read(
       batchesControllerProvider.notifier,
@@ -76,9 +78,9 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Batches',
+                  l10n.batchesTitle,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -86,7 +88,7 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
                 FilledButton.icon(
                   onPressed: () => context.push('/batches/new'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -96,7 +98,7 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
-            hintText: 'Search by batch ID or item...',
+            hintText: l10n.searchBatchIdOrItemHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -104,6 +106,7 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
           child: _buildBody(
             context,
             state,
+            l10n: l10n,
             canRead: canRead,
             canWrite: canWrite,
             canDelete: canDelete,
@@ -116,6 +119,7 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
   Widget _buildBody(
     BuildContext context,
     BatchesState state, {
+    required AppLocalizations l10n,
     required bool canRead,
     required bool canWrite,
     required bool canDelete,
@@ -130,18 +134,18 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
 
     if (state.status == BatchesStatus.error && state.batches.isEmpty) {
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load batches',
+        message: state.errorMessage ?? l10n.failedToLoadBatchesMessage,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load batches'),
+                Text(state.errorMessage ?? l10n.failedToLoadBatchesMessage),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadBatches,
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -152,8 +156,8 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
 
     if (state.batches.isEmpty) {
       final String message = state.hasActiveFilters
-          ? 'No batches match the current search.'
-          : 'No batches found. Tap Add to create your first batch.';
+          ? l10n.noBatchesMatchCurrentSearchMessage
+          : l10n.noBatchesFoundMessage;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -178,7 +182,7 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
             ),
             child: Column(
               children: <Widget>[
-                const _BatchTableHeader(),
+                _BatchTableHeader(),
                 ...List<Widget>.generate(state.batches.length, (int index) {
                   final BatchEntity batch = state.batches[index];
                   return Column(
@@ -249,20 +253,23 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
   }
 
   Future<void> _confirmDelete(BuildContext context, BatchEntity batch) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Batch'),
-          content: Text('Delete ${batch.displayBatchId}?'),
+          title: Text(l10n.deleteBatchTitle),
+          content: Text(
+            l10n.deleteBatchConfirmationMessage(batch.displayBatchId),
+          ),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -281,7 +288,7 @@ class _BatchListPageState extends ConsumerState<BatchListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Batch deleted.');
+      context.showAppSuccess(l10n.batchDeletedMessage);
     } else {
       context.showAppFailure(failure);
     }
@@ -293,6 +300,7 @@ class _BatchTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -308,10 +316,13 @@ class _BatchTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 4, child: Text('Batch', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Item', style: headerStyle)),
-          Expanded(flex: 2, child: Text('MFG', style: headerStyle)),
-          Expanded(flex: 2, child: Text('Expiry', style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.batchLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.itemLabel, style: headerStyle)),
+          Expanded(flex: 2, child: Text(l10n.mfgLabel, style: headerStyle)),
+          Expanded(
+            flex: 2,
+            child: Text(l10n.expiryDateLabel, style: headerStyle),
+          ),
           const SizedBox(width: 32),
         ],
       ),
@@ -482,20 +493,21 @@ class _BatchActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
       entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
+        PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)),
       );
     }
     if (canWrite) {
       entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+        PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)),
       );
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 

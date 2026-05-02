@@ -9,6 +9,8 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_retry_state.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../data/datasources/available_batch_report_remote_ds.dart';
@@ -178,12 +180,13 @@ class _AvailableBatchReportPageState
     if (rows.isEmpty || _exporting) {
       return;
     }
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     setState(() => _exporting = true);
     try {
       final exportResult = await ref
           .read(reportExcelExportServiceProvider)
           .export(
-            title: availableBatchReportDefinition.title,
+            title: l10n.reportTitleForDefinition(availableBatchReportDefinition),
             reportName: availableBatchReportDefinition.reportName,
             filters: _buildExportFilters(),
             preferServerExport: _searchController.text.trim().isEmpty,
@@ -195,15 +198,17 @@ class _AvailableBatchReportPageState
         return;
       }
       if (exportResult.opened) {
-        context.showAppSuccess('Excel exported successfully.');
+        context.showAppSuccess(l10n.reportExcelExportedSuccessfullyMessage);
       } else {
-        context.showAppSuccess('Excel exported to ${exportResult.filePath}.');
+        context.showAppSuccess(
+          l10n.reportExcelExportedToMessage(exportResult.filePath),
+        );
       }
     } catch (_) {
       if (!mounted) {
         return;
       }
-      context.showAppError('Unable to export this report to Excel.');
+      context.showAppError(l10n.unableToExportReportToExcelMessage);
     } finally {
       if (mounted) {
         setState(() => _exporting = false);
@@ -293,8 +298,12 @@ class _AvailableBatchReportPageState
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final FrappeReportState state = ref.watch(
       availableBatchReportControllerProvider,
+    );
+    final String localizedTitle = l10n.reportTitleForDefinition(
+      availableBatchReportDefinition,
     );
 
     return Column(
@@ -309,9 +318,7 @@ class _AvailableBatchReportPageState
               _visibleRowCount = _pageSize;
               _isLoadingMoreRows = false;
             }),
-            hintText:
-                availableBatchReportDefinition.searchHintText ??
-                'Search in ${availableBatchReportDefinition.title}',
+            hintText: l10n.searchInLabel(localizedTitle),
           ),
         ),
         const SizedBox(height: 10),
@@ -328,6 +335,7 @@ class _AvailableBatchReportPageState
   }
 
   Widget _buildHeader(FrappeReportState state) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool showSpinner =
         _filtersLoading || state.status == FrappeReportStatus.loading;
     final bool canExport =
@@ -346,7 +354,7 @@ class _AvailableBatchReportPageState
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              availableBatchReportDefinition.title,
+              l10n.reportTitleForDefinition(availableBatchReportDefinition),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -356,7 +364,7 @@ class _AvailableBatchReportPageState
             ),
           ),
           IconButton(
-            tooltip: 'Export to Excel',
+            tooltip: l10n.excelLabel,
             onPressed: canExport ? () => _exportReport(state.result!) : null,
             icon: _exporting
                 ? const SizedBox(
@@ -367,7 +375,7 @@ class _AvailableBatchReportPageState
                 : const Icon(Icons.table_view_rounded),
           ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: l10n.refreshLabel,
             onPressed: showSpinner
                 ? null
                 : () => _loadReport(forceRefresh: true),
@@ -408,6 +416,7 @@ class _AvailableBatchReportPageState
 
   Widget _buildBody(BuildContext context, FrappeReportState state) {
     final FrappeReportResult? result = state.result;
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     if ((_filtersLoading || state.status == FrappeReportStatus.loading) &&
         result == null) {
@@ -416,15 +425,14 @@ class _AvailableBatchReportPageState
 
     if (state.status == FrappeReportStatus.error && result == null) {
       final String message =
-          state.errorMessage ??
-          'Unable to load the report from the server. Please try again.';
+          state.errorMessage ?? l10n.unableToLoadReportMessage;
       return AppLoadErrorReporter(
         message: message,
-        actionLabel: 'Retry',
+        actionLabel: l10n.retryLabel,
         onAction: () => _loadReport(forceRefresh: true),
         child: ReportEmptyState(
           child: AppRetryState(
-            title: 'Unable to load report',
+            title: l10n.unableToLoadReportLabel,
             message: message,
             onRetry: () => _loadReport(forceRefresh: true),
           ),
@@ -433,20 +441,24 @@ class _AvailableBatchReportPageState
     }
 
     if (result == null) {
-      return const ReportEmptyState(
-        child: Text('No report data available yet.'),
+      return ReportEmptyState(
+        child: Text(l10n.noReportDataAvailableYetLabel),
       );
     }
 
     if (result.rows.isEmpty) {
       return ReportEmptyState(
-        child: Text(result.statusMessage ?? 'No data found.'),
+        child: Text(
+          l10n.localizedReportStatusMessage(
+            result.statusMessage ?? l10n.noDataFoundLabel,
+          ),
+        ),
       );
     }
 
     final List<List<dynamic>> filteredRows = _filteredRows(result);
     if (filteredRows.isEmpty) {
-      return const ReportEmptyState(child: Text('No rows match your search.'));
+      return ReportEmptyState(child: Text(l10n.noRowsMatchSearchLabel));
     }
 
     final Widget content = Padding(
@@ -457,7 +469,7 @@ class _AvailableBatchReportPageState
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                message,
+                l10n.localizedReportStatusMessage(message),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -472,7 +484,7 @@ class _AvailableBatchReportPageState
       return AppLoadErrorReporter(
         message: errorMessage,
         sticky: false,
-        actionLabel: 'Retry',
+        actionLabel: l10n.retryLabel,
         onAction: () => _loadReport(forceRefresh: true),
         child: content,
       );
@@ -486,6 +498,7 @@ class _AvailableBatchReportPageState
     FrappeReportResult result,
     List<List<dynamic>> rows,
   ) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     _currentRowCount = rows.length;
     final int visibleCount = math.min(_visibleRowCount, rows.length);
     final bool hasMoreRows = visibleCount < rows.length;
@@ -493,7 +506,7 @@ class _AvailableBatchReportPageState
         .take(visibleCount)
         .toList(growable: false);
     return ReportTableView(
-      columns: result.columns,
+      columns: _localizedColumns(l10n, result.columns),
       rows: visibleRows,
       formatValue: _formatValue,
       formatCell: _formatCellValue,
@@ -511,6 +524,25 @@ class _AvailableBatchReportPageState
             )
           : null,
     );
+  }
+
+  List<FrappeReportColumn> _localizedColumns(
+    AppLocalizations l10n,
+    List<FrappeReportColumn> columns,
+  ) {
+    return columns
+        .map(
+          (FrappeReportColumn column) => FrappeReportColumn(
+            label: l10n.localizedReportColumnLabel(
+              fieldname: column.fieldname,
+              fallback: column.label,
+            ),
+            fieldname: column.fieldname,
+            fieldtype: column.fieldtype,
+            options: column.options,
+          ),
+        )
+        .toList(growable: false);
   }
 
   String _formatCellValue(FrappeReportColumn column, dynamic value) {

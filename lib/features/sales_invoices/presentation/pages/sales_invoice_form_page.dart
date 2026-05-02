@@ -11,6 +11,8 @@ import '../../../../core/realtime/frappe_realtime_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/domain/entities/item_batch_option.dart';
 import '../../../items/domain/entities/item_uom_row.dart';
@@ -221,6 +223,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
     );
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String username =
         ref.read(authControllerProvider).session?.username.trim() ?? '';
 
@@ -373,8 +376,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
             : invoice.returnAgainst.trim();
         if (widget.isReturn && !invoice.canCreateReturn) {
           returnSourceEligible = false;
-          errorMessage =
-              'Return is not allowed for this Sales Invoice because a credit note has already been issued.';
+          errorMessage = l10n.salesInvoiceReturnNotAllowedCreditNoteIssuedMessage;
         }
 
         if (invoice.items.isNotEmpty) {
@@ -1302,7 +1304,10 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       return;
     }
     if (matched == null) {
-      context.showAppError('No item found for barcode $normalized.');
+      final AppLocalizations l10n = AppLocalizations.of(context)!;
+      context.showAppError(
+        l10n.salesInvoiceNoItemFoundForBarcodeMessage(normalized),
+      );
       return;
     }
 
@@ -1335,15 +1340,14 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   }
 
   Future<void> _save() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (widget.isEdit && (_loadedDocstatus ?? 0) != 0) {
-      context.showAppError(
-        'Only draft sales invoices can be edited. Cancelled invoices must be amended to continue.',
-      );
+      context.showAppError(l10n.salesInvoiceOnlyDraftEditableMessage);
       return;
     }
     if (widget.isReturn && !_returnSourceEligible) {
       context.showAppError(
-        'Return is not allowed for this Sales Invoice because a credit note has already been issued.',
+        l10n.salesInvoiceReturnNotAllowedCreditNoteIssuedMessage,
       );
       return;
     }
@@ -1363,43 +1367,53 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       final double? rate = _parseNullableAmount(rateText);
 
       if (itemCode.isEmpty) {
-        context.showAppError('Item is required in line ${i + 1}.');
+        context.showAppError(
+          l10n.salesInvoiceItemRequiredInLineMessage(i + 1),
+        );
         return;
       }
 
       if (qty == null || qty == 0) {
-        context.showAppError('Qty must not be 0 in line ${i + 1}.');
+        context.showAppError(
+          l10n.salesInvoiceQtyNotZeroInLineMessage(i + 1),
+        );
         return;
       }
 
       if (!widget.isReturn && qty < 0) {
         context.showAppError(
-          'Qty must be greater than 0 in line ${i + 1}.',
+          l10n.salesInvoiceQtyGreaterThanZeroInLineMessage(i + 1),
         );
         return;
       }
 
       if (widget.isReturn && qty > 0) {
         context.showAppError(
-          'Return qty must be negative in line ${i + 1}.',
+          l10n.salesInvoiceReturnQtyNegativeInLineMessage(i + 1),
         );
         return;
       }
 
       if (rateText.isNotEmpty && rate == null) {
-        context.showAppError('Item Price must be valid in line ${i + 1}.');
+        context.showAppError(
+          l10n.salesInvoiceItemPriceValidInLineMessage(i + 1),
+        );
         return;
       }
 
       final String selectedUom = (line.selectedUom ?? '').trim();
       if (selectedUom.isEmpty) {
-        context.showAppError('UOM is required in line ${i + 1}.');
+        context.showAppError(
+          l10n.salesInvoiceUomRequiredInLineMessage(i + 1),
+        );
         return;
       }
 
       final String batchNo = line.batchNoController.text.trim();
       if (line.hasBatchNo && batchNo.isEmpty) {
-        context.showAppError('Batch No is required in line ${i + 1}.');
+        context.showAppError(
+          l10n.salesInvoiceBatchRequiredInLineMessage(i + 1),
+        );
         return;
       }
 
@@ -1407,7 +1421,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       if (expiryDate.isNotEmpty &&
           AppDateFormat.parseFlexibleDate(expiryDate) == null) {
         context.showAppError(
-          'Expiry Date must be valid in line ${i + 1}.',
+          l10n.salesInvoiceExpiryValidInLineMessage(i + 1),
         );
         return;
       }
@@ -1438,21 +1452,21 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     }
 
     if (lines.isEmpty) {
-      context.showAppError('At least one item line is required.');
+      context.showAppError(l10n.salesInvoiceAtLeastOneLineRequiredMessage);
       return;
     }
 
     if (normalizedWarehouse.isEmpty) {
       context.showAppError(
         widget.isReturn
-            ? 'Target Warehouse is required.'
-            : 'Source Warehouse is required.',
+            ? l10n.salesInvoiceTargetWarehouseRequiredMessage
+            : l10n.salesInvoiceSourceWarehouseRequiredMessage,
       );
       return;
     }
 
     if (widget.isReturn && (_returnAgainstValue ?? '').trim().isEmpty) {
-      context.showAppError('Return Against invoice is required.');
+      context.showAppError(l10n.salesInvoiceReturnAgainstRequiredMessage);
       return;
     }
 
@@ -1463,15 +1477,17 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
 
     if (_isPos) {
       if (paymentMode.isEmpty) {
-        context.showAppError('Mode of Payment is required for POS invoices.');
+        context.showAppError(
+          l10n.salesInvoiceModeOfPaymentRequiredForPosMessage,
+        );
         return;
       }
       if ((!widget.isReturn && paymentAmount <= 0) ||
           (widget.isReturn && paymentAmount == 0)) {
         context.showAppError(
           widget.isReturn
-              ? 'Payment Amount must not be 0 for POS return invoices.'
-              : 'Payment Amount must be greater than 0 for POS invoices.',
+              ? l10n.salesInvoicePosReturnPaymentAmountNotZeroMessage
+              : l10n.salesInvoicePosPaymentAmountGreaterThanZeroMessage,
         );
         return;
       }
@@ -1499,7 +1515,9 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         setState(() {
           _submitting = false;
         });
-        context.showAppError(stockValidation.message ?? 'Insufficient stock.');
+        context.showAppError(
+          stockValidation.message ?? 'Insufficient stock.',
+        );
         return;
       }
     }
@@ -1546,19 +1564,19 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
     });
 
     if (failure != null) {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedSalesInvoiceFailure(failure));
       return;
     }
 
     _hasLocalChanges = false;
     context.showAppSuccess(
       widget.isEdit
-          ? 'Sales invoice saved as draft.'
+          ? l10n.salesInvoiceSavedDraftMessage
           : widget.isAmend
-          ? 'Amended sales invoice created and saved as draft.'
+          ? l10n.salesInvoiceAmendedSavedDraftMessage
           : widget.isReturn
-          ? 'Return sales invoice created and saved as draft.'
-          : 'Sales invoice created and saved as draft.',
+          ? l10n.salesInvoiceReturnSavedDraftMessage
+          : l10n.salesInvoiceCreatedSavedDraftMessage,
     );
     context.pop(true);
   }
@@ -1567,6 +1585,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
   Widget build(BuildContext context) {
     final session = ref.watch(authControllerProvider).session;
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool isBusy = _loading || _submitting;
     final bool baseCanSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -1587,12 +1606,12 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
       children: <Widget>[
         AppFormHeader(
           title: widget.isEdit
-              ? 'Edit Sales Invoice'
+              ? l10n.salesInvoiceEditTitle
               : widget.isAmend
-              ? 'Amend Sales Invoice'
+              ? l10n.salesInvoiceAmendTitle
               : widget.isReturn
-              ? 'Return Sales Invoice'
-              : 'Create Sales Invoice',
+              ? l10n.salesInvoiceReturnTitle
+              : l10n.salesInvoiceCreateTitle,
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -1641,26 +1660,26 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                   ),
                                   child: Text(
                                     isReadOnlyNonDraftEdit
-                                        ? 'Only draft sales invoices can be edited. Cancelled invoices must be amended to continue.'
+                                        ? l10n.salesInvoiceOnlyDraftEditableMessage
                                         : widget.isEdit
-                                        ? 'You have read-only permission for Sales Invoice.'
+                                        ? l10n.salesInvoiceReadOnlyPermissionMessage
                                         : widget.isAmend
-                                        ? 'You do not have permission to amend sales invoices.'
+                                        ? l10n.salesInvoiceNoAmendPermissionMessage
                                         : widget.isReturn &&
                                               !_returnSourceEligible
-                                        ? 'Return is not allowed for this Sales Invoice because a credit note has already been issued.'
+                                        ? l10n.salesInvoiceReturnNotAllowedCreditNoteIssuedMessage
                                         : widget.isReturn
-                                        ? 'You do not have permission to create return sales invoices.'
-                                        : 'You do not have permission to create sales invoices.',
+                                        ? l10n.salesInvoiceNoReturnPermissionMessage
+                                        : l10n.salesInvoiceNoCreatePermissionMessage,
                                   ),
                                 ),
                               if (widget.isReturn &&
                                   (_returnAgainstValue ?? '').trim().isNotEmpty)
                                 ...<Widget>[
-                                  const AppSectionTitle(
-                                    title: 'Return Details',
+                                  AppSectionTitle(
+                                    title: l10n.returnDetailsLabel,
                                   ),
-                                  const _FieldLabel(label: 'Series'),
+                                  _FieldLabel(label: l10n.seriesLabel),
                                   AppHoverClearTextFormField(
                                     initialValue: _returnAgainstValue,
                                     readOnly: true,
@@ -1668,11 +1687,11 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                   ),
                                   const SizedBox(height: 14),
                                 ],
-                              const AppSectionTitle(title: 'Invoice Information'),
-                              const _FieldLabel(label: 'Customer *'),
+                              AppSectionTitle(title: l10n.invoiceInformationLabel),
+                              _FieldLabel(label: '${l10n.customerLabel} *'),
                               AppSearchableValueField(
                                 value: _selectedCustomer,
-                                hintText: 'Search customer name',
+                                hintText: l10n.searchCustomerNameHint,
                                 entries: _customerOptions
                                     .map(
                                       (SalesInvoiceCustomerOption option) =>
@@ -1684,7 +1703,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                     .toList(growable: false),
                                 validator: (String? value) {
                                   if (value == null || value.trim().isEmpty) {
-                                    return 'Customer is required';
+                                    return l10n.customerRequiredMessage;
                                   }
                                   return null;
                                 },
@@ -1701,7 +1720,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                 search: _searchSalesCustomerEntries,
                               ),
                               const SizedBox(height: 14),
-                              const _FieldLabel(label: 'Posting Date *'),
+                              _FieldLabel(label: '${l10n.postingDateLabel} *'),
                               AppHoverClearTextFormField(
                                 controller: _postingDateController,
                                 readOnly: true,
@@ -1716,21 +1735,21 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                 ),
                                 validator: (String? value) {
                                   if (value == null || value.trim().isEmpty) {
-                                    return 'Posting date is required';
+                                    return l10n.dateRequiredMessage;
                                   }
                                   return null;
                                 },
                               ),
                               const SizedBox(height: 14),
-                              const _FieldLabel(label: 'Currency *'),
+                              _FieldLabel(label: '${l10n.currencyLabel} *'),
                               if (availableCurrencyOptions.isNotEmpty)
                                 AppSearchableMenuField(
                                   controller: _currencyController,
-                                  hintText: 'Search currency',
+                                  hintText: l10n.searchCurrencyHint,
                                   options: availableCurrencyOptions,
                                   validator: (String? value) {
                                     if (value == null || value.trim().isEmpty) {
-                                      return 'Currency is required';
+                                      return l10n.pleaseSelect(l10n.currencyLabel);
                                     }
                                     return null;
                                   },
@@ -1749,26 +1768,26 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                               else
                                 AppHoverClearTextFormField(
                                   controller: _currencyController,
-                                  decoration: const InputDecoration(
-                                    hintText: 'Currency',
+                                  decoration: InputDecoration(
+                                    hintText: l10n.currencyLabel,
                                   ),
                                   validator: (String? value) {
                                     if (value == null || value.trim().isEmpty) {
-                                      return 'Currency is required';
+                                      return l10n.pleaseSelect(l10n.currencyLabel);
                                     }
                                     return null;
                                   },
                                 ),
                               const SizedBox(height: 14),
-                              const _FieldLabel(label: 'Price List *'),
+                              _FieldLabel(label: '${l10n.priceListLabel} *'),
                               if (_priceListOptions.isNotEmpty)
                                 AppSearchableMenuField(
                                   controller: _priceListController,
-                                  hintText: 'Search price list',
+                                  hintText: l10n.searchPriceListHint,
                                   options: _priceListOptions,
                                   validator: (String? value) {
                                     if (value == null || value.trim().isEmpty) {
-                                      return 'Price List is required';
+                                      return l10n.priceListRequiredMessage;
                                     }
                                     return null;
                                   },
@@ -1790,8 +1809,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                               else
                                 AppHoverClearTextFormField(
                                   controller: _priceListController,
-                                  decoration: const InputDecoration(
-                                    hintText: 'Price List',
+                                  decoration: InputDecoration(
+                                    hintText: l10n.priceListLabel,
                                   ),
                                   onChanged: (_) {
                                     setState(() {
@@ -1809,7 +1828,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                   },
                                   validator: (String? value) {
                                     if (value == null || value.trim().isEmpty) {
-                                      return 'Price List is required';
+                                      return l10n.priceListRequiredMessage;
                                     }
                                     return null;
                                   },
@@ -1817,15 +1836,15 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                               const SizedBox(height: 14),
                               _FieldLabel(
                                 label: widget.isReturn
-                                    ? 'Target Warehouse'
-                                    : 'Source Warehouse',
+                                    ? l10n.targetWarehouseLabel
+                                    : l10n.sourceWarehouseLabel,
                               ),
                               if (_warehouseOptions.isNotEmpty)
                                 AppSearchableMenuField(
                                   controller: _sourceWarehouseController,
                                   hintText: widget.isReturn
-                                      ? 'Search target warehouse'
-                                      : 'Search source warehouse',
+                                      ? l10n.searchTargetWarehouseHint
+                                      : l10n.searchSourceWarehouseHint,
                                   options: _warehouseOptions,
                                   onSelected: (String? value) {
                                     setState(() {
@@ -1842,8 +1861,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                   controller: _sourceWarehouseController,
                                   decoration: InputDecoration(
                                     hintText: widget.isReturn
-                                        ? 'Target Warehouse'
-                                        : 'Source Warehouse',
+                                        ? l10n.targetWarehouseLabel
+                                        : l10n.sourceWarehouseLabel,
                                   ),
                                   onChanged: (_) {
                                     unawaited(_refreshAllLineBatchOptions());
@@ -1858,7 +1877,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                 ) {
                                   final bool compact = constraints.maxWidth < 420;
                                   final Widget title = Text(
-                                    'Items',
+                                    l10n.itemsLabel,
                                     style: theme.textTheme.titleLarge?.copyWith(
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -1866,7 +1885,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                   final Widget action = OutlinedButton.icon(
                                     onPressed: isBusy ? null : _addItemLine,
                                     icon: const Icon(Icons.add_rounded),
-                                    label: const Text('Add Line'),
+                                    label: Text(l10n.addLineLabel),
                                   );
                                   if (compact) {
                                     return Column(
@@ -1891,8 +1910,8 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                               const SizedBox(height: 12),
                               ..._buildSalesInvoiceItemLines(this, isBusy),
                               const SizedBox(height: 20),
-                              const AppSectionTitle(title: 'Payment & Summary'),
-                              const _FieldLabel(label: 'Grand Total'),
+                              AppSectionTitle(title: l10n.paymentSummaryLabel),
+                              _FieldLabel(label: l10n.grandTotalLabel),
                               AppHoverClearTextFormField(
                                 key: ValueKey<String>(
                                   'grand-total-$displayGrandTotal',
@@ -1903,7 +1922,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                               ),
                               const SizedBox(height: 14),
                               _InlineCheckboxField(
-                                label: 'Collect Payment Now',
+                                label: l10n.collectPaymentNowLabel,
                                 value: _isPos,
                                 onChanged: isBusy
                                     ? null
@@ -1931,7 +1950,9 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                               ),
                               if (_isPos) ...<Widget>[
                                 const SizedBox(height: 14),
-                                const _FieldLabel(label: 'Mode of Payment *'),
+                                _FieldLabel(
+                                  label: '${l10n.modeOfPaymentLabel} *',
+                                ),
                                 const SizedBox(height: 8),
                                 Builder(
                                   builder: (BuildContext context) {
@@ -1941,7 +1962,7 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
                                         _normalizedModeOfPayment();
                                     if (paymentModeChoices.isEmpty) {
                                       return Text(
-                                        'No payment modes available.',
+                                        l10n.noPaymentMethodsAvailableLabel,
                                         style:
                                             theme.textTheme.bodyMedium
                                                 ?.copyWith(

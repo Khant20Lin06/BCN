@@ -8,6 +8,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/realtime/frappe_realtime_service.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/expense_entry_entity.dart';
@@ -73,6 +74,7 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ExpenseEntriesState state = ref.watch(expenseEntriesControllerProvider);
     final ExpenseEntriesController controller = ref.read(
       expenseEntriesControllerProvider.notifier,
@@ -120,9 +122,9 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Expense Entries',
+                  l10n.expenseEntriesLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -130,7 +132,7 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
                 FilledButton.icon(
                   onPressed: _openCreate,
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -142,7 +144,7 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
             onChanged: (String value) {
               controller.onSearchChanged(value);
             },
-            hintText: 'Search by ID or entry date...',
+            hintText: l10n.searchExpenseEntriesHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -173,13 +175,14 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
     final ExpenseEntriesController controller = ref.read(
       expenseEntriesControllerProvider.notifier,
     );
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     if (!canRead) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Text(
-            'You do not have permission to view expense entries.',
+            l10n.noPermissionExpenseEntriesViewMessage,
             textAlign: TextAlign.center,
           ),
         ),
@@ -194,18 +197,20 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
     if (state.status == ExpenseEntriesStatus.error &&
         state.visibleItems.isEmpty) {
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load expense entries.',
+        message: state.errorMessage ?? l10n.failedToLoadExpenseEntriesMessage,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load expense entries.'),
+                Text(
+                  state.errorMessage ?? l10n.failedToLoadExpenseEntriesMessage,
+                ),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadEntries,
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -216,8 +221,8 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
 
     if (state.visibleItems.isEmpty) {
       final String message = state.search.trim().isNotEmpty
-          ? 'No expense entries match the current search.'
-          : 'No expense entries found.';
+          ? l10n.noExpenseEntriesMatchSearchMessage
+          : l10n.noExpenseEntriesFoundMessage;
       return RefreshIndicator(
         onRefresh: controller.loadEntries,
         child: ListView(
@@ -357,6 +362,7 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
   }
 
   Future<void> _confirmSubmit(ExpenseEntryEntity item) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!item.isDraft) {
       return;
     }
@@ -365,16 +371,16 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Submit Expense Entry'),
-          content: Text('Submit ${item.id}?'),
+          title: Text('${l10n.submitLabel} ${l10n.expenseEntryLabel}'),
+          content: Text('${l10n.submitLabel} ${item.id}?'),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Keep Draft'),
+              child: Text(l10n.keepDraftLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Submit'),
+              child: Text(l10n.submitLabel),
             ),
           ],
         );
@@ -393,27 +399,28 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Expense entry submitted.');
+      context.showAppSuccess(l10n.expenseEntrySubmittedMessage);
     } else {
       context.showAppFailure(failure);
     }
   }
 
   Future<void> _confirmCancel(ExpenseEntryEntity item) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Cancel Expense Entry'),
-          content: Text('Cancel ${item.id}?'),
+          title: Text(l10n.cancelEntryLabel),
+          content: Text('${l10n.cancelEntryLabel} ${item.id}?'),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Keep Submitted'),
+              child: Text(l10n.keepSubmittedLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Cancel Entry'),
+              child: Text(l10n.cancelEntryLabel),
             ),
           ],
         );
@@ -432,18 +439,17 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess(
-        'Expense entry cancelled. You can delete it now.',
-      );
+      context.showAppSuccess(l10n.expenseEntryCancelledMessage);
     } else {
       context.showAppFailure(failure);
     }
   }
 
   Future<void> _confirmDelete(ExpenseEntryEntity item) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!item.canDeleteDirectly) {
       context.showAppError(
-        'Submitted expense entries must be cancelled before deletion.',
+        l10n.submittedExpenseEntriesMustBeCancelledBeforeDeletionMessage,
       );
       return;
     }
@@ -452,16 +458,16 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Expense Entry'),
-          content: Text('Delete ${item.id}?'),
+          title: Text(l10n.deleteTitle(l10n.expenseEntryLabel)),
+          content: Text(l10n.deleteConfirmationMessage(item.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -480,7 +486,7 @@ class _ExpenseEntriesPageState extends ConsumerState<ExpenseEntriesPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Expense entry deleted.');
+      context.showAppSuccess(l10n.expenseEntryDeletedMessage);
     } else {
       context.showAppFailure(failure);
     }
@@ -492,6 +498,7 @@ class _ExpenseEntryTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -507,9 +514,12 @@ class _ExpenseEntryTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 5, child: Text('ID', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Status', style: headerStyle)),
-          Expanded(flex: 3, child: Text('Entry Date', style: headerStyle)),
+          Expanded(flex: 5, child: Text(l10n.idLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.statusLabel, style: headerStyle)),
+          Expanded(
+            flex: 3,
+            child: Text(l10n.entryDateLabel, style: headerStyle),
+          ),
           const SizedBox(width: 36),
         ],
       ),
@@ -655,30 +665,31 @@ class _ExpenseEntryActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
       entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
+        PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)),
       );
     }
     if (canWrite) {
       entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+        PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)),
       );
     }
     if (canSubmit) {
       entries.add(
-        const PopupMenuItem<String>(value: 'submit', child: Text('Submit')),
+        PopupMenuItem<String>(value: 'submit', child: Text(l10n.submitLabel)),
       );
     }
     if (canCancel) {
       entries.add(
-        const PopupMenuItem<String>(value: 'cancel', child: Text('Cancel')),
+        PopupMenuItem<String>(value: 'cancel', child: Text(l10n.cancelLabel)),
       );
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 
@@ -690,6 +701,7 @@ class _ExpenseEntryActionButton extends StatelessWidget {
       padding: EdgeInsets.zero,
       onSelected: onAction,
       itemBuilder: (BuildContext context) => entries,
+      tooltip: l10n.actionsLabel,
       icon: Icon(
         Icons.more_vert_rounded,
         color: Theme.of(context).colorScheme.onSurfaceVariant,

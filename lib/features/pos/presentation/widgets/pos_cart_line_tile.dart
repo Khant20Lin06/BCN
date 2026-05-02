@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../items/domain/entities/item_entity.dart';
 import '../../domain/entities/pos_cart_models.dart';
 
@@ -22,6 +23,7 @@ class PosCartLineTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ItemEntity item = entry.item;
     final String imageUrl = _resolveImageUrl(item.image);
     final String priceText = NumberDisplay.amount(entry.price);
@@ -31,10 +33,13 @@ class PosCartLineTile extends StatelessWidget {
       AppDateFormat.parseFlexibleDate(entry.expiryDate),
     );
     final List<String> meta = <String>[
-      if (entry.uom.trim().isNotEmpty) 'UOM ${entry.uom.trim()}',
-      if (entry.batchNo.trim().isNotEmpty) 'Batch ${entry.batchNo.trim()}',
-      if (entry.serialNo.trim().isNotEmpty) 'Serial ${entry.serialNo.trim()}',
-      if (expiryDisplay.isNotEmpty) 'Expiry $expiryDisplay',
+      if (entry.uom.trim().isNotEmpty) '${l10n.uomLabel} ${entry.uom.trim()}',
+      if (entry.batchNo.trim().isNotEmpty)
+        '${l10n.batchLabel} ${entry.batchNo.trim()}',
+      if (entry.serialNo.trim().isNotEmpty)
+        '${l10n.serialLabel} ${entry.serialNo.trim()}',
+      if (expiryDisplay.isNotEmpty)
+        '${l10n.expiryDateLabel} $expiryDisplay',
     ];
 
     String money(String value) =>
@@ -95,14 +100,14 @@ class PosCartLineTile extends StatelessWidget {
                 ],
                 const SizedBox(height: 3),
                 Text(
-                  'Unit Price: ${money(priceText)}',
+                  '${l10n.unitPriceLabel}: ${money(priceText)}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Subtotal: ${money(subtotalText)}',
+                  '${l10n.subtotalLabel}: ${money(subtotalText)}',
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w800,

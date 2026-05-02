@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/brand_entity.dart';
@@ -37,6 +38,7 @@ class _BrandListPageState extends ConsumerState<BrandListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final BrandsState state = ref.watch(brandsControllerProvider);
     final BrandsController controller = ref.read(
       brandsControllerProvider.notifier,
@@ -74,9 +76,9 @@ class _BrandListPageState extends ConsumerState<BrandListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Brands',
+                  l10n.brandsLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -84,7 +86,7 @@ class _BrandListPageState extends ConsumerState<BrandListPage> {
                 FilledButton.icon(
                   onPressed: () => context.push('/brands/new'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -94,7 +96,7 @@ class _BrandListPageState extends ConsumerState<BrandListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
-            hintText: 'Search by brand name or description...',
+            hintText: l10n.searchBrandsHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -127,19 +129,21 @@ class _BrandListPageState extends ConsumerState<BrandListPage> {
     }
 
     if (state.status == BrandsStatus.error && state.brands.isEmpty) {
+      final String message =
+          state.errorMessage ?? AppLocalizations.of(context)!.failedToLoadBrandsMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load brands',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load brands'),
+                Text(message),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: controller.loadBrands,
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context)!.retryLabel),
                 ),
               ],
             ),
@@ -150,8 +154,8 @@ class _BrandListPageState extends ConsumerState<BrandListPage> {
 
     if (state.brands.isEmpty) {
       final String message = state.hasActiveFilters
-          ? 'No brands match the current search.'
-          : 'No brands found. Tap Add to create your first brand.';
+          ? AppLocalizations.of(context)!.noBrandsMatchSearchMessage
+          : AppLocalizations.of(context)!.noBrandsFoundMessage;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -247,20 +251,21 @@ class _BrandListPageState extends ConsumerState<BrandListPage> {
   }
 
   Future<void> _confirmDelete(BuildContext context, BrandEntity brand) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Brand'),
-          content: Text('Delete ${brand.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.brandLabel)),
+          content: Text(l10n.deleteConfirmationMessage(brand.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -279,7 +284,7 @@ class _BrandListPageState extends ConsumerState<BrandListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Brand deleted.');
+      context.showAppSuccess(l10n.deletedSuccessfullyMessage(l10n.brandLabel));
     } else {
       context.showAppFailure(failure);
     }
@@ -291,6 +296,7 @@ class _BrandTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -306,8 +312,8 @@ class _BrandTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 4, child: Text('Brand', style: headerStyle)),
-          Expanded(flex: 5, child: Text('Description', style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.brandLabel, style: headerStyle)),
+          Expanded(flex: 5, child: Text(l10n.descriptionLabel, style: headerStyle)),
           const SizedBox(width: 32),
         ],
       ),
@@ -334,6 +340,7 @@ class _BrandListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle titleStyle = theme.textTheme.titleSmall!.copyWith(
       fontWeight: FontWeight.w800,
@@ -369,7 +376,7 @@ class _BrandListRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     brand.id.trim() == brand.displayName.trim()
-                        ? 'Brand'
+                        ? l10n.brandLabel
                         : brand.id.trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -420,20 +427,17 @@ class _BrandActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)));
     }
     if (canWrite) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)));
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 

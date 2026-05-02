@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_localizations.dart';
+
 enum SalesInvoicePrintOption {
   printA4Pdf,
   sharePdf,
@@ -19,6 +21,7 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
     isScrollControlled: true,
     showDragHandle: true,
     builder: (BuildContext context) {
+      final AppLocalizations l10n = AppLocalizations.of(context)!;
       return SafeArea(
         child: SingleChildScrollView(
           child: Column(
@@ -26,18 +29,16 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
             children: <Widget>[
               ListTile(
                 leading: const Icon(Icons.picture_as_pdf_outlined),
-                title: const Text('Print A4 / PDF'),
-                subtitle: const Text(
-                  'Use a server PDF with the system print dialog.',
-                ),
+                title: Text(l10n.printA4PdfLabel),
+                subtitle: Text(l10n.printA4PdfDescription),
                 onTap: () => Navigator.of(
                   context,
                 ).pop(SalesInvoicePrintOption.printA4Pdf),
               ),
               ListTile(
                 leading: const Icon(Icons.share_outlined),
-                title: const Text('Share PDF'),
-                subtitle: const Text('Share the server PDF with another app.'),
+                title: Text(l10n.sharePdfLabel),
+                subtitle: Text(l10n.sharePdfDescription),
                 onTap: () =>
                     Navigator.of(context).pop(SalesInvoicePrintOption.sharePdf),
               ),
@@ -45,11 +46,11 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
                 leading: const Icon(Icons.receipt_long_outlined),
                 title: Text(
                   hasSavedThermalPrinter
-                      ? 'Print Receipt (Saved Printer)'
-                      : 'Print Receipt',
+                      ? l10n.salesInvoicePrintReceiptSavedPrinterLabel
+                      : l10n.salesInvoicePrintReceiptLabel,
                 ),
-                subtitle: const Text(
-                  'Use the saved Bluetooth printer, then choose a server print format for the receipt.',
+                subtitle: Text(
+                  l10n.salesInvoicePrintThermalReceiptDescription,
                 ),
                 onTap: () => Navigator.of(
                   context,
@@ -57,10 +58,8 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
               ),
               ListTile(
                 leading: const Icon(Icons.bluetooth_searching_outlined),
-                title: const Text('Choose Thermal Printer'),
-                subtitle: const Text(
-                  'Pick or change the Bluetooth receipt printer and paper size.',
-                ),
+                title: Text(l10n.chooseThermalPrinterTitle),
+                subtitle: Text(l10n.chooseThermalPrinterDescription),
                 onTap: () => Navigator.of(
                   context,
                 ).pop(SalesInvoicePrintOption.chooseThermalPrinter),
@@ -69,22 +68,18 @@ Future<SalesInvoicePrintOption?> showSalesInvoicePrintOptionsSheet(
                 leading: const Icon(Icons.usb_rounded),
                 title: Text(
                   hasSavedUsbPrinter
-                      ? 'Print USB Receipt (Saved Printer)'
-                      : 'Print USB Receipt',
+                      ? l10n.salesInvoicePrintUsbReceiptSavedPrinterLabel
+                      : l10n.salesInvoicePrintUsbReceiptLabel,
                 ),
-                subtitle: const Text(
-                  'Use the saved USB printer, then choose a server print format for the receipt.',
-                ),
+                subtitle: Text(l10n.salesInvoicePrintUsbReceiptDescription),
                 onTap: () => Navigator.of(
                   context,
                 ).pop(SalesInvoicePrintOption.usbReceipt),
               ),
               ListTile(
                 leading: const Icon(Icons.usb_outlined),
-                title: const Text('Choose USB Printer'),
-                subtitle: const Text(
-                  'Pick or change the connected USB printer and paper size.',
-                ),
+                title: Text(l10n.chooseUsbPrinterTitle),
+                subtitle: Text(l10n.chooseUsbPrinterDescription),
                 onTap: () => Navigator.of(
                   context,
                 ).pop(SalesInvoicePrintOption.chooseUsbPrinter),

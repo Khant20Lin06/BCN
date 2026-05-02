@@ -97,6 +97,7 @@ void main() {
         expect(labels.first, 'Items');
         expect(labels, contains('Batches'));
         expect(labels, contains('POS'));
+        expect(labels, contains('Sale Order'));
         expect(labels, contains('Theme Studio'));
         expect(labels, contains('Available Batch Report'));
         expect(labels, contains('BCN Payment Ledger'));

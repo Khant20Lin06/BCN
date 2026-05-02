@@ -1,5 +1,1363 @@
-﻿{
+{
   "@@locale": "en",
-  "appTitle": "ERP Item Mobile"
+  "appTitle": "ERP Item Mobile",
+  "languageLabel": "Language",
+  "languageEnglishShort": "Eng",
+  "languageMyanmarShort": "MM",
+  "languageEnglishName": "English",
+  "languageMyanmarName": "Myanmar",
+  "saveLabel": "Save",
+  "retryLabel": "Retry",
+  "clearLabel": "Clear",
+  "cancelLabel": "Cancel",
+  "applyLabel": "Apply",
+  "addLabel": "Add",
+  "deleteLabel": "Delete",
+  "submitLabel": "Submit",
+  "yesLabel": "Yes",
+  "noLabel": "No",
+  "companyLabel": "Company",
+  "filterLabel": "Filter",
+  "viewsLabel": "Views",
+  "dateLabel": "Date",
+  "fromDateLabel": "From Date",
+  "toDateLabel": "To Date",
+  "itemLabel": "Item",
+  "itemNameLabel": "Item Name",
+  "itemGroupLabel": "Item Group",
+  "brandLabel": "Brand",
+  "batchLabel": "Batch",
+  "serialLabel": "Serial",
+  "uomLabel": "UOM",
+  "unitLabel": "Unit",
+  "warehouseLabel": "Warehouse",
+  "territoryLabel": "Territory",
+  "profileLabel": "Profile",
+  "supplierLabel": "Supplier",
+  "buyingLabel": "Buying",
+  "purchaseLabel": "Purchase",
+  "modeOfPaymentLabel": "Mode of Payment",
+  "accountLabel": "Account",
+  "paidFromLabel": "Paid From",
+  "paidToLabel": "Paid To",
+  "paymentTypeLabel": "Payment Type",
+  "cashBankAccountLabel": "Cash/Bank Account",
+  "isPaidLabel": "Is Paid",
+  "isReturnDebitNoteLabel": "Is Return (Debit Note)",
+  "salesLabel": "Sales",
+  "salesInvoiceLabel": "Sales Invoice",
+  "customerLabel": "Customer",
+  "sellingLabel": "Selling",
+  "itemPriceLabel": "Item Price",
+  "stockBalanceLabel": "Stock Balance",
+  "stockBalancesLabel": "Stock Balances",
+  "expenseTypeLabel": "Expenses Type",
+  "expenseLabel": "Expense",
+  "expenseEntryLabel": "Expense Entry",
+  "expenseEntriesLabel": "Expense Entries",
+  "expenseTypesLabel": "Expense Types",
+  "purchaseInvoiceLabel": "Purchase Invoice",
+  "purchaseInvoicesLabel": "Purchase Invoices",
+  "printerSettingLabel": "Printer Setting",
+  "themeLabel": "Theme",
+  "reportsLabel": "Reports",
+  "statusLabel": "Status",
+  "amountLabel": "Amount",
+  "qtyLabel": "Qty",
+  "priceLabel": "Price",
+  "priceListLabel": "Price List",
+  "actualQtyLabel": "Actual Qty",
+  "valuationRateLabel": "Valuation Rate",
+  "totalLabel": "Total",
+  "subtotalLabel": "Subtotal",
+  "unitPriceLabel": "Unit Price",
+  "emailLabel": "Email",
+  "phoneNumberLabel": "Phone Number",
+  "cartLabel": "Cart",
+  "infoLabel": "Info",
+  "sortLabel": "Sort",
+  "dismissLabel": "Dismiss",
+  "listViewLabel": "List View",
+  "cardViewLabel": "Card View",
+  "loadingCustomersLabel": "Loading customers...",
+  "loadingWarehousesLabel": "Loading warehouses...",
+  "loadingPriceListsLabel": "Loading price lists...",
+  "updatingCustomerDetailsLabel": "Updating customer details...",
+  "updatingEmailLabel": "Updating email...",
+  "updatingPhoneNumberLabel": "Updating phone number...",
+  "searchCustomerNameHint": "Search customer name",
+  "searchWarehouseHint": "Search warehouse",
+  "searchPriceListHint": "Search price list",
+  "enterPriceListHint": "Enter price list",
+  "enterEmailAddressHint": "Enter email address",
+  "enterPhoneNumberHint": "Enter phone number",
+  "customerRequiredMessage": "Customer is required.",
+  "customerInfoNotSetYetMessage": "Customer info is not set yet.",
+  "warehouseRequiredMessage": "Warehouse is required.",
+  "priceListRequiredMessage": "Price List is required.",
+  "dateRequiredMessage": "Date is required.",
+  "enterPriceMessage": "Enter price.",
+  "serialRequiredMessage": "Serial is required.",
+  "batchRequiredMessage": "Batch is required.",
+  "enterQtyMessage": "Enter qty.",
+  "validEmailAddressMessage": "Enter a valid email address.",
+  "validExpiryDateMessage": "Enter a valid expiry date.",
+  "loadingUomLabel": "Loading UOM...",
+  "selectUomLabel": "Select UOM",
+  "batchNoLabel": "Batch No",
+  "serialNoLabel": "Serial No",
+  "noUomAvailableLabel": "No UOM available",
+  "loadingValidBatchesLabel": "Loading valid batches...",
+  "chooseBatchNumberHint": "Choose batch number",
+  "enterBatchNumberHint": "Enter batch number",
+  "autoFilledFromAvailableBatchHint": "Auto-filled from available batch",
+  "requiredForThisItemLabel": "Required for this item",
+  "expiryDateLabel": "Expiry Date",
+  "autoFilledFromBatchHint": "Auto-filled from batch",
+  "reportsSearchHint": "Search by Code, Name, Brand...",
+  "itemWiseSalesSummaryLabel": "Item-wise Sales Summary",
+  "stockBalanceWithPricesLabel": "Stock Balance with Prices",
+  "salesTotalByCustomerWithInvoiceLabel": "Sales Total by Customer with Invoice",
+  "paymentLedgerLabel": "Payment Ledger",
+  "salesSummaryLabel": "Sales Summary",
+  "itemWiseSalesAnalysisLabel": "Item-wise Sales Analysis",
+  "batchWiseStockBalanceReportLabel": "Batch-wise Stock Balance Report",
+  "reportDescriptionAvailableBatch": "Inspect available batches by warehouse and item code with current stock context.",
+  "reportDescriptionPaymentLedger": "Review payment ledger movements with summary balances for the selected period.",
+  "reportDescriptionSalesAnalysisByQty": "Review item-wise sales quantities for a date range and company.",
+  "reportDescriptionSalesSummaryByItem": "Review item-wise sales totals for a date range and company.",
+  "reportDescriptionSalesSummaryV2": "Review sales summary totals in a list table for a date range and company.",
+  "reportDescriptionStockBalanceWithPrices": "View current stock balances alongside valuation and price context.",
+  "reportDescriptionSalesTotalByCustomerWithInvoice": "Summarize sales by customer with linked invoice totals for the chosen period.",
+  "themeStudioDescriptionLabel": "Adjust application colors and preview the BCN theme palette.",
+  "goToWebsiteLabel": "Go to Website",
+  "logoutLabel": "Logout",
+  "excelLabel": "Excel",
+  "pdfLabel": "PDF",
+  "refreshLabel": "Refresh",
+  "exportOptionsLabel": "Export options",
+  "reportExcelExportedSuccessfullyMessage": "Excel exported successfully.",
+  "@reportExcelExportedToMessage": {
+    "placeholders": {
+      "filePath": {}
+    }
+  },
+  "reportExcelExportedToMessage": "Excel exported to {filePath}.",
+  "unableToExportReportToExcelMessage": "Unable to export this report to Excel.",
+  "reportPdfExportedSuccessfullyMessage": "PDF exported successfully.",
+  "@reportPdfExportedToMessage": {
+    "placeholders": {
+      "filePath": {}
+    }
+  },
+  "reportPdfExportedToMessage": "PDF exported to {filePath}.",
+  "unableToExportReportToPdfMessage": "Unable to export this report to PDF.",
+  "searchDefaultHintLabel": "Search by Code, Name, Brand...",
+  "noOptionsAvailableLabel": "No options available.",
+  "requiredFilterLabel": "required filter",
+  "noReportDataAvailableYetLabel": "No report data available yet.",
+  "noDataFoundLabel": "No data found.",
+  "noRowsMatchSearchLabel": "No rows match your search.",
+  "unableToLoadThisScreenLabel": "Unable to load this screen",
+  "unableToLoadReportLabel": "Unable to load report",
+  "unableToLoadReportMessage": "Unable to load the report from the server. Please try again.",
+  "serverUrlNotConfiguredMessage": "Server URL is not configured.",
+  "unableToOpenInBrowserMessage": "Unable to open in browser.",
+  "posUserInformationTitle": "User Information",
+  "posSaveInformationLabel": "Save Information",
+  "posCheckoutTitle": "Check Out",
+  "posReturnInformationTitle": "Return Information",
+  "posProcessToPaymentLabel": "Proceed to Payment",
+  "posProcessReturnLabel": "Process Return",
+  "posAddToCartTitle": "Add To Cart",
+  "posAddToCartConfirmLabel": "Add To Cart",
+  "posBatchAutofillNeedsWarehouseHint": "Batch auto-fill needs a warehouse. Choose one in User Information or configure a default POS Profile warehouse.",
+  "posPriceAutofillNeedsPriceListHint": "Price auto-fill needs a POS Profile selling price list.",
+  "posDecreaseQuantityTooltip": "Decrease quantity",
+  "posIncreaseQuantityTooltip": "Increase quantity",
+  "posSearchItemsHint": "Search POS items by code, name, barcode...",
+  "posFailedToLoadItemsMessage": "Failed to load POS items.",
+  "posUnableToLoadItemsLabel": "Unable to load POS items",
+  "posRefreshingItemsLabel": "Refreshing POS items...",
+  "posNoItemsFoundLabel": "No POS items found.",
+  "posUpdatingItemsLabel": "Updating POS items...",
+  "posItemsUpdatedTapToRefreshLabel": "POS items updated. Tap to refresh.",
+  "posReturnModeLabel": "Return Mode",
+  "posReturnCartTitle": "Return Cart",
+  "posReturnCartEmptyMessage": "Return cart is empty. Go back to Sales Invoice and start the return again.",
+  "posCartEmptyMessage": "Cart is empty. Add items from POS.",
+  "posOpenReturnCartLabel": "Open Return Cart",
+  "posReturnModeOnlyAllowsItemsMessage": "Return mode only allows items from the selected Sales Invoice. Review the return cart to adjust quantities.",
+  "posUnableToLoadSalesInvoiceForReturnMessage": "Unable to load sales invoice for return.",
+  "posReturnNotAllowedCreditNoteIssuedMessage": "Return is not allowed for this Sales Invoice because a credit note has already been issued.",
+  "posNoReturnableItemsMessage": "This Sales Invoice has no returnable items.",
+  "posLoadingReturnCartLabel": "Loading return cart...",
+  "posDraftInvoiceWaitingSubmitMessage": "Draft invoice is waiting to submit.",
+  "posRetrySubmitLabel": "Retry Submit",
+  "posCancelReturnLabel": "Cancel Return",
+  "posNoDraftInvoiceFoundToRetryMessage": "No draft invoice found to retry.",
+  "posSubmitFailedMessage": "Submit failed.",
+  "posInvoiceSubmitDidNotFinishMessage": "Invoice submit did not finish.",
+  "posRefundTotalLabel": "Refund Total",
+  "posPayMethodLabel": "Pay Method *",
+  "posRefundMethodLabel": "Refund Method *",
+  "loadingPaymentMethodsLabel": "Loading payment methods...",
+  "posConfirmPaymentLabel": "Confirm Payment",
+  "posConfirmReturnLabel": "Confirm Return",
+  "posCartEmptyAddItemsBeforeConfirmingPaymentMessage": "Cart is empty. Add items before confirming payment.",
+  "posSelectPayMethodBeforeConfirmingPaymentMessage": "Select a pay method before confirming payment.",
+  "posUnableToContinueCheckoutMessage": "Unable to continue checkout.",
+  "posCheckoutFailedMessage": "Checkout failed.",
+  "posSalesInvoiceCreatedDraftSubmitFailedMessage": "Sales invoice was created as draft, but submit failed.",
+  "saleOrderTitle": "Sale Order",
+  "saleOrderSearchItemsHint": "Search sale order items by code, name, brand...",
+  "saleOrderFailedToLoadItemsMessage": "Failed to load sale order items.",
+  "saleOrderUnableToLoadItemsLabel": "Unable to load sale order items",
+  "saleOrderRefreshingItemsLabel": "Refreshing sale order items...",
+  "saleOrderNoItemsFoundLabel": "No sale order items found.",
+  "saleOrderInfoTitle": "Sale Order Info",
+  "saleOrderSaveInfoLabel": "Save Info",
+  "saleOrderCreateTitle": "Create Sale Order",
+  "saleOrderChooseFinishMessage": "Choose how you want to finish this order.",
+  "saleOrderCreateDraftLabel": "Create Draft",
+  "saleOrderCreateAndSubmitLabel": "Create & Submit",
+  "saleOrderCartEmptyMessage": "Cart is empty. Add items from Sale Order.",
+  "saleOrderAddAtLeastOneItemBeforeCreateMessage": "Add at least one item before creating Sale Order.",
+  "saleOrderDefaultPosProfileRequiredMessage": "Default POS Profile company and currency are required.",
+  "saleOrderCreateLabel": "Create Sale Order",
+  "saleOrderCartTitle": "Cart",
+  "saleOrderClearCartLabel": "Clear Cart",
+  "saleOrdersFailedToLoadMessage": "Failed to load sale orders.",
+  "saleOrdersEmptyMessage": "No sale orders found. Tap Add to create your first order.",
+  "saleOrderSubmitTitle": "Submit Sale Order",
+  "saleOrderCancelTitle": "Cancel Sale Order",
+  "saleOrderDeleteTitle": "Delete Sale Order",
+  "viewLabel": "View",
+  "editLabel": "Edit",
+  "returnLabel": "Return",
+  "paymentLabel": "Payment",
+  "printLabel": "Print",
+  "amendLabel": "Amend",
+  "draftLabel": "Draft",
+  "itemsLabel": "Items",
+  "commercialDetailsLabel": "Commercial Details",
+  "auditTrailLabel": "Audit Trail",
+  "invoiceInformationLabel": "Invoice Information",
+  "paymentSummaryLabel": "Payment & Summary",
+  "returnDetailsLabel": "Return Details",
+  "seriesLabel": "Series",
+  "nameLabel": "Name",
+  "currencyLabel": "Currency",
+  "dueDateLabel": "Due Date",
+  "sourceWarehouseLabel": "Source Warehouse",
+  "targetWarehouseLabel": "Target Warehouse",
+  "includePosPaymentLabel": "Include POS Payment",
+  "returnCreditNoteLabel": "Return (Credit Note)",
+  "returnAgainstLabel": "Return Against",
+  "paymentAmountLabel": "Payment Amount",
+  "outstandingAmountLabel": "Outstanding Amount",
+  "amendedFromLabel": "Amended From",
+  "creationLabel": "Creation",
+  "modifiedLabel": "Modified",
+  "grandTotalLabel": "Grand Total",
+  "entryDateLabel": "Entry Date",
+  "remarkLabel": "Remark",
+  "collectPaymentNowLabel": "Collect Payment Now",
+  "postingDateLabel": "Posting Date",
+  "searchCurrencyHint": "Search currency",
+  "searchItemHint": "Search item",
+  "searchSourceWarehouseHint": "Search source warehouse",
+  "searchTargetWarehouseHint": "Search target warehouse",
+  "searchCashBankAccountHint": "Search cash/bank account",
+  "removeLineTooltip": "Remove line",
+  "scanBarcodeTooltip": "Scan barcode",
+  "addLineLabel": "Add Line",
+  "selectItemFirstHint": "Select item first",
+  "autoFilledFromOriginalSalesInvoiceHint": "Auto-filled from original sales invoice",
+  "cashBankAccountRequiredMessage": "Cash/Bank Account is required.",
+  "loadingCashBankAccountsLabel": "Loading cash/bank accounts...",
+  "noPaymentMethodsAvailableLabel": "No payment methods available.",
+  "confirmPaymentLabel": "Confirm Payment",
+  "paymentDateLabel": "Payment Date",
+  "paidAmountLabel": "Paid Amount",
+  "outstandingLabel": "Outstanding",
+  "salesInvoiceDetailTitle": "Sales Invoice Detail",
+  "salesInvoiceEditTitle": "Edit Sales Invoice",
+  "salesInvoiceAmendTitle": "Amend Sales Invoice",
+  "salesInvoiceReturnTitle": "Return Sales Invoice",
+  "salesInvoiceCreateTitle": "Create Sales Invoice",
+  "salesInvoiceItemsSectionSubtitle": "Invoice lines shown with quantity and item price.",
+  "salesInvoiceCommercialDetailsSubtitle": "Core invoice information used for sales and settlement.",
+  "salesInvoiceAuditTrailSubtitle": "Creation and last modified timestamps from ERPNext.",
+  "salesInvoicePrintActionLabel": "Print Sales Invoice",
+  "salesInvoiceSubmitActionLabel": "Submit Sales Invoice",
+  "salesInvoiceCancelActionLabel": "Cancel Sales Invoice",
+  "salesInvoiceDeleteActionLabel": "Delete Sales Invoice",
+  "salesInvoiceCreateReturnActionLabel": "Create Return Invoice",
+  "salesInvoiceAmendActionLabel": "Amend Sales Invoice",
+  "salesInvoicesFailedToLoadMessage": "Failed to load sales invoices.",
+  "salesInvoicesEmptyMessage": "No sales invoices found. Tap Add to create your first invoice.",
+  "salesInvoiceDeleteRequiresCancelMessage": "Submitted sales invoices must be cancelled before deletion.",
+  "salesInvoiceDeletedSuccessfullyMessage": "Sales invoice deleted.",
+  "salesInvoiceSubmittedSuccessfullyMessage": "Sales invoice submitted.",
+  "salesInvoiceCancelledSuccessfullyMessage": "Sales invoice cancelled. You can amend or delete it now.",
+  "salesInvoiceSavedDraftMessage": "Sales invoice saved as draft.",
+  "salesInvoiceAmendedSavedDraftMessage": "Amended sales invoice created and saved as draft.",
+  "salesInvoiceReturnSavedDraftMessage": "Return sales invoice created and saved as draft.",
+  "salesInvoiceCreatedSavedDraftMessage": "Sales invoice created and saved as draft.",
+  "salesInvoiceOnlyDraftEditableMessage": "Only draft sales invoices can be edited. Cancelled invoices must be amended to continue.",
+  "salesInvoiceReadOnlyPermissionMessage": "You have read-only permission for Sales Invoice.",
+  "salesInvoiceNoAmendPermissionMessage": "You do not have permission to amend sales invoices.",
+  "salesInvoiceReturnNotAllowedCreditNoteIssuedMessage": "Return is not allowed for this Sales Invoice because a credit note has already been issued.",
+  "salesInvoiceNoReturnPermissionMessage": "You do not have permission to create return sales invoices.",
+  "salesInvoiceNoCreatePermissionMessage": "You do not have permission to create sales invoices.",
+  "salesInvoiceUnavailableForPaymentMessage": "This sales invoice is not available for payment.",
+  "salesInvoiceUnableToRecordPaymentMessage": "Unable to record payment.",
+  "salesInvoiceRequiredMessage": "Sales Invoice is required.",
+  "paymentDateRequiredMessage": "Payment date is required.",
+  "cashBankAccountRequiredMessage": "Cash/Bank Account is required.",
+  "paidAmountMustBeGreaterThanZeroMessage": "Paid amount must be greater than zero.",
+  "paymentEntryMissingDocumentNameMessage": "ERPNext created Payment Entry without returning a document name.",
+  "paymentEntryDidNotReachSubmittedMessage": "ERPNext created the Payment Entry but it did not reach Submitted status.",
+  "salesInvoicePaymentFallbackFailureMessage": "ERPNext could not record payment for this Sales Invoice. Please review the payment method, cash/bank account, and receivable setup.",
+  "salesInvoicePaymentRejectedMessage": "ERPNext rejected Sales Invoice. Please check currency, item price/rate, POS payment details, receivable account, and tax/company setup.",
+  "salesInvoiceDeleteConfirmationMessage": "Delete {invoiceId}?",
+  "@salesInvoiceDeleteConfirmationMessage": {
+    "placeholders": {
+      "invoiceId": {
+        "type": "String"
+      }
+    }
+  },
+  "salesInvoiceSubmitConfirmationMessage": "Submit {invoiceId}?",
+  "@salesInvoiceSubmitConfirmationMessage": {
+    "placeholders": {
+      "invoiceId": {
+        "type": "String"
+      }
+    }
+  },
+  "salesInvoiceCancelConfirmationMessage": "Cancel {invoiceId}?",
+  "@salesInvoiceCancelConfirmationMessage": {
+    "placeholders": {
+      "invoiceId": {
+        "type": "String"
+      }
+    }
+  },
+  "salesInvoiceNoItemFoundForBarcodeMessage": "No item found for barcode {code}.",
+  "@salesInvoiceNoItemFoundForBarcodeMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "salesInvoiceItemRequiredInLineMessage": "Item is required in line {lineNumber}.",
+  "@salesInvoiceItemRequiredInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceQtyNotZeroInLineMessage": "Qty must not be 0 in line {lineNumber}.",
+  "@salesInvoiceQtyNotZeroInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceQtyGreaterThanZeroInLineMessage": "Qty must be greater than 0 in line {lineNumber}.",
+  "@salesInvoiceQtyGreaterThanZeroInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceReturnQtyNegativeInLineMessage": "Return qty must be negative in line {lineNumber}.",
+  "@salesInvoiceReturnQtyNegativeInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceItemPriceValidInLineMessage": "Item Price must be valid in line {lineNumber}.",
+  "@salesInvoiceItemPriceValidInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceUomRequiredInLineMessage": "UOM is required in line {lineNumber}.",
+  "@salesInvoiceUomRequiredInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceBatchRequiredInLineMessage": "Batch No is required in line {lineNumber}.",
+  "@salesInvoiceBatchRequiredInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceExpiryValidInLineMessage": "Expiry Date must be valid in line {lineNumber}.",
+  "@salesInvoiceExpiryValidInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoiceAtLeastOneLineRequiredMessage": "At least one item line is required.",
+  "salesInvoiceSourceWarehouseRequiredMessage": "Source Warehouse is required.",
+  "salesInvoiceTargetWarehouseRequiredMessage": "Target Warehouse is required.",
+  "salesInvoiceReturnAgainstRequiredMessage": "Return Against invoice is required.",
+  "salesInvoiceModeOfPaymentRequiredForPosMessage": "Mode of Payment is required for POS invoices.",
+  "salesInvoicePosPaymentAmountGreaterThanZeroMessage": "Payment Amount must be greater than 0 for POS invoices.",
+  "salesInvoicePosReturnPaymentAmountNotZeroMessage": "Payment Amount must not be 0 for POS return invoices.",
+  "salesInvoiceLineLabel": "Line {lineNumber}",
+  "@salesInvoiceLineLabel": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "salesInvoicePaymentRecordedSuccessfullyMessage": "Payment recorded successfully.",
+  "salesInvoicePaymentEntryRecordedSuccessfullyMessage": "Payment {paymentEntryId} recorded successfully.",
+  "@salesInvoicePaymentEntryRecordedSuccessfullyMessage": {
+    "placeholders": {
+      "paymentEntryId": {
+        "type": "String"
+      }
+    }
+  },
+  "keepSubmittedLabel": "Keep Submitted",
+  "keepDraftLabel": "Keep Draft",
+  "cancelEntryLabel": "Cancel Entry",
+  "cancelInvoiceLabel": "Cancel Invoice",
+  "sortItemNameAscLabel": "Item Name A-Z",
+  "sortItemNameDescLabel": "Item Name Z-A",
+  "sortPriceLowHighLabel": "Price Low-High",
+  "sortPriceHighLowLabel": "Price High-Low",
+  "sortQtyHighLowLabel": "Qty High-Low",
+  "pleaseSelect": "Please select {label}.",
+  "@pleaseSelect": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "searchIn": "Search in {target}",
+  "@searchIn": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "searchingPosItemsFor": "Searching POS items for \"{query}\"...",
+  "@searchingPosItemsFor": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noPosItemsMatched": "No POS items matched \"{query}\".",
+  "@noPosItemsMatched": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "posUnavailableSelectedWarehouseMessage": "{item} exists, but it is not available in the selected warehouse.",
+  "@posUnavailableSelectedWarehouseMessage": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "posUnavailableWarehouseNamedMessage": "{item} exists, but it is not available in {warehouse}.",
+  "@posUnavailableWarehouseNamedMessage": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "warehouse": {
+        "type": "String"
+      }
+    }
+  },
+  "posNoItemFoundForCodeMessage": "No POS item found for barcode or item code \"{code}\".",
+  "@posNoItemFoundForCodeMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "posUnableToLoadScannedItemMessage": "Unable to load the scanned item.",
+  "posReturnLoadedFromInvoiceMessage": "Return loaded from {invoiceId}. Review the cart and confirm the return.",
+  "@posReturnLoadedFromInvoiceMessage": {
+    "placeholders": {
+      "invoiceId": {
+        "type": "String"
+      }
+    }
+  },
+  "posRemovedFromCartMessage": "{itemName} removed from cart.",
+  "@posRemovedFromCartMessage": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "posInCartLabel": "In cart: {qty}",
+  "@posInCartLabel": {
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      }
+    }
+  },
+  "searchingSaleOrderItemsFor": "Searching sale order items for \"{query}\"...",
+  "@searchingSaleOrderItemsFor": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noSaleOrderItemsMatched": "No sale order items matched \"{query}\".",
+  "@noSaleOrderItemsMatched": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderUnavailableCurrentItemCatalogMessage": "{item} exists, but it is not available in the current item catalog.",
+  "@saleOrderUnavailableCurrentItemCatalogMessage": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderNoItemFoundForCodeMessage": "No sale order item found for barcode or item code \"{code}\".",
+  "@saleOrderNoItemFoundForCodeMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderUnableToLoadScannedItemMessage": "Unable to load the scanned item.",
+  "saleOrderAddedMessage": "{itemName} added to sale order.",
+  "@saleOrderAddedMessage": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderSubmittedSuccessfullyMessage": "Sales Order {orderId} submitted successfully.",
+  "@saleOrderSubmittedSuccessfullyMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderCreatedDraftSubmitFailedMessage": "Sales Order {orderId} was created as draft, but submit failed. {reason}",
+  "@saleOrderCreatedDraftSubmitFailedMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderCreatedAsDraftMessage": "Sales Order {orderId} created as draft.",
+  "@saleOrderCreatedAsDraftMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderRemovedFromCartMessage": "{itemName} removed from cart.",
+  "@saleOrderRemovedFromCartMessage": {
+    "placeholders": {
+      "itemName": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderSubmitConfirmationMessage": "Submit sale order {orderId}? This will lock the order for further changes.",
+  "@saleOrderSubmitConfirmationMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderCancelConfirmationMessage": "Cancel sale order {orderId}? This action should be used only when the order must be voided.",
+  "@saleOrderCancelConfirmationMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderDeleteConfirmationMessage": "Delete sale order {orderId}? This cannot be undone.",
+  "@saleOrderDeleteConfirmationMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderCancelledSuccessfullyMessage": "Sale Order {orderId} cancelled successfully.",
+  "@saleOrderCancelledSuccessfullyMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "saleOrderDeletedSuccessfullyMessage": "Sale Order {orderId} deleted successfully.",
+  "@saleOrderDeletedSuccessfullyMessage": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "idLabel": "ID",
+  "codeLabel": "Code",
+  "groupLabel": "Group",
+  "leafLabel": "Leaf",
+  "typeLabel": "Type",
+  "parentLabel": "Parent",
+  "descriptionLabel": "Description",
+  "actionsLabel": "Actions",
+  "individualLabel": "Individual",
+  "customersLabel": "Customers",
+  "warehousesLabel": "Warehouses",
+  "suppliersLabel": "Suppliers",
+  "brandsLabel": "Brands",
+  "itemGroupsLabel": "Item Groups",
+  "itemPricesLabel": "Item Prices",
+  "customerNameLabel": "Customer Name",
+  "customerTypeLabel": "Customer Type",
+  "customerGroupLabel": "Customer Group",
+  "defaultPriceListLabel": "Default Price List",
+  "warehouseNameLabel": "Warehouse Name",
+  "parentWarehouseLabel": "Parent Warehouse",
+  "supplierNameLabel": "Supplier Name",
+  "supplierGroupLabel": "Supplier Group",
+  "brandNameLabel": "Brand Name",
+  "itemGroupNameLabel": "Item Group Name",
+  "parentItemGroupLabel": "Parent Item Group",
+  "itemCodeLabel": "Item Code",
+  "warehouseTypeLabel": "Warehouse Type",
+  "totalQtyLabel": "Total Qty",
+  "voucherTypeLabel": "Voucher Type",
+  "voucherNoLabel": "Voucher No",
+  "debitLabel": "Debit",
+  "creditLabel": "Credit",
+  "balanceLabel": "Balance",
+  "againstAccountLabel": "Against Account",
+  "columnNumberLabel": "Column {number}",
+  "@columnNumberLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "validFromLabel": "Valid From",
+  "rateLabel": "Rate",
+  "isGroupLabel": "Is Group",
+  "enabledLabel": "Enabled",
+  "disabledLabel": "Disabled",
+  "noParentLabel": "No parent",
+  "containerLabel": "Container",
+  "stockEntryLabel": "Stock entry",
+  "nestedGroupLabel": "Nested group",
+  "assignableLabel": "Assignable",
+  "searchCustomersHint": "Enter customer name, code, group...",
+  "searchWarehousesHint": "Search by warehouse name, company, or parent...",
+  "searchSuppliersHint": "Search by supplier code, name, or group...",
+  "searchBrandsHint": "Search by brand name or description...",
+  "searchItemGroupsHint": "Search by item group name or parent...",
+  "searchItemPricesHint": "Search by item code, name, or price list...",
+  "selectItemLabel": "Select item",
+  "readFromItemHintLabel": "Read from item",
+  "@createTitle": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "createTitle": "Create {entity}",
+  "@editTitle": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "editTitle": "Edit {entity}",
+  "@detailTitle": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "detailTitle": "{entity} Detail",
+  "@deleteTitle": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteTitle": "Delete {entity}",
+  "@deleteConfirmationMessage": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteConfirmationMessage": "Delete {target}?",
+  "@createdSuccessfullyMessage": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "createdSuccessfullyMessage": "{entity} created.",
+  "@updatedSuccessfullyMessage": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "updatedSuccessfullyMessage": "{entity} updated.",
+  "@deletedSuccessfullyMessage": {
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedSuccessfullyMessage": "{entity} deleted.",
+  "searchPurchaseInvoicesHint": "Search by supplier, company, or status...",
+  "searchStockBalancesHint": "Search by Item Code, Item Name, Barcode, Warehouse",
+  "searchExpenseEntriesHint": "Search by ID or entry date...",
+  "searchExpenseTypesHint": "Search by expense type or ID...",
+  "searchSupplierHint": "Search supplier",
+  "selectCompanyHint": "Select company",
+  "selectCurrencyHint": "Select currency",
+  "selectWarehouseHint": "Select warehouse",
+  "submittedPurchaseInvoicesMustBeCancelledBeforeDeletionMessage": "Submitted purchase invoices must be cancelled before deletion.",
+  "purchaseInvoiceSubmittedMessage": "Purchase invoice submitted.",
+  "purchaseInvoiceCancelledMessage": "Purchase invoice cancelled. You can amend or delete it now.",
+  "purchaseInvoiceDeletedMessage": "Purchase invoice deleted.",
+  "purchaseInvoiceDetailTitle": "Purchase Invoice Detail",
+  "purchaseInvoiceSavedDraftMessage": "Purchase invoice saved as draft.",
+  "purchaseInvoiceCreatedDraftMessage": "Purchase invoice created and saved as draft.",
+  "purchaseInvoiceAmendedDraftMessage": "Amended Purchase Invoice created and saved as draft.",
+  "purchaseInvoiceReturnDraftMessage": "Return Purchase Invoice created and saved as draft.",
+  "purchaseInvoiceReturnNotAllowedMessage": "Return is not allowed for this Purchase Invoice because a debit note has already been issued or this invoice is already a return.",
+  "purchaseInvoiceFailedToLoadItemsMessage": "Failed to load items. Check your connection and try again.",
+  "purchaseInvoiceReadOnlyPermissionMessage": "You have read-only permission for Purchase Invoice.",
+  "purchaseInvoiceNoAmendPermissionMessage": "You do not have permission to amend purchase invoices.",
+  "purchaseInvoiceNoReturnPermissionMessage": "You do not have permission to create return purchase invoices.",
+  "purchaseInvoiceNoCreatePermissionMessage": "You do not have permission to create purchase invoices.",
+  "purchaseInvoiceOnlyDraftEditCancelledMessage": "Only draft purchase invoices can be edited. Cancelled invoices must be amended to continue.",
+  "purchaseInvoiceOnlyDraftEditSubmittedMessage": "Only draft purchase invoices can be edited. Submitted invoices must be cancelled first.",
+  "failedToLoadPurchaseInvoicesMessage": "Failed to load purchase invoices.",
+  "noPurchaseInvoicesFoundMessage": "No purchase invoices found. Tap Add to create your first purchase invoice.",
+  "noPurchaseInvoicesMatchSearchMessage": "No purchase invoices match the current search.",
+  "noPurchaseInvoiceItemsFoundMessage": "No items found.",
+  "@purchaseInvoiceBarcodeNotFoundMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "purchaseInvoiceBarcodeNotFoundMessage": "No item found for barcode {code}.",
+  "purchaseInvoiceLineItemQtyRequiredMessage": "Each item line needs a valid item and quantity.",
+  "purchaseInvoiceLineQtyPositiveMessage": "Each item line needs a positive quantity.",
+  "purchaseInvoiceLineQtyNegativeForReturnMessage": "Return purchase invoices require negative quantities on every line.",
+  "purchaseInvoiceLineValidRateMessage": "Each item rate must be valid.",
+  "purchaseInvoiceLineValidUomMessage": "Each item line needs a valid UOM.",
+  "@purchaseInvoiceBatchRequiredInLineMessage": {
+    "placeholders": {
+      "lineNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "purchaseInvoiceBatchRequiredInLineMessage": "Batch No is required in line {lineNumber}.",
+  "originalPurchaseInvoiceAutofillHint": "Auto-filled from original purchase invoice",
+  "lineTotalLabel": "Line Total",
+  "lineLabel": "Line",
+  "enterRateHint": "Enter rate",
+  "enterSerialNumberHint": "Enter serial number",
+  "enterValidQtyMessage": "Enter valid qty",
+  "enterNegativeQtyMessage": "Enter negative qty",
+  "enterValidRateMessage": "Enter valid rate",
+  "purchaseInvoiceAtLeastOneLineMessage": "Add at least one item line.",
+  "returnNotAllowedForPurchaseInvoiceMessage": "Return is not allowed for this Purchase Invoice.",
+  "purchaseInvoiceNotAvailableForPaymentMessage": "This purchase invoice is not available for payment.",
+  "purchaseInvoiceRequiredMessage": "Purchase Invoice is required.",
+  "purchaseInvoiceUnableToRecordPaymentMessage": "Unable to record purchase invoice payment.",
+  "purchaseInvoicePaymentFallbackFailureMessage": "ERPNext could not record payment for this Purchase Invoice. Please review the payment method, cash/bank account, and payable setup.",
+  "purchaseInvoicePaymentRecordedSuccessfullyMessage": "Purchase invoice payment recorded successfully.",
+  "purchaseInvoicePaymentEntryRecordedSuccessfullyMessage": "Payment {paymentEntryId} recorded successfully.",
+  "@purchaseInvoicePaymentEntryRecordedSuccessfullyMessage": {
+    "placeholders": {
+      "paymentEntryId": {
+        "type": "String"
+      }
+    }
+  },
+  "purchaseInvoiceReturnAgainstRequiredMessage": "Return Against is required.",
+  "purchaseInvoiceModeOfPaymentRequiredWhenPaidMessage": "Mode of Payment is required when Is Paid is on.",
+  "purchaseInvoiceCashBankAccountRequiredWhenPaidMessage": "Cash/Bank Account is required when Is Paid is on.",
+  "purchaseInvoicePaymentAmountCannotBeZeroWhenPaidMessage": "Payment Amount cannot be zero when Is Paid is on.",
+  "purchaseInvoicePaymentAmountMustBePositiveWhenPaidMessage": "Payment Amount must be greater than zero when Is Paid is on.",
+  "stockBalanceCreatedMessage": "Stock balance created.",
+  "stockBalanceUpdatedMessage": "Stock balance updated.",
+  "failedToLoadStockBalancesMessage": "Failed to load stock balances",
+  "noStockBalancesFoundMessage": "No stock balances found.",
+  "noStockBalancesMatchSearchMessage": "No stock balances match the current filters.",
+  "noPermissionStockBalancesViewMessage": "You do not have permission to view stock balances.",
+  "scanBarcodeOrQrTooltip": "Scan Barcode / QR",
+  "@noStockItemFoundForBarcodeMessage": {
+    "placeholders": {
+      "barcode": {
+        "type": "String"
+      }
+    }
+  },
+  "noStockItemFoundForBarcodeMessage": "No stock item found for barcode {barcode}.",
+  "actualQtyRequiredMessage": "Actual Qty is required",
+  "actualQtyValidNumberMessage": "Actual Qty must be a valid number",
+  "valuationRateRequiredMessage": "Valuation Rate is required",
+  "valuationRateGreaterThanZeroMessage": "Valuation Rate must be greater than 0",
+  "autoGeneratedLabel": "Auto-generated",
+  "failedToLoadExpenseEntriesMessage": "Failed to load expense entries.",
+  "failedToLoadExpenseEntryFormMessage": "Failed to load expense entry form.",
+  "failedToLoadExpenseTypesMessage": "Failed to load expense types.",
+  "noExpenseEntriesFoundMessage": "No expense entries found.",
+  "noExpenseEntriesMatchSearchMessage": "No expense entries match the current search.",
+  "noExpenseTypesFoundMessage": "No expense types found.",
+  "noExpenseTypesMatchSearchMessage": "No expense types match the current search.",
+  "noPermissionExpenseEntriesViewMessage": "You do not have permission to view expense entries.",
+  "noPermissionExpenseEntriesAccessMessage": "You do not have permission to access expense entries.",
+  "noPermissionExpenseTypesViewMessage": "You do not have permission to view expense types.",
+  "expenseEntrySubmittedMessage": "Expense entry submitted.",
+  "expenseEntryCancelledMessage": "Expense entry cancelled. You can delete it now.",
+  "expenseEntryDeletedMessage": "Expense entry deleted.",
+  "expenseEntrySavedDraftMessage": "Expense entry saved as draft.",
+  "submittedExpenseEntriesMustBeCancelledBeforeDeletionMessage": "Submitted expense entries must be cancelled before deletion.",
+  "noExpenseTypesAvailableMessage": "No expense types available.",
+  "noPaymentModesAvailableMessage": "No payment modes available.",
+  "writeRemarkHint": "Write a remark",
+  "cameraNotConnectedExpenseEntriesMessage": "Image capture is not connected for expense entries.",
+  "voiceInputNotConnectedExpenseEntriesMessage": "Voice input is not connected for expense entries.",
+  "processToPaymentTitle": "Process To Payment",
+  "selectItemTitle": "Select item",
+  "searchHintLabel": "Search...",
+  "searchingLabel": "Searching...",
+  "noItemsFoundLabel": "No items found.",
+  "noResultsFoundLabel": "No results found.",
+  "failedToLoadResultsMessage": "Failed to load results.",
+  "selectCurrencyTitle": "Select Currency",
+  "selectExpenseTypeTitle": "Select Expense Type",
+  "selectModeOfPaymentTitle": "Select Mode of Payment",
+  "yesterdayLabel": "Yesterday",
+  "todayLabel": "Today",
+  "failedToSubmitExpenseEntryMessage": "Failed to submit expense entry.",
+  "failedToSaveExpenseEntryMessage": "Failed to save expense entry.",
+  "@fieldRequiredMessage": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldRequiredMessage": "{field} is required.",
+  "@fieldValidNumberMessage": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldValidNumberMessage": "{field} must be a valid number.",
+  "@fieldValidDateMessage": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldValidDateMessage": "{field} must be a valid date.",
+  "failedToLoadCustomersMessage": "Failed to load customers.",
+  "failedToLoadWarehousesMessage": "Failed to load warehouses.",
+  "failedToLoadSuppliersMessage": "Failed to load suppliers.",
+  "failedToLoadBrandsMessage": "Failed to load brands.",
+  "failedToLoadItemGroupsMessage": "Failed to load item groups.",
+  "failedToLoadItemPricesMessage": "Failed to load item prices.",
+  "noCustomersFoundMessage": "No customers found. Tap Add to create your first customer.",
+  "noWarehousesFoundMessage": "No warehouses found. Tap Add to create your first warehouse.",
+  "noSuppliersFoundMessage": "No suppliers found. Tap Add to create your first supplier.",
+  "noBrandsFoundMessage": "No brands found. Tap Add to create your first brand.",
+  "noItemGroupsFoundMessage": "No item groups found. Tap Add to create your first item group.",
+  "noItemPricesFoundMessage": "No item prices found. Tap Add to create one.",
+  "noWarehousesMatchSearchMessage": "No warehouses match the current search.",
+  "noSuppliersMatchSearchMessage": "No suppliers match the current filters.",
+  "noBrandsMatchSearchMessage": "No brands match the current search.",
+  "noItemGroupsMatchSearchMessage": "No item groups match the current search.",
+  "itemGroupIsGroupHint": "Enable this if the entry should contain child groups.",
+  "warehouseIsGroupHint": "Enable this if the warehouse should contain child warehouses.",
+  "warehouseEnabledHint": "Turn this off if the warehouse should no longer be used.",
+  "usersLabel": "Users",
+  "userLabel": "User",
+  "userIdLabel": "User ID",
+  "userTypeLabel": "User Type",
+  "firstNameLabel": "First Name",
+  "lastNameLabel": "Last Name",
+  "usernameLabel": "Username",
+  "passwordLabel": "Password",
+  "profileImageLabel": "Profile Image",
+  "searchUsersHint": "Search by name, email, or username...",
+  "failedToLoadUsersMessage": "Failed to load users.",
+  "noUsersFoundMessage": "No users found. Tap Add to create your first user.",
+  "noUsersMatchSearchMessage": "No users match the current search.",
+  "profileUpdatedMessage": "Profile updated.",
+  "accountOverviewTitle": "Account Overview",
+  "accountOverviewSubtitle": "Your user account details and login information.",
+  "posWorkspaceTitle": "POS Workspace",
+  "posWorkspaceSubtitle": "Default POS profile, warehouse, price list, and checkout setup for this account.",
+  "posProfileUnavailableTitle": "POS profile unavailable",
+  "posProfileUnavailableMessage": "No linked POS profile was found for this account.",
+  "unableToLoadPosProfileTitle": "Unable to load POS profile",
+  "noPosProfileAssignedTitle": "No POS profile assigned",
+  "noPosProfileAssignedMessage": "Assign a default POS profile to this user to auto-fill warehouse, price list, currency, batch, and payment settings.",
+  "posProfileLabel": "POS Profile",
+  "defaultUserLabel": "Default User",
+  "writeOffAccountLabel": "Write Off Account",
+  "costCenterLabel": "Cost Center",
+  "writeOffLimitLabel": "Write Off Limit",
+  "updatedLabel": "Updated",
+  "turnOffIfUserInactiveHint": "Turn this off if the user account should not be active.",
+  "optionalUsernameHint": "Optional username",
+  "newPasswordOptionalLabel": "New Password (optional)",
+  "passwordOptionalLabel": "Password (optional)",
+  "leaveBlankToKeepCurrentPasswordHint": "Leave blank to keep current password",
+  "setInitialPasswordHint": "Set initial password",
+  "territoriesLabel": "Territories",
+  "territoryNameLabel": "Territory Name",
+  "parentTerritoryLabel": "Parent Territory",
+  "territoryIsGroupHint": "Enable this if the territory should contain child territories.",
+  "searchTerritoriesHint": "Search by territory name or parent territory...",
+  "failedToLoadTerritoriesMessage": "Failed to load territories.",
+  "noTerritoriesFoundMessage": "No territories found. Tap Add to create your first territory.",
+  "noTerritoriesMatchSearchMessage": "No territories match the current search.",
+  "containsChildTerritoriesHint": "Enable this if the territory should contain child territories.",
+  "modeOfPaymentsLabel": "Mode of Payments",
+  "searchModeOfPaymentsHint": "Search by name or type...",
+  "failedToLoadModeOfPaymentsMessage": "Failed to load mode of payments.",
+  "noModeOfPaymentsFoundMessage": "No mode of payment records found. Tap Add to create one.",
+  "noModeOfPaymentsMatchSearchMessage": "No mode of payment records match the current filters.",
+  "documentIdLabel": "Document ID",
+  "disableModeOfPaymentHint": "Disable this mode if it should not be used in transactions.",
+  "modeOfPaymentRequiredMessage": "Mode of payment is required.",
+  "paymentTypeHint": "Payment type",
+  "searchItemsHint": "Search by Code, Name, Barcode...",
+  "failedToLoadItemsMessage": "Failed to load items.",
+  "loadingItemsLabel": "Loading items...",
+  "@searchingItemsForMessage": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchingItemsForMessage": "Searching items for \"{query}\"...",
+  "noItemsFoundMessage": "No items found. Tap Add to create your first item.",
+  "noItemsMatchSearchMessage": "No items match the current search.",
+  "selectItemToSeeDetailsMessage": "Select an item to see details",
+  "sortItemCodeAscLabel": "Item Code A-Z",
+  "sortItemCodeDescLabel": "Item Code Z-A",
+  "sortQtyLowHighLabel": "Qty Low-High",
+  "@noItemFoundForBarcodeMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "noItemFoundForBarcodeMessage": "No item found for barcode {code}.",
+  "scanBarcodeQrTitle": "Scan Barcode / QR",
+  "barcodeScannerUnavailableTitle": "Barcode scanner unavailable",
+  "cameraPermissionRequiredToScanBarcodesMessage": "Camera permission is required to scan barcodes. Allow camera access and try again.",
+  "deviceDoesNotSupportBarcodeScanningMessage": "This device does not support barcode scanning.",
+  "unableToStartBarcodeScannerMessage": "Unable to start the barcode scanner right now. Please try again.",
+  "tryAgainLabel": "Try Again",
+  "openSettingsLabel": "Open Settings",
+  "startingCameraLabel": "Starting camera...",
+  "pointCameraAtBarcodeOrQrMessage": "Point camera at barcode or QR code",
+  "preparingScannerLabel": "Preparing scanner...",
+  "itemUpdatedMessage": "Item updated.",
+  "itemCreatedMessage": "Item created.",
+  "itemDisabledMessage": "Item disabled.",
+  "barcodeScannedSaveItemMessage": "Barcode scanned. Save the item to store it.",
+  "barcodeScannedSavedMessage": "Barcode scanned and saved.",
+  "barcodeLabel": "Barcode",
+  "enterValidOpeningStockMessage": "Enter a valid opening stock value.",
+  "enterValidValuationRateMessage": "Enter a valid valuation rate.",
+  "enterValidStandardSellingPriceMessage": "Enter a valid standard selling price.",
+  "shelfLifePositiveWholeNumberMessage": "Shelf life days must be a positive whole number.",
+  "eachUomRowNeedsUnitMessage": "Each UOM row needs a unit of measure.",
+  "duplicateUomRowsNotAllowedMessage": "Duplicate UOM rows are not allowed.",
+  "conversionFactorPositiveNumberMessage": "Conversion factor must be a positive number.",
+  "basicInformationLabel": "Basic Information",
+  "classificationLabel": "Classification",
+  "trackingLabel": "Tracking",
+  "multiUomLabel": "Multi-UOM",
+  "inventoryAndPricingLabel": "Inventory & Pricing",
+  "statusSectionLabel": "Status",
+  "typeOrScanBarcodeHint": "Type or scan barcode",
+  "searchItemGroupHint": "Search item group",
+  "searchBrandHint": "Search brand",
+  "defaultUnitOfMeasureLabel": "Default Unit of Measure",
+  "hasBatchNoLabel": "Has Batch No",
+  "autoCreateNewBatchLabel": "Automatically Create New Batch",
+  "hasSerialNoLabel": "Has Serial No",
+  "hasExpiryDateLabel": "Has Expiry Date",
+  "shelfLifeDaysLabel": "Shelf Life (Days)",
+  "addUomRowLabel": "Add UOM Row",
+  "maintainStockLabel": "Maintain Stock",
+  "openingStockLabel": "Opening Stock",
+  "standardSellingPriceLabel": "Standard Selling Price",
+  "itemReadOnlyPermissionMessage": "You have read-only permission for Item.",
+  "inactiveLabel": "Inactive",
+  "itemInactiveHint": "Turn this on to set the item inactive without permanently deleting it.",
+  "setItemInactiveTitle": "Set Item Inactive",
+  "setItemInactiveConfirmationMessage": "This will set the item to inactive. Continue?",
+  "confirmLabel": "Confirm",
+  "hardDeleteItemTitle": "Hard Delete Item",
+  "hardDeleteItemConfirmationMessage": "This action permanently deletes the item. Continue?",
+  "hardDeleteLabel": "Hard Delete",
+  "trackBatchNumbersLabel": "Track Batch Numbers",
+  "trackSerialNumbersLabel": "Track Serial Numbers",
+  "trackExpiryLabel": "Track Expiry",
+  "qtyStockLabel": "Qty (Stock)",
+  "standardRateLabel": "Standard Rate",
+  "noPhotoLabel": "No Photo",
+  "uploadLabel": "Upload",
+  "uploadingLabel": "Uploading...",
+  "cameraLabel": "Camera",
+  "removeLabel": "Remove",
+  "unitOfMeasureHint": "Unit of measure",
+  "selectUnitOfMeasureHint": "Select unit of measure",
+  "conversionFactorLabel": "Conversion Factor",
+  "conversionFactorHint": "e.g. 12",
+  "conversionRowLabel": "Conversion Row",
+  "stockUomLabel": "Stock UOM",
+  "fixedOneLabel": "Fixed 1.0",
+  "removeUomRowLabel": "Remove UOM row",
+  "itemPhotoLabel": "Item Photo",
+  "itemPhotoSubtitle": "Add a product image so the item is easier to recognize.",
+  "savedLabel": "Saved",
+  "availablePrintersLabel": "Available printers",
+  "chooseBluetoothPrinterTitle": "Choose Bluetooth Printer",
+  "selectNearbyBluetoothPrinterDescription": "Select a nearby or paired printer for receipt printing.",
+  "searchingBluetoothPrintersMessage": "Searching Bluetooth printers...",
+  "unableToSearchBluetoothPrintersMessage": "Unable to search Bluetooth printers right now. Make sure Bluetooth is on and try again.",
+  "unableToRefreshBluetoothPrintersMessage": "Unable to refresh Bluetooth printers right now.",
+  "showingPairedPrintersOnlyMessage": "Nearby scan did not finish. Showing paired printers only.",
+  "noBluetoothPrintersFoundLabel": "No Bluetooth printers found",
+  "noBluetoothPrintersFoundMessage": "Make sure the printer is on and Bluetooth is enabled, then refresh again.",
+  "noBluetoothPrinterSelectedMessage": "No Bluetooth printer selected",
+  "pairedLabel": "Paired",
+  "tapToPairLabel": "Tap to pair",
+  "pairingPrinterMessage": "Pairing {printerName}...",
+  "@pairingPrinterMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToPairPrinterMessage": "Unable to pair {printerName}. Make sure the printer is in pairing mode and try again.",
+  "@unableToPairPrinterMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseUsbPrinterTitle": "Choose USB Printer",
+  "selectUsbPrinterDescription": "Select a connected USB printer for receipt printing.",
+  "noUsbPrintersFoundLabel": "No USB printers found",
+  "connectPrinterAndOpenAgainMessage": "Connect the printer and open this sheet again.",
+  "usbDeviceLabel": "USB device",
+  "noUsbPrinterSelectedMessage": "No USB printer selected",
+  "printerSetupTitle": "Printer Setup",
+  "receiptFormTitle": "Receipt Form",
+  "printerSetupIntroMessage": "Choose the printer once here. Sales Invoice print will use this setup directly without asking again.",
+  "paperSizeLabel": "Paper Size",
+  "printerPaperSize58ProfileTitle": "58 mm Compact",
+  "printerPaperSize80ProfileTitle": "80 mm Wide",
+  "printerPaperSize58ProfileBadge": "Portable printer",
+  "printerPaperSize80ProfileBadge": "Counter printer",
+  "interfaceLabel": "Interface",
+  "printerLabel": "Printer",
+  "defaultPrintFormatLabel": "Default Print Format",
+  "chooseDefaultPrintFormatTitle": "Choose Default Print Format",
+  "chooseDefaultPrintFormatDescription": "This format will be used when you tap Print from Sales Invoice.",
+  "useMyanmarFontLabel": "Use Myanmar Font",
+  "chooseBluetoothPrinterFirstMessage": "Choose a Bluetooth printer first.",
+  "chooseUsbPrinterFirstMessage": "Choose a USB printer first.",
+  "printerSetupSavedMessage": "Printer setup saved.",
+  "searchLabel": "Search",
+  "savingLabel": "Saving...",
+  "standardFormatLabel": "Standard",
+  "chooseThermalPrinterTitle": "Choose Thermal Printer",
+  "printA4PdfLabel": "Print A4 / PDF",
+  "printA4PdfDescription": "Use a server PDF with the system print dialog.",
+  "sharePdfLabel": "Share PDF",
+  "sharePdfDescription": "Share the server PDF with another app.",
+  "salesInvoicePrintReceiptSavedPrinterLabel": "Print Receipt (Saved Printer)",
+  "salesInvoicePrintReceiptLabel": "Print Receipt",
+  "salesInvoicePrintThermalReceiptDescription": "Use the saved Bluetooth printer, then choose a server print format for the receipt.",
+  "chooseThermalPrinterDescription": "Pick or change the Bluetooth receipt printer and paper size.",
+  "salesInvoicePrintUsbReceiptSavedPrinterLabel": "Print USB Receipt (Saved Printer)",
+  "salesInvoicePrintUsbReceiptLabel": "Print USB Receipt",
+  "salesInvoicePrintUsbReceiptDescription": "Use the saved USB printer, then choose a server print format for the receipt.",
+  "chooseUsbPrinterDescription": "Pick or change the connected USB printer and paper size.",
+  "serverDefaultPrintFormatLabel": "Server default print format",
+  "serverPrintFormatLabel": "Server print format",
+  "printingLabel": "Printing...",
+  "openSetupLabel": "Open Setup",
+  "currentPrinterLabel": "Current Printer",
+  "printerSetupLoadingMessage": "Printer setup is loading...",
+  "refreshPrinterStatusLabel": "Refresh Printer Status",
+  "headerLabel": "Header",
+  "subtitleLabel": "Subtitle",
+  "metadataLabel": "Metadata",
+  "footerLabel": "Footer",
+  "totalsLabel": "Totals",
+  "receiptTitleLabel": "Receipt title",
+  "footerLinesLabel": "Footer lines",
+  "labelLabel": "Label",
+  "valueLabel": "Value",
+  "itemNameLabel": "Item name",
+  "detailLinesLabel": "Detail lines",
+  "emphasizeThisRowLabel": "Emphasize this row",
+  "addRowLabel": "Add Row",
+  "addItemLabel": "Add Item",
+  "addTotalLabel": "Add Total",
+  "printReceiptLabel": "Print Receipt",
+  "qtyLineLabel": "Qty label",
+  "amountLineLabel": "Amount label",
+  "standaloneReceiptPrintTitleRequiredMessage": "Enter a receipt title before printing.",
+  "standaloneReceiptUnableToPrintMessage": "Unable to print the receipt right now.",
+  "standaloneReceiptPreparingToPrintMessage": "Preparing and sending receipt to printer...",
+  "standaloneReceiptIntroMessage": "This is a standalone receipt builder. It does not depend on Sales Invoice data and prints directly using the saved printer setup.",
+  "standaloneReceiptCurrentPrinterDescription": "Direct print uses the saved setup. Change the printer once in Printer Setup if needed.",
+  "standaloneReceiptHeaderDescription": "Main title and optional subtitle.",
+  "standaloneReceiptMetadataDescription": "Label/value rows shown under the title.",
+  "standaloneReceiptItemsDescription": "Each row prints as a receipt item.",
+  "standaloneReceiptTotalsDescription": "Summary rows shown near the bottom.",
+  "standaloneReceiptFooterDescription": "One line per footer row.",
+  "standaloneReceiptDefaultSubtitle": "Create a standalone receipt from this form.",
+  "standaloneReceiptSampleInvoiceValue": "ACC-SINV-2026-0001",
+  "standaloneReceiptSampleCustomerValue": "Walk In",
+  "standaloneReceiptSampleItemTitle": "Sample item",
+  "standaloneReceiptSampleQuantityLabel": "Qty 2 Nos",
+  "standaloneReceiptSampleAmountValue": "MMK 4,000.00",
+  "standaloneReceiptSampleItemSubtitle": "Unit MMK 2,000.00",
+  "standaloneReceiptSampleTotalValue": "MMK 10,800.00",
+  "receiptTitleHint": "POS Receipt",
+  "subtitleHint": "ACC-SINV-2026-0001",
+  "footerLinesHint": "Thank you\nVisit again",
+  "searchBatchItemsHintShort": "Search items...",
+  "standaloneReceiptDetailLinesHint": "One line per detail\nBatch B-001\nCashier: Shop1",
+  "standaloneReceiptRowNumberLabel": "Row {number}",
+  "@standaloneReceiptRowNumberLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "standaloneReceiptItemNumberLabel": "Item {number}",
+  "@standaloneReceiptItemNumberLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "standaloneReceiptTotalNumberLabel": "Total {number}",
+  "@standaloneReceiptTotalNumberLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "removeRowLabel": "Remove row",
+  "removeItemLabel": "Remove item",
+  "removeTotalLabel": "Remove total",
+  "bluetoothLabel": "Bluetooth",
+  "usbLabel": "USB",
+  "standaloneReceiptPrinterNotConfiguredMessage": "{interfaceLabel} printer is not configured yet.",
+  "@standaloneReceiptPrinterNotConfiguredMessage": {
+    "placeholders": {
+      "interfaceLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "standaloneReceiptPrinterSummaryMessage": "{interfaceLabel} printer: {printerName} ({paperSize})",
+  "@standaloneReceiptPrinterSummaryMessage": {
+    "placeholders": {
+      "interfaceLabel": {
+        "type": "String"
+      },
+      "printerName": {
+        "type": "String"
+      },
+      "paperSize": {
+        "type": "String"
+      }
+    }
+  },
+  "openPrinterSetupChooseUsbBeforePrintingMessage": "Open Printer Setup and choose a USB printer before printing.",
+  "openPrinterSetupChooseBluetoothBeforePrintingMessage": "Open Printer Setup and choose a Bluetooth printer before printing.",
+  "standaloneReceiptSentToPrinterMessage": "Receipt sent to {printerName}.",
+  "@standaloneReceiptSentToPrinterMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothReceiptPrintingNotSupportedMessage": "Bluetooth receipt printing is not supported on this device.",
+  "bluetoothPermissionRequiredToPrintReceiptsMessage": "Bluetooth permission is required to print receipts.",
+  "locationPermissionRequiredToScanBluetoothPrintersMessage": "Location permission is required to scan nearby Bluetooth printers.",
+  "bluetoothIsOffEnableAndTryAgainMessage": "Bluetooth is off. Please enable it and try again.",
+  "usbReceiptPrintingNotSupportedMessage": "USB receipt printing is not supported on this device.",
+  "unableToConnectToPrinterMessage": "Unable to connect to {printerName}.",
+  "@unableToConnectToPrinterMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "allowUsbAccessForPrinterThenTapPrintAgainMessage": "Allow USB access for {printerName}, then tap Print again.",
+  "@allowUsbAccessForPrinterThenTapPrintAgainMessage": {
+    "placeholders": {
+      "printerName": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToPrepareReceiptMessage": "Unable to prepare the receipt.",
+  "unableToPrepareUsbReceiptMessage": "Unable to prepare the USB receipt.",
+  "receiptWasNotSentToPrinterMessage": "Receipt was not sent to the printer.",
+  "unableToPrintReceiptMessage": "Unable to print the receipt.",
+  "unableToPrintUsbReceiptMessage": "Unable to print the USB receipt.",
+  "salesInvoiceLoadingInvoiceDetailsForPrintingMessage": "Loading invoice details for printing...",
+  "salesInvoiceUnableToLoadInvoiceDetailsForPrintingMessage": "Unable to load invoice details for printing.",
+  "salesInvoicePreparingPdfForSharingMessage": "Preparing the PDF file for sharing...",
+  "salesInvoicePreparingPdfForPrintingMessage": "Preparing the PDF and sending it to the printer...",
+  "salesInvoiceChooseThermalReceiptFormatTitle": "Choose Thermal Receipt Format",
+  "salesInvoiceThermalReceiptFormatDescription": "Only server-allowed receipt formats are shown for this Bluetooth printer.",
+  "salesInvoicePreparingFastBluetoothReceiptMessage": "Preparing the fast receipt and sending it to the Bluetooth printer...",
+  "salesInvoicePreparingBluetoothReceiptMessage": "Preparing the receipt and sending it to the Bluetooth printer...",
+  "salesInvoiceUnableToPrepareFastThermalReceiptMessage": "Unable to prepare the fast thermal receipt.",
+  "salesInvoiceSavedPrinterShownBelowMessage": "Saved printer shown below. Refresh to search nearby printers.",
+  "salesInvoiceChooseUsbReceiptFormatTitle": "Choose USB Receipt Format",
+  "salesInvoiceUsbReceiptFormatDescription": "Only server-allowed receipt formats are shown for this USB printer.",
+  "salesInvoicePreparingFastUsbReceiptMessage": "Preparing the fast receipt and sending it to the USB printer...",
+  "salesInvoicePreparingUsbReceiptMessage": "Preparing the receipt and sending it to the USB printer...",
+  "salesInvoiceUnableToPrepareFastUsbReceiptMessage": "Unable to prepare the fast USB receipt.",
+  "openPrinterSetupChoosePrinterBeforePrintingMessage": "Open Printer Setup and choose a printer before printing.",
+  "choosePrintFormatTitle": "Choose Print Format",
+  "useServerPrintFormatForSalesInvoiceDescription": "Use a server print format for this sales invoice.",
+  "salesInvoiceSubmitFailedMessage": "ERPNext could not submit this Sales Invoice. Please review stock, payments, receivable account, and tax/company setup.",
+  "salesInvoiceCancelFailedMessage": "ERPNext could not cancel this Sales Invoice. It may be linked to stock, payments, or accounting entries.",
+  "salesInvoiceDeleteFailedMessage": "ERPNext could not delete this Sales Invoice. Only draft or cancelled invoices can be deleted, and linked records must be removed first.",
+  "salesInvoiceMissingReceivableAccountMessage": "Sales Invoice is missing a receivable account. Please review the receivable account setup.",
+  "salesInvoiceRejectedByErpnextMessage": "ERPNext rejected Sales Invoice. Please check currency, item price/rate, POS payment details, receivable account, and tax/company setup.",
+  "purchaseInvoiceSubmitFailedMessage": "ERPNext could not submit this Purchase Invoice. Please review supplier, warehouse, stock receipt dependencies, and payable account setup.",
+  "purchaseInvoiceCancelFailedMessage": "ERPNext could not cancel this Purchase Invoice. It may be linked to stock, payments, or accounting entries.",
+  "purchaseInvoiceDeleteFailedMessage": "ERPNext could not delete this Purchase Invoice. Only draft or cancelled invoices can be deleted, and linked records must be removed first.",
+  "purchaseInvoiceMissingPayableAccountMessage": "Purchase Invoice is missing a payable account. Please review the payable account setup.",
+  "purchaseInvoiceRejectedByErpnextMessage": "ERPNext rejected Purchase Invoice. Please check supplier, company defaults, payable account, warehouse, currency, and item lines.",
+  "purchaseInvoiceBuyingSettingsRequirePurchaseOrderMessage": "ERPNext Buying Settings require a Purchase Order before Purchase Invoice creation.",
+  "purchaseInvoiceBuyingSettingsRequirePurchaseReceiptMessage": "ERPNext Buying Settings require a Purchase Receipt before Purchase Invoice creation.",
+  "batchesTitle": "Batches",
+  "batchDetailTitle": "Batch Detail",
+  "createBatchTitle": "Create Batch",
+  "editBatchTitle": "Edit Batch",
+  "batchIdLabel": "Batch ID",
+  "manufacturingDateLabel": "Manufacturing Date",
+  "searchBatchIdOrItemHint": "Search by batch ID or item...",
+  "failedToLoadBatchesMessage": "Failed to load batches",
+  "noBatchesMatchCurrentSearchMessage": "No batches match the current search.",
+  "noBatchesFoundMessage": "No batches found. Tap Add to create your first batch.",
+  "deleteBatchTitle": "Delete Batch",
+  "deleteBatchConfirmationMessage": "Delete {batchId}?",
+  "@deleteBatchConfirmationMessage": {
+    "placeholders": {
+      "batchId": {
+        "type": "String"
+      }
+    }
+  },
+  "batchDeletedMessage": "Batch deleted.",
+  "batchCreatedMessage": "Batch created.",
+  "batchUpdatedMessage": "Batch updated.",
+  "batchIdRequiredMessage": "Batch ID is required.",
+  "itemRequiredMessage": "Item is required.",
+  "manufacturingDateMustBeValidMessage": "Manufacturing Date must be a valid date.",
+  "expiryDateMustBeValidMessage": "Expiry Date must be a valid date.",
+  "searchBatchItemsHint": "Search items...",
+  "mfgLabel": "MFG"
 }
-

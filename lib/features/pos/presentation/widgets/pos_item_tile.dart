@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../items/domain/entities/item_entity.dart';
 
 class PosItemTile extends StatelessWidget {
@@ -20,6 +21,7 @@ class PosItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String imageUrl = _resolveImageUrl(item.image);
     final String qtyText = NumberDisplay.integer(item.stockQty);
     final String priceText = NumberDisplay.amount(item.standardRate);
@@ -77,7 +79,7 @@ class PosItemTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'QTY: $qtyText',
+                    '${l10n.qtyLabel.toUpperCase()}: $qtyText',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -111,7 +113,7 @@ class PosItemTile extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onAddTap,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(84, 40),
                     shape: RoundedRectangleBorder(
@@ -122,7 +124,7 @@ class PosItemTile extends StatelessWidget {
                 if (cartQuantity > 0) ...<Widget>[
                   const SizedBox(height: 6),
                   Text(
-                    'In cart: ${NumberDisplay.decimal(cartQuantity)}',
+                    l10n.posInCartLabel(NumberDisplay.decimal(cartQuantity)),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.primary,
                       fontWeight: FontWeight.w800,

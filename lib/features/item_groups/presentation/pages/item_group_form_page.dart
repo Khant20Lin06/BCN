@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/item_groups_controller.dart';
 
@@ -144,14 +145,16 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
       return;
     }
 
-    context.showAppSuccess(
-      widget.isEdit ? 'Item group updated.' : 'Item group created.',
-    );
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    context.showAppSuccess(widget.isEdit
+        ? l10n.updatedSuccessfullyMessage(l10n.itemGroupLabel)
+        : l10n.createdSuccessfullyMessage(l10n.itemGroupLabel));
     context.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canSubmit = AppPermissionResolver.canSubmitForm(
       session,
@@ -163,7 +166,9 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
     return Column(
       children: <Widget>[
         AppFormHeader(
-          title: widget.isEdit ? 'Edit Item Group' : 'Create Item Group',
+          title: widget.isEdit
+              ? l10n.editTitle(l10n.itemGroupLabel)
+              : l10n.createTitle(l10n.itemGroupLabel),
           busy: isBusy,
           canSubmit: canSubmit,
           onBack: () => context.pop(),
@@ -194,25 +199,27 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
                                 ),
                               ),
                             ),
-                          const AppFieldLabel(label: 'Item Group Name *'),
+                          AppFieldLabel(label: '${l10n.itemGroupNameLabel} *'),
                           AppHoverClearTextFormField(
                             controller: _itemGroupNameController,
-                            decoration: const InputDecoration(
-                              hintText: 'Finished Goods',
+                            decoration: InputDecoration(
+                              hintText: l10n.itemGroupNameLabel,
                             ),
                             validator: (String? value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Item group name is required';
+                                return l10n.fieldRequiredMessage(
+                                  l10n.itemGroupNameLabel,
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
-                          const AppFieldLabel(label: 'Parent Item Group'),
+                          AppFieldLabel(label: l10n.parentItemGroupLabel),
                           if (_parentOptions.isNotEmpty)
                             AppSearchableMenuField(
                               controller: _parentItemGroupController,
-                              hintText: 'Parent item group',
+                              hintText: l10n.parentItemGroupLabel,
                               options: _parentOptions,
                               onSelected: isBusy
                                   ? null
@@ -226,15 +233,14 @@ class _ItemGroupFormPageState extends ConsumerState<ItemGroupFormPage> {
                           else
                             AppHoverClearTextFormField(
                               controller: _parentItemGroupController,
-                              decoration: const InputDecoration(
-                                hintText: 'Parent item group',
+                              decoration: InputDecoration(
+                                hintText: l10n.parentItemGroupLabel,
                               ),
                             ),
                           const SizedBox(height: 14),
                           AppFormSwitchTile(
-                            title: 'Is Group',
-                            subtitle:
-                                'Enable this if the entry should contain child groups.',
+                            title: l10n.isGroupLabel,
+                            subtitle: l10n.itemGroupIsGroupHint,
                             value: _isGroup,
                             onChanged: isBusy
                                 ? null

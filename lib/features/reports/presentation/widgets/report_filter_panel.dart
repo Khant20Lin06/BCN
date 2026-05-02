@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 
 class ReportFilterPanel extends StatelessWidget {
   const ReportFilterPanel({
@@ -53,6 +54,7 @@ class ReportFilterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       child: Column(
@@ -60,7 +62,7 @@ class ReportFilterPanel extends StatelessWidget {
           if (showCompany) ...<Widget>[
             AppSearchableMenuField(
               controller: companyController,
-              hintText: 'Company',
+              hintText: l10n.companyLabel,
               options: companyOptions,
               onSelected: (String? value) => onCompanySelected(value ?? ''),
             ),
@@ -69,7 +71,7 @@ class ReportFilterPanel extends StatelessWidget {
           if (showDate) ...<Widget>[
             _ReportDateField(
               controller: dateController!,
-              label: 'Date',
+              label: l10n.dateLabel,
               onTap: onDateTap!,
             ),
             const SizedBox(height: 10),
@@ -81,7 +83,7 @@ class ReportFilterPanel extends StatelessWidget {
                   Expanded(
                     child: AppSearchableMenuField(
                       controller: warehouseController,
-                      hintText: 'Warehouse',
+                      hintText: l10n.warehouseLabel,
                       options: warehouseOptions,
                       onSelected: (String? value) =>
                           onWarehouseSelected(value ?? ''),
@@ -92,7 +94,7 @@ class ReportFilterPanel extends StatelessWidget {
                   Expanded(
                     child: AppSearchableMenuField(
                       controller: itemGroupController,
-                      hintText: 'Item Group',
+                      hintText: l10n.itemGroupLabel,
                       options: itemGroupOptions,
                       onSelected: (String? value) =>
                           onItemGroupSelected(value ?? ''),
@@ -109,7 +111,7 @@ class ReportFilterPanel extends StatelessWidget {
                   Expanded(
                     child: _ReportDateField(
                       controller: fromDateController!,
-                      label: 'From Date',
+                      label: l10n.fromDateLabel,
                       onTap: onFromDateTap!,
                     ),
                   ),
@@ -118,7 +120,7 @@ class ReportFilterPanel extends StatelessWidget {
                   Expanded(
                     child: _ReportDateField(
                       controller: toDateController!,
-                      label: 'To Date',
+                      label: l10n.toDateLabel,
                       onTap: onToDateTap!,
                     ),
                   ),

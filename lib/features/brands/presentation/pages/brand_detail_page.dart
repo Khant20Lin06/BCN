@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/brand_entity.dart';
 import '../controllers/brands_controller.dart';
@@ -16,6 +17,7 @@ class BrandDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -46,7 +48,7 @@ class BrandDetailPage extends ConsumerWidget {
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: () => ref.invalidate(brandDetailProvider(brandId)),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -65,9 +67,9 @@ class BrandDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Brand Detail',
+                      l10n.detailTitle(l10n.brandLabel),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -85,7 +87,7 @@ class BrandDetailPage extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -96,25 +98,25 @@ class BrandDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _ReadOnlyField(label: 'Code', value: brand.id),
+                    _ReadOnlyField(label: l10n.codeLabel, value: brand.id),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Brand Name',
+                      label: l10n.brandNameLabel,
                       value: brand.displayName,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Description',
+                      label: l10n.descriptionLabel,
                       value: brand.description,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDate(brand.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDate(brand.modified),
                     ),
                     const SizedBox(height: 20),
@@ -124,7 +126,7 @@ class BrandDetailPage extends ConsumerWidget {
                         child: FilledButton.icon(
                           onPressed: () => _confirmDelete(context, ref, brand),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Brand'),
+                          label: Text(l10n.deleteTitle(l10n.brandLabel)),
                         ),
                       ),
                   ],
@@ -142,20 +144,21 @@ class BrandDetailPage extends ConsumerWidget {
     WidgetRef ref,
     BrandEntity brand,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Brand'),
-          content: Text('Delete ${brand.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.brandLabel)),
+          content: Text(l10n.deleteConfirmationMessage(brand.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -174,7 +177,7 @@ class BrandDetailPage extends ConsumerWidget {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Brand deleted.');
+      context.showAppSuccess(l10n.deletedSuccessfullyMessage(l10n.brandLabel));
       context.pop();
       return;
     }

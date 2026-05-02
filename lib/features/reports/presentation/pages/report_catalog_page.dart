@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../domain/entities/app_report_catalog.dart';
 
 class ReportCatalogPage extends StatelessWidget {
@@ -8,6 +10,7 @@ class ReportCatalogPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return Column(
       children: <Widget>[
         Padding(
@@ -23,7 +26,7 @@ class ReportCatalogPage extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Reports',
+                  l10n.reportsLabel,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
@@ -40,17 +43,16 @@ class ReportCatalogPage extends StatelessWidget {
               for (final AppReportDefinition definition
                   in AppReportCatalog.definitions) ...<Widget>[
                 _ReportCard(
-                  title: definition.title,
-                  description: definition.description,
+                  title: l10n.reportTitleForDefinition(definition),
+                  description: l10n.reportDescriptionForDefinition(definition),
                   icon: Icons.assessment_outlined,
                   onTap: () => context.push('/reports/${definition.slug}'),
                 ),
                 const SizedBox(height: 12),
               ],
               _ReportCard(
-                title: 'Theme Studio',
-                description:
-                    'Adjust application colors and preview the BCN theme palette.',
+                title: l10n.themeLabel,
+                description: l10n.themeStudioDescriptionLabel,
                 icon: Icons.palette_outlined,
                 onTap: () => context.push('/theme-studio'),
               ),

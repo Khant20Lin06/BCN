@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_localizations.dart';
 import 'hover_clear_suffix.dart';
 
 export 'hover_clear_suffix.dart';
@@ -34,6 +35,7 @@ class AppFormHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool compact = constraints.maxWidth < 360;
@@ -46,7 +48,7 @@ class AppFormHeader extends StatelessWidget {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Save'),
+                    : Text(l10n.saveLabel),
               )
             : null;
 
@@ -167,7 +169,7 @@ class _AppFieldClearButton extends StatelessWidget {
     return IconButton(
       key: _appFieldClearButtonKey,
       onPressed: onPressed,
-      tooltip: 'Clear',
+      tooltip: AppLocalizations.of(context)!.clearLabel,
       icon: const Icon(Icons.close_rounded),
       iconSize: 18,
       visualDensity: VisualDensity.compact,
@@ -523,13 +525,16 @@ class _AppSearchableValueFieldState extends State<AppSearchableValueField> {
     if (search == null) {
       return;
     }
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     final String normalizedQuery = query.trim();
     setState(() {
       _entries = <AppMenuEntry>[
         AppMenuEntry(
           value: _loadingEntryValue,
-          label: normalizedQuery.isEmpty ? 'Loading items...' : 'Searching...',
+          label: normalizedQuery.isEmpty
+              ? l10n.loadingItemsLabel
+              : l10n.searchingLabel,
         ),
       ];
       _showSuggestions = _focusNode.hasFocus;
@@ -544,10 +549,10 @@ class _AppSearchableValueFieldState extends State<AppSearchableValueField> {
 
       setState(() {
         _entries = results.isEmpty
-            ? const <AppMenuEntry>[
+            ? <AppMenuEntry>[
                 AppMenuEntry(
                   value: _emptyEntryValue,
-                  label: 'No items found.',
+                  label: l10n.noItemsFoundLabel,
                 ),
               ]
             : results;
@@ -559,10 +564,10 @@ class _AppSearchableValueFieldState extends State<AppSearchableValueField> {
         return;
       }
       setState(() {
-        _entries = const <AppMenuEntry>[
+        _entries = <AppMenuEntry>[
           AppMenuEntry(
             value: _emptyEntryValue,
-            label: 'No items found.',
+            label: l10n.noItemsFoundLabel,
           ),
         ];
         _showSuggestions = _focusNode.hasFocus;
@@ -967,9 +972,19 @@ class _AppRemoteSearchValueFieldState extends State<AppRemoteSearchValueField> {
       initialValue: widget.value,
       validator: widget.validator,
       builder: (FormFieldState<String> field) {
+        final AppLocalizations l10n = AppLocalizations.of(context)!;
         final ThemeData theme = Theme.of(context);
         final String normalizedDisplay = widget.displayText.trim();
         final bool isEmpty = normalizedDisplay.isEmpty;
+        final String searchTitle = widget.searchTitle == 'Select item'
+            ? l10n.selectItemTitle
+            : widget.searchTitle;
+        final String searchHintText = widget.searchHintText == 'Search...'
+            ? l10n.searchHintLabel
+            : widget.searchHintText;
+        final String emptyMessage = widget.emptyMessage == 'No results found.'
+            ? l10n.noResultsFoundLabel
+            : widget.emptyMessage;
 
         return MouseRegion(
           onEnter: (_) => setState(() => _hovering = true),
@@ -983,9 +998,9 @@ class _AppRemoteSearchValueFieldState extends State<AppRemoteSearchValueField> {
                     isScrollControlled: true,
                     builder: (BuildContext context) {
                       return _RemoteSearchPickerSheet(
-                        title: widget.searchTitle,
-                        hintText: widget.searchHintText,
-                        emptyMessage: widget.emptyMessage,
+                        title: searchTitle,
+                        hintText: searchHintText,
+                        emptyMessage: emptyMessage,
                         search: widget.search,
                       );
                     },
@@ -1105,7 +1120,8 @@ class _RemoteSearchPickerSheetState extends State<_RemoteSearchPickerSheet> {
       }
       setState(() {
         _results = const <AppMenuEntry>[];
-        _errorMessage = 'Failed to load results.';
+        _errorMessage =
+            AppLocalizations.of(context)!.failedToLoadResultsMessage;
         _loading = false;
       });
     }

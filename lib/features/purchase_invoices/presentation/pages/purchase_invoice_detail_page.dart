@@ -6,6 +6,8 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/purchase_invoice_entity.dart';
 import '../controllers/purchase_invoices_controller.dart';
@@ -18,6 +20,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canCreate = AppPermissionResolver.can(
       session,
@@ -75,7 +78,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                   onPressed: () => ref.invalidate(
                     purchaseInvoiceDetailProvider(purchaseInvoiceId),
                   ),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -104,9 +107,9 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Purchase Invoice Detail',
+                      l10n.purchaseInvoiceDetailTitle,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -126,7 +129,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -138,51 +141,53 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     _ReadOnlyField(
-                      label: 'Supplier',
+                      label: l10n.supplierLabel,
                       value: purchaseInvoice.supplier,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Company',
+                      label: l10n.companyLabel,
                       value: purchaseInvoice.company,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Posting Date',
+                      label: l10n.postingDateLabel,
                       value: _formatDate(purchaseInvoice.postingDate),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Due Date',
+                      label: l10n.dueDateLabel,
                       value: _formatDate(purchaseInvoice.dueDate),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Currency',
+                      label: l10n.currencyLabel,
                       value: purchaseInvoice.currency,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Warehouse',
+                      label: l10n.warehouseLabel,
                       value: purchaseInvoice.warehouse,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Is Paid',
-                      value: purchaseInvoice.isPaid ? 'Yes' : 'No',
+                      label: l10n.isPaidLabel,
+                      value: purchaseInvoice.isPaid ? l10n.yesLabel : l10n.noLabel,
                     ),
                     if (purchaseInvoice.isReturn ||
                         purchaseInvoice.returnAgainst.trim().isNotEmpty) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Is Return (Debit Note)',
-                        value: purchaseInvoice.isReturn ? 'Yes' : 'No',
+                        label: l10n.isReturnDebitNoteLabel,
+                        value: purchaseInvoice.isReturn
+                            ? l10n.yesLabel
+                            : l10n.noLabel,
                       ),
                     ],
                     if (purchaseInvoice.returnAgainst.trim().isNotEmpty) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Return Against',
+                        label: l10n.returnAgainstLabel,
                         value: purchaseInvoice.returnAgainst,
                       ),
                     ],
@@ -190,7 +195,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                         purchaseInvoice.paymentMode.trim().isNotEmpty) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Mode of Payment',
+                        label: l10n.modeOfPaymentLabel,
                         value: purchaseInvoice.paymentMode,
                       ),
                     ],
@@ -198,7 +203,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                         purchaseInvoice.cashBankAccount.trim().isNotEmpty) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Cash/Bank Account',
+                        label: l10n.cashBankAccountLabel,
                         value: purchaseInvoice.cashBankAccount,
                       ),
                     ],
@@ -206,50 +211,50 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                         purchaseInvoice.paymentAmount != null) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Payment Amount',
+                        label: l10n.paymentAmountLabel,
                         value:
                             '${purchaseInvoice.currency.isEmpty ? '' : '${purchaseInvoice.currency} '}${NumberDisplay.amount(purchaseInvoice.paymentAmount ?? purchaseInvoice.grandTotal)}',
                       ),
                     ],
                     const SizedBox(height: 14),
                     _PurchaseInvoiceStatusField(
-                      label: 'Status',
+                      label: l10n.statusLabel,
                       status: purchaseInvoice.statusLabel,
                     ),
                     if (purchaseInvoice.amendedFrom.trim().isNotEmpty) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Amended From',
+                        label: l10n.amendedFromLabel,
                         value: purchaseInvoice.amendedFrom,
                       ),
                     ],
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Grand Total',
+                      label: l10n.grandTotalLabel,
                       value:
                           '${purchaseInvoice.currency.isEmpty ? '' : '${purchaseInvoice.currency} '}${NumberDisplay.amount(purchaseInvoice.grandTotal)}',
                     ),
                     if (purchaseInvoice.resolvedOutstandingAmount > 0) ...<Widget>[
                       const SizedBox(height: 14),
                       _ReadOnlyField(
-                        label: 'Outstanding Amount',
+                        label: l10n.outstandingAmountLabel,
                         value:
                             '${purchaseInvoice.currency.isEmpty ? '' : '${purchaseInvoice.currency} '}${NumberDisplay.amount(purchaseInvoice.resolvedOutstandingAmount)}',
                       ),
                     ],
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDateTime(purchaseInvoice.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDateTime(purchaseInvoice.modified),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Items',
+                      l10n.itemsLabel,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w900,
                       ),
@@ -257,7 +262,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                     const SizedBox(height: 10),
                     if (purchaseInvoice.items.isEmpty)
                       Text(
-                        'No items found.',
+                        l10n.noPurchaseInvoiceItemsFoundMessage,
                         style: Theme.of(context).textTheme.bodyMedium,
                       )
                     else
@@ -300,20 +305,20 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    'Qty ${NumberDisplay.decimal(line.qty)}',
+                                    '${l10n.qtyLabel} ${NumberDisplay.decimal(line.qty)}',
                                   ),
                                   Text(
-                                    'Rate ${NumberDisplay.amount(line.rate ?? 0)}',
+                                    '${l10n.rateLabel} ${NumberDisplay.amount(line.rate ?? 0)}',
                                   ),
-                                  if (uom.isNotEmpty) Text('UOM $uom'),
+                                  if (uom.isNotEmpty) Text('${l10n.uomLabel} $uom'),
                                   if (warehouse.isNotEmpty)
-                                    Text('Warehouse $warehouse'),
+                                    Text('${l10n.warehouseLabel} $warehouse'),
                                   if (batchNo.isNotEmpty)
-                                    Text('Batch No $batchNo'),
+                                    Text('${l10n.batchNoLabel} $batchNo'),
                                   if (serialNo.isNotEmpty)
-                                    Text('Serial No $serialNo'),
+                                    Text('${l10n.serialNoLabel} $serialNo'),
                                   if (expiryDate.isNotEmpty)
-                                    Text('Expiry Date $expiryDate'),
+                                    Text('${l10n.expiryDateLabel} $expiryDate'),
                                 ],
                               ),
                             ),
@@ -328,7 +333,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmSubmit(context, ref, purchaseInvoice),
                           icon: const Icon(Icons.check_circle_outline_rounded),
-                          label: const Text('Submit Purchase Invoice'),
+                          label: Text('${l10n.submitLabel} ${l10n.purchaseInvoiceLabel}'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -340,7 +345,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmCancel(context, ref, purchaseInvoice),
                           icon: const Icon(Icons.undo_rounded),
-                          label: const Text('Cancel Purchase Invoice'),
+                          label: Text(l10n.cancelInvoiceLabel),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -352,7 +357,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _openPaymentSheet(context, ref, purchaseInvoice),
                           icon: const Icon(Icons.payments_outlined),
-                          label: const Text('Payment'),
+                          label: Text(l10n.paymentLabel),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -366,7 +371,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                             extra: purchaseInvoice.id,
                           ),
                           icon: const Icon(Icons.copy_all_outlined),
-                          label: const Text('Amend Purchase Invoice'),
+                          label: Text('${l10n.amendLabel} ${l10n.purchaseInvoiceLabel}'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -382,7 +387,9 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                             },
                           ),
                           icon: const Icon(Icons.assignment_return_rounded),
-                          label: const Text('Create Return Purchase Invoice'),
+                          label: Text(
+                            '${l10n.createTitle(l10n.returnLabel)} ${l10n.purchaseInvoiceLabel}',
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -394,7 +401,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmDelete(context, ref, purchaseInvoice),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Purchase Invoice'),
+                          label: Text(l10n.deleteTitle(l10n.purchaseInvoiceLabel)),
                         ),
                       ),
                   ],
@@ -412,9 +419,10 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
     WidgetRef ref,
     PurchaseInvoiceEntity purchaseInvoice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!purchaseInvoice.canDeleteDirectly) {
       context.showAppError(
-        'Submitted purchase invoices must be cancelled before deletion.',
+        l10n.submittedPurchaseInvoicesMustBeCancelledBeforeDeletionMessage,
       );
       return;
     }
@@ -423,16 +431,16 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Purchase Invoice'),
-          content: Text('Delete ${purchaseInvoice.id}?'),
+          title: Text(l10n.deleteTitle(l10n.purchaseInvoiceLabel)),
+          content: Text(l10n.deleteConfirmationMessage(purchaseInvoice.id)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -451,12 +459,12 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Purchase Invoice deleted.');
+      context.showAppSuccess(l10n.purchaseInvoiceDeletedMessage);
       context.pop();
       return;
     }
 
-    context.showAppFailure(failure);
+    context.showAppFailure(l10n.localizedPurchaseInvoiceFailure(failure));
   }
 
   Future<void> _confirmSubmit(
@@ -464,6 +472,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
     WidgetRef ref,
     PurchaseInvoiceEntity purchaseInvoice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!purchaseInvoice.isDraft) {
       return;
     }
@@ -472,16 +481,16 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Submit Purchase Invoice'),
-          content: Text('Submit ${purchaseInvoice.id}?'),
+          title: Text('${l10n.submitLabel} ${l10n.purchaseInvoiceLabel}'),
+          content: Text('${l10n.submitLabel} ${purchaseInvoice.id}?'),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Submit'),
+              child: Text(l10n.submitLabel),
             ),
           ],
         );
@@ -501,9 +510,9 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
 
     if (failure == null) {
       ref.invalidate(purchaseInvoiceDetailProvider(purchaseInvoice.id));
-      context.showAppSuccess('Purchase invoice submitted.');
+      context.showAppSuccess(l10n.purchaseInvoiceSubmittedMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedPurchaseInvoiceFailure(failure));
     }
   }
 
@@ -512,6 +521,7 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
     WidgetRef ref,
     PurchaseInvoiceEntity purchaseInvoice,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     if (!purchaseInvoice.isSubmitted) {
       return;
     }
@@ -520,16 +530,16 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Cancel Purchase Invoice'),
-          content: Text('Cancel ${purchaseInvoice.id}?'),
+          title: Text(l10n.cancelInvoiceLabel),
+          content: Text('${l10n.cancelInvoiceLabel} ${purchaseInvoice.id}?'),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Keep Submitted'),
+              child: Text(l10n.keepSubmittedLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Cancel Invoice'),
+              child: Text(l10n.cancelInvoiceLabel),
             ),
           ],
         );
@@ -549,11 +559,9 @@ class PurchaseInvoiceDetailPage extends ConsumerWidget {
 
     if (failure == null) {
       ref.invalidate(purchaseInvoiceDetailProvider(purchaseInvoice.id));
-      context.showAppSuccess(
-        'Purchase invoice cancelled. You can amend or delete it now.',
-      );
+      context.showAppSuccess(l10n.purchaseInvoiceCancelledMessage);
     } else {
-      context.showAppFailure(failure);
+      context.showAppFailure(l10n.localizedPurchaseInvoiceFailure(failure));
     }
   }
 
@@ -659,9 +667,10 @@ class _PurchaseInvoiceStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final _StatusTone tone = _resolveStatusTone(theme, status);
-    final String label = status.trim().isEmpty ? 'Draft' : status.trim();
+    final String label = status.trim().isEmpty ? l10n.draftLabel : status.trim();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

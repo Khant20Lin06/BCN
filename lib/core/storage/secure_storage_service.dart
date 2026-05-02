@@ -31,6 +31,7 @@ class SecureStorageService {
       'preferred_printer_interface';
   static const String _preferredEscPosImageFallbackKey =
       'preferred_esc_pos_image_fallback';
+  static const String _preferredAppLocaleKey = 'preferred_app_locale';
   static const String _preferredDateFormatKey = 'preferred_date_format';
   static const String _preferredAvailableBatchDateKey =
       'preferred_available_batch_date';
@@ -284,6 +285,29 @@ class SecureStorageService {
 
   Future<void> clearPreferredEscPosImageFallbackEnabled() async {
     await _storage.delete(key: _preferredEscPosImageFallbackKey);
+  }
+
+  Future<void> savePreferredAppLocaleCode(String languageCode) async {
+    await _storage.write(
+      key: _preferredAppLocaleKey,
+      value: languageCode.trim().toLowerCase(),
+    );
+  }
+
+  Future<String?> getPreferredAppLocaleCode() async {
+    final String? raw = await _readSafely(_preferredAppLocaleKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    final String normalized = raw.trim().toLowerCase();
+    if (normalized == 'en' || normalized == 'my') {
+      return normalized;
+    }
+    return null;
+  }
+
+  Future<void> clearPreferredAppLocaleCode() async {
+    await _storage.delete(key: _preferredAppLocaleKey);
   }
 
   Future<void> savePreferredDateFormat(String dateFormat) async {

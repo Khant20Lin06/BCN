@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/warehouse_entity.dart';
 import '../controllers/warehouses_controller.dart';
@@ -16,6 +17,7 @@ class WarehouseDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).session;
     final bool canWrite = AppPermissionResolver.can(
       session,
@@ -47,7 +49,7 @@ class WarehouseDetailPage extends ConsumerWidget {
                 FilledButton(
                   onPressed: () =>
                       ref.invalidate(warehouseDetailProvider(warehouseId)),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retryLabel),
                 ),
               ],
             ),
@@ -66,9 +68,9 @@ class WarehouseDetailPage extends ConsumerWidget {
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Warehouse Detail',
+                      l10n.detailTitle(l10n.warehouseLabel),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -86,7 +88,7 @@ class WarehouseDetailPage extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                      label: Text(l10n.editLabel),
                     ),
                 ],
               ),
@@ -97,34 +99,34 @@ class WarehouseDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _ReadOnlyField(label: 'Code', value: warehouse.id),
+                    _ReadOnlyField(label: l10n.codeLabel, value: warehouse.id),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Warehouse Name',
+                      label: l10n.warehouseNameLabel,
                       value: warehouse.displayName,
                     ),
                     const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Company', value: warehouse.company),
+                    _ReadOnlyField(label: l10n.companyLabel, value: warehouse.company),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Parent Warehouse',
+                      label: l10n.parentWarehouseLabel,
                       value: warehouse.parentWarehouse,
                     ),
                     const SizedBox(height: 14),
-                    _ReadOnlyField(label: 'Type', value: warehouse.typeLabel),
+                    _ReadOnlyField(label: l10n.typeLabel, value: warehouse.typeLabel),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Status',
+                      label: l10n.statusLabel,
                       value: warehouse.statusLabel,
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Creation',
+                      label: l10n.creationLabel,
                       value: _formatDate(warehouse.creation),
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
-                      label: 'Modified',
+                      label: l10n.modifiedLabel,
                       value: _formatDate(warehouse.modified),
                     ),
                     const SizedBox(height: 20),
@@ -135,7 +137,7 @@ class WarehouseDetailPage extends ConsumerWidget {
                           onPressed: () =>
                               _confirmDelete(context, ref, warehouse),
                           icon: const Icon(Icons.delete_forever_rounded),
-                          label: const Text('Delete Warehouse'),
+                          label: Text(l10n.deleteTitle(l10n.warehouseLabel)),
                         ),
                       ),
                   ],
@@ -153,20 +155,21 @@ class WarehouseDetailPage extends ConsumerWidget {
     WidgetRef ref,
     WarehouseEntity warehouse,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Warehouse'),
-          content: Text('Delete ${warehouse.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.warehouseLabel)),
+          content: Text(l10n.deleteConfirmationMessage(warehouse.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -185,7 +188,9 @@ class WarehouseDetailPage extends ConsumerWidget {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Warehouse deleted.');
+      context.showAppSuccess(
+        l10n.deletedSuccessfullyMessage(l10n.warehouseLabel),
+      );
       context.pop();
       return;
     }

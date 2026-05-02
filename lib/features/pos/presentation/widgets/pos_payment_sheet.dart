@@ -7,6 +7,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 import '../../domain/entities/pos_cart_models.dart';
 import '../controllers/pos_cart_controller.dart';
@@ -59,6 +60,7 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
         : cartEntries;
     final ThemeData theme = Theme.of(context);
     final EdgeInsets insets = MediaQuery.viewInsetsOf(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final double subtotal = _subtotal(effectiveEntries);
     final bool isReturnMode = widget.checkoutDraft.isReturnMode;
     final double signedSubtotal = isReturnMode ? -subtotal : subtotal;
@@ -98,32 +100,36 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
               ),
               const SizedBox(height: 14),
               Text(
-                isReturnMode ? 'Process Return' : 'Process To Payment',
+                isReturnMode
+                    ? l10n.posProcessReturnLabel
+                    : l10n.posProcessToPaymentLabel,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 14),
               _PaymentSummaryRow(
-                label: isReturnMode ? 'Refund Total' : 'Subtotal',
+                label: isReturnMode
+                    ? l10n.posRefundTotalLabel
+                    : l10n.subtotalLabel,
                 value: money(signedSubtotal),
               ),
               const SizedBox(height: 12),
               AppHoverClearTextFormField(
                 controller: _totalController,
                 readOnly: true,
-                decoration: const InputDecoration(
-                  labelText: 'Total',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.totalLabel,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               AppHoverClearTextFormField(
                 initialValue: widget.checkoutDraft.customer,
                 readOnly: true,
-                decoration: const InputDecoration(
-                  labelText: 'Customer',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.customerLabel,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               if (customerEmail.isNotEmpty) ...<Widget>[
@@ -131,9 +137,9 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
                 AppHoverClearTextFormField(
                   initialValue: customerEmail,
                   readOnly: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.emailLabel,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               ],
@@ -142,22 +148,24 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
                 AppHoverClearTextFormField(
                   initialValue: customerPhoneNumber,
                   readOnly: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Phone Number',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.phoneNumberLabel,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               ],
               const SizedBox(height: 12),
               Text(
-                isReturnMode ? 'Refund Method *' : 'Pay Method *',
+                isReturnMode
+                    ? l10n.posRefundMethodLabel
+                    : l10n.posPayMethodLabel,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 10),
               if (_loadingPayMethods && _payMethods.isEmpty)
-                const AppLoadingValueField(label: 'Loading payment methods...')
+                AppLoadingValueField(label: l10n.loadingPaymentMethodsLabel)
               else
                 Wrap(
                   spacing: 10,
@@ -197,7 +205,9 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
                           child: CircularProgressIndicator(strokeWidth: 2.2),
                         )
                       : Text(
-                          isReturnMode ? 'Confirm Return' : 'Confirm Payment',
+                          isReturnMode
+                              ? l10n.posConfirmReturnLabel
+                              : l10n.posConfirmPaymentLabel,
                         ),
                 ),
               ),
@@ -268,13 +278,19 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
     }
     if (cartEntries.isEmpty) {
       context.showAppError(
-        'Cart is empty. Add items before confirming payment.',
+        AppLocalizations.of(
+          context,
+        )!.posCartEmptyAddItemsBeforeConfirmingPaymentMessage,
       );
       return;
     }
     final String paymentMode = _selectedPayMethod.trim();
     if (paymentMode.isEmpty) {
-      context.showAppError('Select a pay method before confirming payment.');
+      context.showAppError(
+        AppLocalizations.of(
+          context,
+        )!.posSelectPayMethodBeforeConfirmingPaymentMessage,
+      );
       return;
     }
 
@@ -300,16 +316,23 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
           closeCurrentSheet: true,
         );
       case PosCheckoutFlowResultType.validationError:
-        context.showAppError(result.message ?? 'Unable to continue checkout.');
+        context.showAppError(
+          result.message ??
+              AppLocalizations.of(context)!.posUnableToContinueCheckoutMessage,
+        );
       case PosCheckoutFlowResultType.failure:
         context.showAppFailure(
           result.failure ??
-              const ValidationFailure(message: 'Checkout failed.'),
+              ValidationFailure(
+                message: AppLocalizations.of(context)!.posCheckoutFailedMessage,
+              ),
         );
       case PosCheckoutFlowResultType.draftCreatedPendingSubmit:
         context.showAppError(
           result.message ??
-              'Sales invoice was created as draft, but submit failed.',
+              AppLocalizations.of(
+                context,
+              )!.posSalesInvoiceCreatedDraftSubmitFailedMessage,
         );
         Navigator.of(context).pop();
     }

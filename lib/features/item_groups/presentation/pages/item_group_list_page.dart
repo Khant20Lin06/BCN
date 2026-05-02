@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/widgets/search_field.dart';
 import '../../domain/entities/item_group_entity.dart';
@@ -39,6 +40,7 @@ class _ItemGroupListPageState extends ConsumerState<ItemGroupListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ItemGroupsState state = ref.watch(itemGroupsControllerProvider);
     final ItemGroupsController controller = ref.read(
       itemGroupsControllerProvider.notifier,
@@ -76,9 +78,9 @@ class _ItemGroupListPageState extends ConsumerState<ItemGroupListPage> {
                 icon: const Icon(Icons.menu_rounded),
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Item Groups',
+                  l10n.itemGroupsLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -86,7 +88,7 @@ class _ItemGroupListPageState extends ConsumerState<ItemGroupListPage> {
                 FilledButton.icon(
                   onPressed: () => context.push('/item-groups/new'),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add'),
+                  label: Text(l10n.addLabel),
                 ),
             ],
           ),
@@ -96,7 +98,7 @@ class _ItemGroupListPageState extends ConsumerState<ItemGroupListPage> {
           child: SearchField(
             controller: _searchController,
             onChanged: controller.onSearchChanged,
-            hintText: 'Search by item group name or parent...',
+            hintText: l10n.searchItemGroupsHint,
           ),
         ),
         const SizedBox(height: 10),
@@ -129,20 +131,22 @@ class _ItemGroupListPageState extends ConsumerState<ItemGroupListPage> {
     }
 
     if (state.status == ItemGroupsStatus.error && state.itemGroups.isEmpty) {
+      final String message =
+          state.errorMessage ?? AppLocalizations.of(context)!.failedToLoadItemGroupsMessage;
       return AppLoadErrorReporter(
-        message: state.errorMessage ?? 'Failed to load item groups',
+        message: message,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(state.errorMessage ?? 'Failed to load item groups'),
+                Text(message),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: () =>
                       controller.loadItemGroups(refreshParents: true),
-                  child: const Text('Retry'),
+                  child: Text(AppLocalizations.of(context)!.retryLabel),
                 ),
               ],
             ),
@@ -153,8 +157,8 @@ class _ItemGroupListPageState extends ConsumerState<ItemGroupListPage> {
 
     if (state.itemGroups.isEmpty) {
       final String message = state.hasActiveFilters
-          ? 'No item groups match the current search.'
-          : 'No item groups found. Tap Add to create your first item group.';
+          ? AppLocalizations.of(context)!.noItemGroupsMatchSearchMessage
+          : AppLocalizations.of(context)!.noItemGroupsFoundMessage;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -255,20 +259,21 @@ class _ItemGroupListPageState extends ConsumerState<ItemGroupListPage> {
     BuildContext context,
     ItemGroupEntity itemGroup,
   ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Delete Item Group'),
-          content: Text('Delete ${itemGroup.displayName}?'),
+          title: Text(l10n.deleteTitle(l10n.itemGroupLabel)),
+          content: Text(l10n.deleteConfirmationMessage(itemGroup.displayName)),
           actions: <Widget>[
             TextButton(
               onPressed: () => context.pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancelLabel),
             ),
             FilledButton(
               onPressed: () => context.pop(true),
-              child: const Text('Delete'),
+              child: Text(l10n.deleteLabel),
             ),
           ],
         );
@@ -287,7 +292,9 @@ class _ItemGroupListPageState extends ConsumerState<ItemGroupListPage> {
     }
 
     if (failure == null) {
-      context.showAppSuccess('Item group deleted.');
+      context.showAppSuccess(
+        l10n.deletedSuccessfullyMessage(l10n.itemGroupLabel),
+      );
     } else {
       context.showAppFailure(failure);
     }
@@ -299,6 +306,7 @@ class _ItemGroupTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle headerStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w800,
@@ -314,9 +322,9 @@ class _ItemGroupTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 4, child: Text('Item Group', style: headerStyle)),
-          Expanded(flex: 4, child: Text('Parent', style: headerStyle)),
-          Expanded(flex: 2, child: Text('Type', style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.itemGroupLabel, style: headerStyle)),
+          Expanded(flex: 4, child: Text(l10n.parentLabel, style: headerStyle)),
+          Expanded(flex: 2, child: Text(l10n.typeLabel, style: headerStyle)),
           const SizedBox(width: 32),
         ],
       ),
@@ -343,6 +351,7 @@ class _ItemGroupListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeData theme = Theme.of(context);
     final TextStyle titleStyle = theme.textTheme.titleSmall!.copyWith(
       fontWeight: FontWeight.w800,
@@ -396,7 +405,7 @@ class _ItemGroupListRow extends StatelessWidget {
                 primary: itemGroup.parentItemGroup.trim().isEmpty
                     ? '-'
                     : itemGroup.parentItemGroup.trim(),
-                secondary: 'Parent Item Group',
+                secondary: l10n.parentItemGroupLabel,
                 valueStyle: valueStyle,
                 secondaryStyle: secondaryStyle,
               ),
@@ -405,7 +414,9 @@ class _ItemGroupListRow extends StatelessWidget {
               flex: 2,
               child: _InfoCell(
                 primary: itemGroup.typeLabel,
-                secondary: itemGroup.isGroup ? 'Nested group' : 'Assignable',
+                secondary: itemGroup.isGroup
+                    ? l10n.nestedGroupLabel
+                    : l10n.assignableLabel,
                 valueStyle: valueStyle.copyWith(
                   color: itemGroup.isGroup
                       ? theme.colorScheme.primary
@@ -484,20 +495,17 @@ class _ItemGroupActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final List<PopupMenuEntry<String>> entries = <PopupMenuEntry<String>>[];
     if (canRead) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'view', child: Text('View')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'view', child: Text(l10n.viewLabel)));
     }
     if (canWrite) {
-      entries.add(
-        const PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
-      );
+      entries.add(PopupMenuItem<String>(value: 'edit', child: Text(l10n.editLabel)));
     }
     if (canDelete) {
       entries.add(
-        const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+        PopupMenuItem<String>(value: 'delete', child: Text(l10n.deleteLabel)),
       );
     }
 
