@@ -69,6 +69,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get dateLabel => 'ရက်စွဲ';
 
   @override
+  String get dateAndTimeLabel => 'နေ့စွဲနှင့် အချိန်';
+
+  @override
   String get fromDateLabel => 'စတင်ရက်';
 
   @override
@@ -162,6 +165,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get stockBalancesLabel => 'ကုန်လက်ကျန်များ';
 
   @override
+  String get stockTakingTitle => 'ကုန်စာရင်းကောက်ယူမှု';
+
+  @override
   String get expenseTypeLabel => 'အသုံးစရိတ် ခေါင်းစဉ်';
 
   @override
@@ -199,6 +205,15 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get qtyLabel => 'အရေအတွက်';
+
+  @override
+  String get groundQtyLabel => 'မြေပေါ် အရေအတွက်';
+
+  @override
+  String get transactionDateLabel => 'ငွေလွှဲရက်စွဲ';
+
+  @override
+  String get transactionTimeLabel => 'ငွေလွှဲအချိန်';
 
   @override
   String get priceLabel => 'ဈေးနှုန်း';
@@ -414,6 +429,137 @@ class AppLocalizationsMy extends AppLocalizations {
       'Application အရောင်များကို ပြင်ဆင်ပြီး BCN theme palette ကို ကြိုတင်ကြည့်နိုင်သည်။';
 
   @override
+  String get themeStudioTitleLabel => 'Theme Studio';
+
+  @override
+  String get resetLabel => 'မူလအတိုင်းပြန်ထားမည်';
+
+  @override
+  String get themeChoosePresetOrCustomDescriptionLabel =>
+      'အသင့်ပါသော အရောင်တစ်ခုကို ရွေးနိုင်သလို ကိုယ်ပိုင်အရောင်ကိုလည်း ရွေးနိုင်သည်။';
+
+  @override
+  String get themeResetToDefaultColorsMessage =>
+      'Theme ကို မူလအရောင်များသို့ ပြန်ထားပြီးပါပြီ။';
+
+  @override
+  String themeColorUpdatedMessage(String sectionLabel) {
+    return '$sectionLabel အရောင်ကို ပြင်ပြီးပါပြီ။';
+  }
+
+  @override
+  String themeSectionUpdatedMessage(String sectionLabel) {
+    return '$sectionLabel ကို ပြင်ပြီးပါပြီ။';
+  }
+
+  @override
+  String themeColorRemovedMessage(String sectionLabel) {
+    return '$sectionLabel အရောင်ကို ဖယ်ရှားပြီးပါပြီ။';
+  }
+
+  @override
+  String themePickerTitleLabel(String sectionLabel) {
+    return '$sectionLabel ကို ရွေးပါ';
+  }
+
+  @override
+  String get themePickerDescriptionLabel =>
+      'လိုချင်သော အရောင်အရိပ်ကို ရွေးရန် color area ကို ထိပါ။';
+
+  @override
+  String get themeAddColorLabel => 'အရောင်ထည့်မည်';
+
+  @override
+  String get themeDeleteSelectedColorLabel => 'ရွေးထားသော အရောင်ကို ဖျက်မည်';
+
+  @override
+  String get themePickCustomColorLabel => 'ကိုယ်ပိုင်အရောင် ရွေးမည်';
+
+  @override
+  String get themePickCustomColorDescriptionLabel =>
+      'picker မှ အရောင်ရွေးရန် နှိပ်ပါ။';
+
+  @override
+  String get themePickColorLabel => 'အရောင်ရွေးမည်';
+
+  @override
+  String get themeLivePreviewLabel => 'တိုက်ရိုက် ကြိုတင်ကြည့်ရှုမှု';
+
+  @override
+  String get themePreviewHeaderNavbarLabel => 'ခေါင်းစီး Navbar';
+
+  @override
+  String get themePreviewBackgroundContentAreaLabel =>
+      'နောက်ခံနှင့် အကြောင်းအရာဧရိယာ';
+
+  @override
+  String get themePreviewInputFillLabel => 'Input fill ကြိုတင်ကြည့်ရှုမှု';
+
+  @override
+  String get themeSelectedLabel => 'ရွေးထားသည်';
+
+  @override
+  String get themeMutedTextPreviewLabel => 'မှိန်စာသား ကြိုတင်ကြည့်ရှုမှု';
+
+  @override
+  String get themeTableHeaderPreviewLabel => 'ဇယားခေါင်းစီး ကြိုတင်ကြည့်ရှုမှု';
+
+  @override
+  String get themeIconAccentPreviewLabel => 'Icon accent ကြိုတင်ကြည့်ရှုမှု';
+
+  @override
+  String get themeOverlayScrimPreviewLabel =>
+      'Overlay / Scrim ကြိုတင်ကြည့်ရှုမှု';
+
+  @override
+  String get themeSectionPrimaryLabel => 'အဓိကအရောင်';
+
+  @override
+  String get themeSectionBackgroundLabel => 'နောက်ခံ';
+
+  @override
+  String get themeSectionSurfaceLabel => 'Surface / Card';
+
+  @override
+  String get themeSectionBorderLabel => 'Border / Outline';
+
+  @override
+  String get themeSectionMutedTextLabel => 'မှိန်စာသား';
+
+  @override
+  String get themeSectionActiveLabel => 'ရွေးထား / Active';
+
+  @override
+  String get themeSectionInputFillLabel => 'Input Fill';
+
+  @override
+  String get themeSectionSuccessLabel => 'အောင်မြင်မှု';
+
+  @override
+  String get themeSectionWarningLabel => 'သတိပေးချက်';
+
+  @override
+  String get themeSectionErrorLabel => 'အမှား';
+
+  @override
+  String get themeSectionTableHeaderLabel => 'ဇယားခေါင်းစီး';
+
+  @override
+  String get themeSectionInactiveLabel => 'မသုံးနိုင် / Inactive';
+
+  @override
+  String get themeSectionIconAccentLabel => 'Icon / Accent';
+
+  @override
+  String get themeSectionOverlayLabel => 'Overlay / Scrim';
+
+  @override
+  String get themeSectionNavigationLabel => 'အောက်ခြေနှင့် ခေါင်းစီး Navbar';
+
+  @override
+  String get themeSectionButtonLabel => 'ခလုတ်';
+
+  @override
   String get goToWebsiteLabel => 'ဝက်ဘ်ဆိုက်သို့သွားမည်';
 
   @override
@@ -499,6 +645,13 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get posCheckoutTitle => 'ငွေရှင်းမည်';
+
+  @override
+  String get posCheckoutSuccessTitle => 'အောင်မြင်ပါသည်';
+
+  @override
+  String get posCheckoutPrintNowPromptMessage =>
+      'အခုချက်ချင်း ပရင့်ထုတ်ချင်ပါသလား။';
 
   @override
   String get posReturnInformationTitle => 'ပြန်အမ်း အချက်အလက်';
@@ -1502,6 +1655,14 @@ class AppLocalizationsMy extends AppLocalizations {
       'ကုန်ပစ္စည်းကုဒ်၊ အမည်၊ barcode၊ ကုန်လှောင်ရုံဖြင့် ရှာပါ';
 
   @override
+  String get stockTakingSearchHint =>
+      'ကုန်ပစ္စည်းကုဒ်ကို scan လုပ်ပါ သို့မဟုတ် ရိုက်ထည့်ပါ';
+
+  @override
+  String get stockTakingLookupHint =>
+      'ကုန်လှောင်ရုံကို အရင်ရွေးပြီးနောက် ကုန်ပစ္စည်းကုဒ်ကို scan လုပ်ပါ သို့မဟုတ် ရိုက်ထည့်ပြီး လက်ရှိကုန်လက်ကျန်ကို တင်ပါ။';
+
+  @override
   String get searchExpenseEntriesHint => 'ID သို့မဟုတ် ရက်စွဲဖြင့် ရှာပါ...';
 
   @override
@@ -1735,6 +1896,74 @@ class AppLocalizationsMy extends AppLocalizations {
   String get scanBarcodeOrQrTooltip => 'Barcode / QR scan လုပ်မည်';
 
   @override
+  String get loadItemLabel => 'ကုန်ပစ္စည်းတင်မည်';
+
+  @override
+  String get stockTakingSelectWarehouseFirstMessage =>
+      'ကုန်လှောင်ရုံကို အရင်ရွေးပါ။';
+
+  @override
+  String stockTakingNoStockFoundMessage(String query, String warehouse) {
+    return '$warehouse အတွက် $query နှင့်ကိုက်ညီသော ကုန်လက်ကျန်မတွေ့ပါ။';
+  }
+
+  @override
+  String get stockTakingLoadItemFirstMessage => 'ကုန်ပစ္စည်းကို အရင်တင်ပါ။';
+
+  @override
+  String stockTakingSavedMessage(String documentId) {
+    return 'Stock Taking ကို $documentId အဖြစ် သိမ်းပြီးပါပြီ။';
+  }
+
+  @override
+  String get searchStockTakingsHint =>
+      'ကုန်ပစ္စည်း၊ ကုန်လှောင်ရုံ သို့မဟုတ် စာရွက်စာတမ်းအမှတ်ဖြင့် ရှာပါ...';
+
+  @override
+  String get failedToLoadStockTakingsMessage =>
+      'ကုန်စာရင်းကောက်ယူမှု records များကို မတင်နိုင်ပါ။';
+
+  @override
+  String get noStockTakingsFoundMessage =>
+      'ကုန်စာရင်းကောက်ယူမှု records မတွေ့ပါ။ ပထမဆုံး record ဖန်တီးရန် Add ကိုနှိပ်ပါ။';
+
+  @override
+  String get noStockTakingsMatchSearchMessage =>
+      'လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်စာရင်းကောက်ယူမှု records မတွေ့ပါ။';
+
+  @override
+  String get createStockTakingTitle => 'ကုန်စာရင်းကောက်ယူမှု ဖန်တီးမည်';
+
+  @override
+  String get editStockTakingTitle => 'ကုန်စာရင်းကောက်ယူမှု ပြင်ဆင်မည်';
+
+  @override
+  String get stockTakingCreatedMessage =>
+      'ကုန်စာရင်းကောက်ယူမှုကို ဖန်တီးပြီးပါပြီ။';
+
+  @override
+  String get stockTakingUpdatedMessage =>
+      'ကုန်စာရင်းကောက်ယူမှုကို ပြင်ဆင်ပြီးပါပြီ။';
+
+  @override
+  String get stockTakingDeletedMessage =>
+      'ကုန်စာရင်းကောက်ယူမှုကို ဖျက်ပြီးပါပြီ။';
+
+  @override
+  String get deleteStockTakingTitle => 'ကုန်စာရင်းကောက်ယူမှု ဖျက်မည်';
+
+  @override
+  String deleteStockTakingConfirmationMessage(String documentId) {
+    return '$documentId ကို ဖျက်မလား။';
+  }
+
+  @override
+  String get submittedLabel => 'တင်ပြီး';
+
+  @override
+  String get cancelledLabel => 'ပယ်ဖျက်ပြီး';
+
+  @override
   String noStockItemFoundForBarcodeMessage(String barcode) {
     return 'barcode $barcode အတွက် ကုန်ပစ္စည်းမတွေ့ပါ။';
   }
@@ -1888,6 +2117,11 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String fieldValidDateMessage(String field) {
     return '$field သည် မှန်ကန်သော ရက်စွဲ ဖြစ်ရမည်။';
+  }
+
+  @override
+  String fieldValidTimeMessage(String field) {
+    return '$field သည် မှန်ကန်သော အချိန် ဖြစ်ရမည်။';
   }
 
   @override
@@ -2742,7 +2976,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get footerLinesHint => 'ကျေးဇူးတင်ပါသည်\nထပ်မံလာရောက်ပါ';
 
   @override
-  String get searchBatchItemsHintShort => 'Search items...';
+  String get searchBatchItemsHintShort => 'ပစ္စည်းများကို ရှာပါ...';
 
   @override
   String get standaloneReceiptDetailLinesHint =>

@@ -68,6 +68,9 @@ import '../../features/item_prices/presentation/pages/item_price_form_page.dart'
 import '../../features/item_prices/presentation/pages/item_price_list_page.dart';
 import '../../features/stock_balances/presentation/pages/stock_balance_detail_page.dart';
 import '../../features/stock_balances/presentation/pages/stock_balance_list_page.dart';
+import '../../features/stock_taking/presentation/pages/stock_taking_detail_page.dart';
+import '../../features/stock_taking/presentation/pages/stock_taking_list_page.dart';
+import '../../features/stock_taking/presentation/pages/stock_taking_page.dart';
 import '../../features/users/presentation/pages/user_detail_page.dart';
 import '../../features/users/presentation/pages/user_form_page.dart';
 import '../../core/storage/secure_storage_service.dart';
@@ -225,6 +228,7 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
   const String salesInvoicesPath = AppNavigationConfig.salesInvoicesRoute;
   const String itemPricesPath = AppNavigationConfig.itemPricesRoute;
   const String stockBalancesPath = AppNavigationConfig.stockBalancesRoute;
+  const String stockTakingPath = AppNavigationConfig.stockTakingRoute;
   const String expensesPath = AppNavigationConfig.expensesRoute;
   const String expenseTypesPath = AppNavigationConfig.expenseTypesRoute;
   const String expenseEntriesPath = AppNavigationConfig.expenseEntriesRoute;
@@ -799,6 +803,38 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
                     redirect: (BuildContext context, GoRouterState state) {
                       final String id = state.pathParameters['id'] ?? '';
                       return '$stockBalancesPath/${Uri.encodeComponent(Uri.decodeComponent(id))}';
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: stockTakingPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const StockTakingListPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'new',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const StockTakingFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String id = state.pathParameters['id'] ?? '';
+                  return StockTakingDetailPage(
+                    stockTakingId: Uri.decodeComponent(id),
+                  );
+                },
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'edit',
+                    builder: (BuildContext context, GoRouterState state) {
+                      final String id = state.pathParameters['id'] ?? '';
+                      return StockTakingFormPage(
+                        stockTakingId: Uri.decodeComponent(id),
+                      );
                     },
                   ),
                 ],

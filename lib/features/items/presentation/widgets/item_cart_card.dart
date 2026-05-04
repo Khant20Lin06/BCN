@@ -22,16 +22,16 @@ class ItemCartCard extends StatelessWidget {
       fontWeight: FontWeight.w800,
       letterSpacing: 0.2,
     );
-    final TextStyle titleStyle = theme.textTheme.titleSmall!.copyWith(
+    final TextStyle titleStyle = theme.textTheme.titleMedium!.copyWith(
       fontWeight: FontWeight.w800,
-      height: 1.1,
+      height: 1.0,
     );
     final TextStyle metaStyle = theme.textTheme.labelSmall!.copyWith(
       fontWeight: FontWeight.w600,
-      height: 1.15,
+      height: 1.1,
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final TextStyle priceStyle = theme.textTheme.titleSmall!.copyWith(
+    final TextStyle priceStyle = theme.textTheme.titleMedium!.copyWith(
       color: theme.colorScheme.primary,
       fontWeight: FontWeight.w900,
       height: 1.0,
@@ -64,7 +64,7 @@ class ItemCartCard extends StatelessWidget {
           ],
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -74,7 +74,7 @@ class ItemCartCard extends StatelessWidget {
                   children: <Widget>[
                     Container(
                       width: double.infinity,
-                      height: 130,
+                      height: 122,
                       color: theme.colorScheme.surfaceContainerHighest
                           .withValues(alpha: 0.42),
                       child: imageUrl.isEmpty
@@ -107,30 +107,41 @@ class ItemCartCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                item.itemName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: titleStyle,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                itemCode.isEmpty ? '-' : itemCode,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: metaStyle,
-              ),
-              const SizedBox(height: 1),
-              Text(
-                item.itemGroup,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: metaStyle,
-              ),
-              const SizedBox(height: 2),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(displayPrice, style: priceStyle),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        item.itemName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        itemCode.isEmpty ? '-' : itemCode,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: metaStyle,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        item.itemGroup,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: metaStyle,
+                      ),
+                      const SizedBox(height: 2),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(displayPrice, style: priceStyle),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

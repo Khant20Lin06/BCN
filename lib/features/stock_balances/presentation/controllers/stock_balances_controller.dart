@@ -196,6 +196,110 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
     return findFirstStockBalanceForItem(itemCodes: codes);
   }
 
+  Future<StockBalanceEntity?> findFirstStockBalanceForBarcodeOrItemInWarehouse(
+    String query, {
+    required String warehouse,
+  }) async {
+    final String normalized = query.trim();
+    final String normalizedWarehouse = warehouse.trim();
+    if (normalized.isEmpty || normalizedWarehouse.isEmpty) {
+      return null;
+    }
+
+    final Set<String> codes = await _findExactItemCodes(normalized);
+    if (codes.isEmpty) {
+      codes.add(normalized);
+    }
+
+    List<Map<String, dynamic>> rows =
+        await _fetchFirstStockRowsByItemCodesInWarehouse(
+          codes.toList(growable: false),
+          warehouse: normalizedWarehouse,
+        );
+    if (rows.isEmpty) {
+      final Set<String> resolvedItemCodes = await _fetchItemCodeCandidatesForIds(
+        codes,
+      );
+      if (resolvedItemCodes.isNotEmpty) {
+        rows = await _fetchFirstStockRowsByItemCodesInWarehouse(
+          resolvedItemCodes.toList(growable: false),
+          warehouse: normalizedWarehouse,
+        );
+      }
+    }
+    if (rows.isEmpty) {
+      return null;
+    }
+
+    final Map<String, String> itemNameMap = await _fetchItemNameMap(rows);
+    return _mapStockBalance(rows.first, itemNameMap);
+  }
+
+  Future<List<StockBalanceEntity>> searchStockBalancesInWarehouse(
+    String query, {
+    required String warehouse,
+    int limit = _pageSize,
+  }) async {
+    final String normalizedWarehouse = warehouse.trim();
+    final String normalizedQuery = query.trim();
+    if (normalizedWarehouse.isEmpty) {
+      return const <StockBalanceEntity>[];
+    }
+
+    if (normalizedQuery.isEmpty) {
+      final Paginated<StockBalanceEntity> page =
+          await _fetchStockBalancePageForWarehouse(
+            warehouse: normalizedWarehouse,
+            offset: 0,
+            limit: limit,
+          );
+      return page.items;
+    }
+
+    if (_shouldTryExactIdentifierSearch(normalizedQuery)) {
+      final Set<String> exactCodes = await _findExactItemCodes(normalizedQuery);
+      if (exactCodes.isNotEmpty) {
+        final Paginated<StockBalanceEntity> page =
+            await _fetchStockBalancePageForItemCodesInWarehouse(
+              itemCodes: exactCodes,
+              warehouse: normalizedWarehouse,
+              offset: 0,
+              limit: limit,
+            );
+        if (page.items.isNotEmpty) {
+          return page.items;
+        }
+      }
+    }
+
+    int offset = 0;
+    bool hasMore = true;
+    final String needle = normalizedQuery.toLowerCase();
+    final List<StockBalanceEntity> matches = <StockBalanceEntity>[];
+
+    while (hasMore && matches.length < limit) {
+      final Paginated<StockBalanceEntity> page =
+          await _fetchStockBalancePageForWarehouse(
+            warehouse: normalizedWarehouse,
+            offset: offset,
+            limit: _searchScanBatchSize,
+          );
+      matches.addAll(
+        page.items.where((StockBalanceEntity stock) {
+          return stock.itemCode.trim().toLowerCase().contains(needle) ||
+              stock.itemName.trim().toLowerCase().contains(needle);
+        }),
+      );
+      offset = page.nextOffset;
+      hasMore = page.hasMore;
+      if (page.items.isEmpty) {
+        break;
+      }
+    }
+
+    return matches.take(limit).toList(growable: false);
+  }
+
   Future<List<StockItemOption>> fetchItemOptions() async {
     const int pageSize = 200;
     int offset = 0;
@@ -374,6 +478,101 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
       queryParameters: <String, dynamic>{
         'filters': jsonEncode(<List<dynamic>>[
           <dynamic>['Bin', 'item_code', 'in', codes],
+        ]),
+        'order_by': 'modified desc',
+        'limit_start': offset,
+        'limit_page_length': limit,
+      },
+    );
+
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    final List<Map<String, dynamic>> rows = raw
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+    final Map<String, String> itemNameMap = await _fetchItemNameMap(rows);
+
+    final List<StockBalanceEntity> items = rows
+        .map((Map<String, dynamic> row) => _mapStockBalance(row, itemNameMap))
+        .toList(growable: false);
+
+    return Paginated<StockBalanceEntity>(
+      items: items,
+      hasMore: items.length == limit,
+      nextOffset: offset + items.length,
+    );
+  }
+
+  Future<Paginated<StockBalanceEntity>> _fetchStockBalancePageForWarehouse({
+    required String warehouse,
+    required int offset,
+    required int limit,
+  }) async {
+    final String normalizedWarehouse = warehouse.trim();
+    if (normalizedWarehouse.isEmpty) {
+      return Paginated<StockBalanceEntity>(
+        items: const <StockBalanceEntity>[],
+        hasMore: false,
+        nextOffset: offset,
+      );
+    }
+
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.stockBalancePath,
+      fields: ApiConstants.stockBalanceFields,
+      queryParameters: <String, dynamic>{
+        'filters': jsonEncode(<List<dynamic>>[
+          <dynamic>['Bin', 'warehouse', '=', normalizedWarehouse],
+        ]),
+        'order_by': 'modified desc',
+        'limit_start': offset,
+        'limit_page_length': limit,
+      },
+    );
+
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    final List<Map<String, dynamic>> rows = raw
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+    final Map<String, String> itemNameMap = await _fetchItemNameMap(rows);
+
+    final List<StockBalanceEntity> items = rows
+        .map((Map<String, dynamic> row) => _mapStockBalance(row, itemNameMap))
+        .toList(growable: false);
+
+    return Paginated<StockBalanceEntity>(
+      items: items,
+      hasMore: items.length == limit,
+      nextOffset: offset + items.length,
+    );
+  }
+
+  Future<Paginated<StockBalanceEntity>>
+  _fetchStockBalancePageForItemCodesInWarehouse({
+    required Set<String> itemCodes,
+    required String warehouse,
+    required int offset,
+    required int limit,
+  }) async {
+    final List<String> codes = itemCodes
+        .map((String value) => value.trim())
+        .where((String value) => value.isNotEmpty)
+        .toList(growable: false);
+    final String normalizedWarehouse = warehouse.trim();
+    if (codes.isEmpty || normalizedWarehouse.isEmpty) {
+      return Paginated<StockBalanceEntity>(
+        items: const <StockBalanceEntity>[],
+        hasMore: false,
+        nextOffset: offset,
+      );
+    }
+
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.stockBalancePath,
+      fields: ApiConstants.stockBalanceFields,
+      queryParameters: <String, dynamic>{
+        'filters': jsonEncode(<List<dynamic>>[
+          <dynamic>['Bin', 'item_code', 'in', codes],
+          <dynamic>['Bin', 'warehouse', '=', normalizedWarehouse],
         ]),
         'order_by': 'modified desc',
         'limit_start': offset,
@@ -1022,6 +1221,31 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
       queryParameters: <String, dynamic>{
         'filters': jsonEncode(<List<dynamic>>[
           <dynamic>['Bin', 'item_code', 'in', candidates],
+        ]),
+        'order_by': 'modified desc',
+        'limit_page_length': 1,
+      },
+    );
+    final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+    return raw.whereType<Map<String, dynamic>>().toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchFirstStockRowsByItemCodesInWarehouse(
+    List<String> candidates, {
+    required String warehouse,
+  }) async {
+    final String normalizedWarehouse = warehouse.trim();
+    if (candidates.isEmpty || normalizedWarehouse.isEmpty) {
+      return const <Map<String, dynamic>>[];
+    }
+
+    final Map<String, dynamic> json = await _getWithFieldFallback(
+      path: ApiConstants.stockBalancePath,
+      fields: ApiConstants.stockBalanceFields,
+      queryParameters: <String, dynamic>{
+        'filters': jsonEncode(<List<dynamic>>[
+          <dynamic>['Bin', 'item_code', 'in', candidates],
+          <dynamic>['Bin', 'warehouse', '=', normalizedWarehouse],
         ]),
         'order_by': 'modified desc',
         'limit_page_length': 1,

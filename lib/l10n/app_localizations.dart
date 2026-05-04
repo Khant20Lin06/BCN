@@ -218,6 +218,12 @@ abstract class AppLocalizations {
   /// **'Date'**
   String get dateLabel;
 
+  /// No description provided for @dateAndTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and Time'**
+  String get dateAndTimeLabel;
+
   /// No description provided for @fromDateLabel.
   ///
   /// In en, this message translates to:
@@ -404,6 +410,12 @@ abstract class AppLocalizations {
   /// **'Stock Balances'**
   String get stockBalancesLabel;
 
+  /// No description provided for @stockTakingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock Taking'**
+  String get stockTakingTitle;
+
   /// No description provided for @expenseTypeLabel.
   ///
   /// In en, this message translates to:
@@ -481,6 +493,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Qty'**
   String get qtyLabel;
+
+  /// No description provided for @groundQtyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ground Qty'**
+  String get groundQtyLabel;
+
+  /// No description provided for @transactionDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction Date'**
+  String get transactionDateLabel;
+
+  /// No description provided for @transactionTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction Time'**
+  String get transactionTimeLabel;
 
   /// No description provided for @priceLabel.
   ///
@@ -878,6 +908,240 @@ abstract class AppLocalizations {
   /// **'Adjust application colors and preview the BCN theme palette.'**
   String get themeStudioDescriptionLabel;
 
+  /// No description provided for @themeStudioTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme Studio'**
+  String get themeStudioTitleLabel;
+
+  /// No description provided for @resetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get resetLabel;
+
+  /// No description provided for @themeChoosePresetOrCustomDescriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one of the preset colors or pick your own color.'**
+  String get themeChoosePresetOrCustomDescriptionLabel;
+
+  /// No description provided for @themeResetToDefaultColorsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme reset to default colors.'**
+  String get themeResetToDefaultColorsMessage;
+
+  /// No description provided for @themeColorUpdatedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{sectionLabel} color updated.'**
+  String themeColorUpdatedMessage(String sectionLabel);
+
+  /// No description provided for @themeSectionUpdatedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{sectionLabel} updated.'**
+  String themeSectionUpdatedMessage(String sectionLabel);
+
+  /// No description provided for @themeColorRemovedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{sectionLabel} color removed.'**
+  String themeColorRemovedMessage(String sectionLabel);
+
+  /// No description provided for @themePickerTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick {sectionLabel}'**
+  String themePickerTitleLabel(String sectionLabel);
+
+  /// No description provided for @themePickerDescriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch the color area to choose the exact shade you want.'**
+  String get themePickerDescriptionLabel;
+
+  /// No description provided for @themeAddColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Color'**
+  String get themeAddColorLabel;
+
+  /// No description provided for @themeDeleteSelectedColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Selected Color'**
+  String get themeDeleteSelectedColorLabel;
+
+  /// No description provided for @themePickCustomColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a custom color'**
+  String get themePickCustomColorLabel;
+
+  /// No description provided for @themePickCustomColorDescriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to choose a color from the picker.'**
+  String get themePickCustomColorDescriptionLabel;
+
+  /// No description provided for @themePickColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick Color'**
+  String get themePickColorLabel;
+
+  /// No description provided for @themeLivePreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Preview'**
+  String get themeLivePreviewLabel;
+
+  /// No description provided for @themePreviewHeaderNavbarLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Header Navbar'**
+  String get themePreviewHeaderNavbarLabel;
+
+  /// No description provided for @themePreviewBackgroundContentAreaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Background & content area'**
+  String get themePreviewBackgroundContentAreaLabel;
+
+  /// No description provided for @themePreviewInputFillLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Input fill preview'**
+  String get themePreviewInputFillLabel;
+
+  /// No description provided for @themeSelectedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get themeSelectedLabel;
+
+  /// No description provided for @themeMutedTextPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Muted text preview'**
+  String get themeMutedTextPreviewLabel;
+
+  /// No description provided for @themeTableHeaderPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Table Header Preview'**
+  String get themeTableHeaderPreviewLabel;
+
+  /// No description provided for @themeIconAccentPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon accent preview'**
+  String get themeIconAccentPreviewLabel;
+
+  /// No description provided for @themeOverlayScrimPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay / Scrim Preview'**
+  String get themeOverlayScrimPreviewLabel;
+
+  /// No description provided for @themeSectionPrimaryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get themeSectionPrimaryLabel;
+
+  /// No description provided for @themeSectionBackgroundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get themeSectionBackgroundLabel;
+
+  /// No description provided for @themeSectionSurfaceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Surface / Card'**
+  String get themeSectionSurfaceLabel;
+
+  /// No description provided for @themeSectionBorderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Border / Outline'**
+  String get themeSectionBorderLabel;
+
+  /// No description provided for @themeSectionMutedTextLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Muted Text'**
+  String get themeSectionMutedTextLabel;
+
+  /// No description provided for @themeSectionActiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected / Active'**
+  String get themeSectionActiveLabel;
+
+  /// No description provided for @themeSectionInputFillLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Input Fill'**
+  String get themeSectionInputFillLabel;
+
+  /// No description provided for @themeSectionSuccessLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Success'**
+  String get themeSectionSuccessLabel;
+
+  /// No description provided for @themeSectionWarningLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get themeSectionWarningLabel;
+
+  /// No description provided for @themeSectionErrorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get themeSectionErrorLabel;
+
+  /// No description provided for @themeSectionTableHeaderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Table Header'**
+  String get themeSectionTableHeaderLabel;
+
+  /// No description provided for @themeSectionInactiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled / Inactive'**
+  String get themeSectionInactiveLabel;
+
+  /// No description provided for @themeSectionIconAccentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon / Accent'**
+  String get themeSectionIconAccentLabel;
+
+  /// No description provided for @themeSectionOverlayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay / Scrim'**
+  String get themeSectionOverlayLabel;
+
+  /// No description provided for @themeSectionNavigationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Footer & Header Navbar'**
+  String get themeSectionNavigationLabel;
+
+  /// No description provided for @themeSectionButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Button'**
+  String get themeSectionButtonLabel;
+
   /// No description provided for @goToWebsiteLabel.
   ///
   /// In en, this message translates to:
@@ -1033,6 +1297,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check Out'**
   String get posCheckoutTitle;
+
+  /// No description provided for @posCheckoutSuccessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Successful'**
+  String get posCheckoutSuccessTitle;
+
+  /// No description provided for @posCheckoutPrintNowPromptMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to print it now?'**
+  String get posCheckoutPrintNowPromptMessage;
 
   /// No description provided for @posReturnInformationTitle.
   ///
@@ -2689,6 +2965,18 @@ abstract class AppLocalizations {
   /// **'Search by Item Code, Item Name, Barcode, Warehouse'**
   String get searchStockBalancesHint;
 
+  /// No description provided for @stockTakingSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan or type an item code'**
+  String get stockTakingSearchHint;
+
+  /// No description provided for @stockTakingLookupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a warehouse, then scan or type an item code to load the current stock balance.'**
+  String get stockTakingLookupHint;
+
   /// No description provided for @searchExpenseEntriesHint.
   ///
   /// In en, this message translates to:
@@ -3063,6 +3351,114 @@ abstract class AppLocalizations {
   /// **'Scan Barcode / QR'**
   String get scanBarcodeOrQrTooltip;
 
+  /// No description provided for @loadItemLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Load Item'**
+  String get loadItemLabel;
+
+  /// No description provided for @stockTakingSelectWarehouseFirstMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a warehouse first.'**
+  String get stockTakingSelectWarehouseFirstMessage;
+
+  /// No description provided for @stockTakingNoStockFoundMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No stock record found for {query} in {warehouse}.'**
+  String stockTakingNoStockFoundMessage(String query, String warehouse);
+
+  /// No description provided for @stockTakingLoadItemFirstMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Load an item first.'**
+  String get stockTakingLoadItemFirstMessage;
+
+  /// No description provided for @stockTakingSavedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock taking saved as {documentId}.'**
+  String stockTakingSavedMessage(String documentId);
+
+  /// No description provided for @searchStockTakingsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by item, warehouse, or document ID...'**
+  String get searchStockTakingsHint;
+
+  /// No description provided for @failedToLoadStockTakingsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load stock taking records.'**
+  String get failedToLoadStockTakingsMessage;
+
+  /// No description provided for @noStockTakingsFoundMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No stock taking records found. Tap Add to create your first stock taking entry.'**
+  String get noStockTakingsFoundMessage;
+
+  /// No description provided for @noStockTakingsMatchSearchMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No stock taking records match the current search.'**
+  String get noStockTakingsMatchSearchMessage;
+
+  /// No description provided for @createStockTakingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Stock Taking'**
+  String get createStockTakingTitle;
+
+  /// No description provided for @editStockTakingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Stock Taking'**
+  String get editStockTakingTitle;
+
+  /// No description provided for @stockTakingCreatedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock taking created.'**
+  String get stockTakingCreatedMessage;
+
+  /// No description provided for @stockTakingUpdatedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock taking updated.'**
+  String get stockTakingUpdatedMessage;
+
+  /// No description provided for @stockTakingDeletedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock taking deleted.'**
+  String get stockTakingDeletedMessage;
+
+  /// No description provided for @deleteStockTakingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Stock Taking'**
+  String get deleteStockTakingTitle;
+
+  /// No description provided for @deleteStockTakingConfirmationMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {documentId}?'**
+  String deleteStockTakingConfirmationMessage(String documentId);
+
+  /// No description provided for @submittedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted'**
+  String get submittedLabel;
+
+  /// No description provided for @cancelledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get cancelledLabel;
+
   /// No description provided for @noStockItemFoundForBarcodeMessage.
   ///
   /// In en, this message translates to:
@@ -3320,6 +3716,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{field} must be a valid date.'**
   String fieldValidDateMessage(String field);
+
+  /// No description provided for @fieldValidTimeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{field} must be a valid time.'**
+  String fieldValidTimeMessage(String field);
 
   /// No description provided for @failedToLoadCustomersMessage.
   ///

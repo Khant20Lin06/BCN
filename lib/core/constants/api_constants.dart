@@ -15,6 +15,7 @@ class ApiConstants {
   static const String batchPath = '/api/resource/Batch';
   static const String itemPricePath = '/api/resource/Item Price';
   static const String stockBalancePath = '/api/resource/Bin';
+  static const String stockTakingPath = '/api/resource/BCN Stock Taking';
   static const String stockReconciliationPath =
       '/api/resource/Stock Reconciliation';
   static const String userPath = '/api/resource/User';
@@ -291,6 +292,19 @@ class ApiConstants {
     'actual_qty',
     'stock_uom',
     'valuation_rate',
+    'creation',
+    'modified',
+  ];
+
+  static const List<String> stockTakingFields = <String>[
+    'name',
+    'warehouse',
+    'item',
+    'stock_balance',
+    'ground_qty',
+    'transaction_date',
+    'transaction_time',
+    'docstatus',
     'creation',
     'modified',
   ];

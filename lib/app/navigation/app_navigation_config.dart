@@ -64,6 +64,7 @@ class AppNavigationConfig {
   static const String salesInvoicesRoute = '/sales-invoices';
   static const String itemPricesRoute = '/item-prices';
   static const String stockBalancesRoute = '/stock-balances';
+  static const String stockTakingRoute = '/stock-taking';
   static const String expensesRoute = '/expenses';
   static const String expenseTypesRoute = '/expense-types';
   static const String expenseEntriesRoute = '/expense-entries';
@@ -232,6 +233,12 @@ class AppNavigationConfig {
     icon: Icons.warehouse_outlined,
   );
 
+  static const AppNavigationItem stockTakingDrawerItem = AppNavigationItem(
+    routePath: stockTakingRoute,
+    label: 'Stock Taking',
+    icon: Icons.qr_code_scanner_rounded,
+  );
+
   static const AppNavigationItem expenseTypesDrawerItem = AppNavigationItem(
     routePath: expenseTypesRoute,
     label: 'Expense Types',
@@ -342,6 +349,7 @@ class AppNavigationConfig {
     'sales-invoices': 'sales-invoice',
     'item-prices': 'item-price',
     'stock-balances': 'bin',
+    'stock-taking': 'bcn-stock-taking',
     'expense-types': 'bcn-expense-type',
     'expense-entries': 'bcn-expense-entry',
     'expenses': 'bcn-expense-entry',

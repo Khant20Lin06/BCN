@@ -663,7 +663,7 @@ class _ListPane extends StatelessWidget {
                 maxCrossAxisExtent: 220,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                mainAxisExtent: 216,
+                mainAxisExtent: 226,
               ),
               delegate: SliverChildBuilderDelegate((
                 BuildContext context,

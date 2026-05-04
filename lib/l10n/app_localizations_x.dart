@@ -1,3 +1,4 @@
+import '../app/theme/theme_customization.dart';
 import '../app/navigation/app_navigation_config.dart';
 import '../core/error/failure.dart';
 import '../core/error/frappe_error_message.dart';
@@ -40,6 +41,8 @@ extension AppLocalizationsX on AppLocalizations {
         return itemPriceLabel;
       case AppNavigationConfig.stockBalancesRoute:
         return stockBalanceLabel;
+      case AppNavigationConfig.stockTakingRoute:
+        return stockTakingTitle;
       case AppNavigationConfig.expenseTypesRoute:
         return expenseTypeLabel;
       case AppNavigationConfig.expenseEntriesRoute:
@@ -112,6 +115,27 @@ extension AppLocalizationsX on AppLocalizations {
       default:
         return definition.description;
     }
+  }
+
+  String localizedThemeColorSectionLabel(ThemeColorSection section) {
+    return switch (section) {
+      ThemeColorSection.primary => themeSectionPrimaryLabel,
+      ThemeColorSection.background => themeSectionBackgroundLabel,
+      ThemeColorSection.surface => themeSectionSurfaceLabel,
+      ThemeColorSection.border => themeSectionBorderLabel,
+      ThemeColorSection.mutedText => themeSectionMutedTextLabel,
+      ThemeColorSection.active => themeSectionActiveLabel,
+      ThemeColorSection.inputFill => themeSectionInputFillLabel,
+      ThemeColorSection.success => themeSectionSuccessLabel,
+      ThemeColorSection.warning => themeSectionWarningLabel,
+      ThemeColorSection.error => themeSectionErrorLabel,
+      ThemeColorSection.tableHeader => themeSectionTableHeaderLabel,
+      ThemeColorSection.inactive => themeSectionInactiveLabel,
+      ThemeColorSection.iconAccent => themeSectionIconAccentLabel,
+      ThemeColorSection.overlay => themeSectionOverlayLabel,
+      ThemeColorSection.navigation => themeSectionNavigationLabel,
+      ThemeColorSection.button => themeSectionButtonLabel,
+    };
   }
 
   String localizedReportFilterLabel({

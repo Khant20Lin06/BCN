@@ -69,6 +69,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dateLabel => 'Date';
 
   @override
+  String get dateAndTimeLabel => 'Date and Time';
+
+  @override
   String get fromDateLabel => 'From Date';
 
   @override
@@ -162,6 +165,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stockBalancesLabel => 'Stock Balances';
 
   @override
+  String get stockTakingTitle => 'Stock Taking';
+
+  @override
   String get expenseTypeLabel => 'Expenses Type';
 
   @override
@@ -199,6 +205,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get qtyLabel => 'Qty';
+
+  @override
+  String get groundQtyLabel => 'Ground Qty';
+
+  @override
+  String get transactionDateLabel => 'Transaction Date';
+
+  @override
+  String get transactionTimeLabel => 'Transaction Time';
 
   @override
   String get priceLabel => 'Price';
@@ -410,6 +425,136 @@ class AppLocalizationsEn extends AppLocalizations {
       'Adjust application colors and preview the BCN theme palette.';
 
   @override
+  String get themeStudioTitleLabel => 'Theme Studio';
+
+  @override
+  String get resetLabel => 'Reset';
+
+  @override
+  String get themeChoosePresetOrCustomDescriptionLabel =>
+      'Choose one of the preset colors or pick your own color.';
+
+  @override
+  String get themeResetToDefaultColorsMessage =>
+      'Theme reset to default colors.';
+
+  @override
+  String themeColorUpdatedMessage(String sectionLabel) {
+    return '$sectionLabel color updated.';
+  }
+
+  @override
+  String themeSectionUpdatedMessage(String sectionLabel) {
+    return '$sectionLabel updated.';
+  }
+
+  @override
+  String themeColorRemovedMessage(String sectionLabel) {
+    return '$sectionLabel color removed.';
+  }
+
+  @override
+  String themePickerTitleLabel(String sectionLabel) {
+    return 'Pick $sectionLabel';
+  }
+
+  @override
+  String get themePickerDescriptionLabel =>
+      'Touch the color area to choose the exact shade you want.';
+
+  @override
+  String get themeAddColorLabel => 'Add Color';
+
+  @override
+  String get themeDeleteSelectedColorLabel => 'Delete Selected Color';
+
+  @override
+  String get themePickCustomColorLabel => 'Pick a custom color';
+
+  @override
+  String get themePickCustomColorDescriptionLabel =>
+      'Tap to choose a color from the picker.';
+
+  @override
+  String get themePickColorLabel => 'Pick Color';
+
+  @override
+  String get themeLivePreviewLabel => 'Live Preview';
+
+  @override
+  String get themePreviewHeaderNavbarLabel => 'Header Navbar';
+
+  @override
+  String get themePreviewBackgroundContentAreaLabel =>
+      'Background & content area';
+
+  @override
+  String get themePreviewInputFillLabel => 'Input fill preview';
+
+  @override
+  String get themeSelectedLabel => 'Selected';
+
+  @override
+  String get themeMutedTextPreviewLabel => 'Muted text preview';
+
+  @override
+  String get themeTableHeaderPreviewLabel => 'Table Header Preview';
+
+  @override
+  String get themeIconAccentPreviewLabel => 'Icon accent preview';
+
+  @override
+  String get themeOverlayScrimPreviewLabel => 'Overlay / Scrim Preview';
+
+  @override
+  String get themeSectionPrimaryLabel => 'Color';
+
+  @override
+  String get themeSectionBackgroundLabel => 'Background';
+
+  @override
+  String get themeSectionSurfaceLabel => 'Surface / Card';
+
+  @override
+  String get themeSectionBorderLabel => 'Border / Outline';
+
+  @override
+  String get themeSectionMutedTextLabel => 'Muted Text';
+
+  @override
+  String get themeSectionActiveLabel => 'Selected / Active';
+
+  @override
+  String get themeSectionInputFillLabel => 'Input Fill';
+
+  @override
+  String get themeSectionSuccessLabel => 'Success';
+
+  @override
+  String get themeSectionWarningLabel => 'Warning';
+
+  @override
+  String get themeSectionErrorLabel => 'Error';
+
+  @override
+  String get themeSectionTableHeaderLabel => 'Table Header';
+
+  @override
+  String get themeSectionInactiveLabel => 'Disabled / Inactive';
+
+  @override
+  String get themeSectionIconAccentLabel => 'Icon / Accent';
+
+  @override
+  String get themeSectionOverlayLabel => 'Overlay / Scrim';
+
+  @override
+  String get themeSectionNavigationLabel => 'Footer & Header Navbar';
+
+  @override
+  String get themeSectionButtonLabel => 'Button';
+
+  @override
   String get goToWebsiteLabel => 'Go to Website';
 
   @override
@@ -495,6 +640,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get posCheckoutTitle => 'Check Out';
+
+  @override
+  String get posCheckoutSuccessTitle => 'Successful';
+
+  @override
+  String get posCheckoutPrintNowPromptMessage => 'Do you want to print it now?';
 
   @override
   String get posReturnInformationTitle => 'Return Information';
@@ -1484,6 +1635,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Search by Item Code, Item Name, Barcode, Warehouse';
 
   @override
+  String get stockTakingSearchHint => 'Scan or type an item code';
+
+  @override
+  String get stockTakingLookupHint =>
+      'Choose a warehouse, then scan or type an item code to load the current stock balance.';
+
+  @override
   String get searchExpenseEntriesHint => 'Search by ID or entry date...';
 
   @override
@@ -1715,6 +1873,71 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanBarcodeOrQrTooltip => 'Scan Barcode / QR';
 
   @override
+  String get loadItemLabel => 'Load Item';
+
+  @override
+  String get stockTakingSelectWarehouseFirstMessage =>
+      'Choose a warehouse first.';
+
+  @override
+  String stockTakingNoStockFoundMessage(String query, String warehouse) {
+    return 'No stock record found for $query in $warehouse.';
+  }
+
+  @override
+  String get stockTakingLoadItemFirstMessage => 'Load an item first.';
+
+  @override
+  String stockTakingSavedMessage(String documentId) {
+    return 'Stock taking saved as $documentId.';
+  }
+
+  @override
+  String get searchStockTakingsHint =>
+      'Search by item, warehouse, or document ID...';
+
+  @override
+  String get failedToLoadStockTakingsMessage =>
+      'Failed to load stock taking records.';
+
+  @override
+  String get noStockTakingsFoundMessage =>
+      'No stock taking records found. Tap Add to create your first stock taking entry.';
+
+  @override
+  String get noStockTakingsMatchSearchMessage =>
+      'No stock taking records match the current search.';
+
+  @override
+  String get createStockTakingTitle => 'Create Stock Taking';
+
+  @override
+  String get editStockTakingTitle => 'Edit Stock Taking';
+
+  @override
+  String get stockTakingCreatedMessage => 'Stock taking created.';
+
+  @override
+  String get stockTakingUpdatedMessage => 'Stock taking updated.';
+
+  @override
+  String get stockTakingDeletedMessage => 'Stock taking deleted.';
+
+  @override
+  String get deleteStockTakingTitle => 'Delete Stock Taking';
+
+  @override
+  String deleteStockTakingConfirmationMessage(String documentId) {
+    return 'Delete $documentId?';
+  }
+
+  @override
+  String get submittedLabel => 'Submitted';
+
+  @override
+  String get cancelledLabel => 'Cancelled';
+
+  @override
   String noStockItemFoundForBarcodeMessage(String barcode) {
     return 'No stock item found for barcode $barcode.';
   }
@@ -1862,6 +2085,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String fieldValidDateMessage(String field) {
     return '$field must be a valid date.';
+  }
+
+  @override
+  String fieldValidTimeMessage(String field) {
+    return '$field must be a valid time.';
   }
 
   @override

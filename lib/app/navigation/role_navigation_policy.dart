@@ -23,6 +23,7 @@ class RoleNavigationPolicy {
         AppModule.customers,
         AppModule.salesInvoices,
         AppModule.stockBalances,
+        AppModule.stockTaking,
         AppModule.expenseEntries,
         AppModule.territories,
       ]) {
@@ -47,6 +48,7 @@ class RoleNavigationPolicy {
       AppModule.salesInvoices,
       AppModule.itemPrices,
       AppModule.stockBalances,
+      AppModule.stockTaking,
       AppModule.expenses,
       AppModule.expenseEntries,
       AppModule.reports,
@@ -149,6 +151,8 @@ class RoleNavigationPolicy {
         AppNavigationConfig.itemPricesDrawerItem,
       if (_canRead(session, AppModule.stockBalances))
         AppNavigationConfig.stockBalancesDrawerItem,
+      if (_canRead(session, AppModule.stockTaking))
+        AppNavigationConfig.stockTakingDrawerItem,
       if (_canRead(session, AppModule.expenses))
         AppNavigationConfig.expenseTypesDrawerItem,
       if (_canRead(session, AppModule.expenseEntries))

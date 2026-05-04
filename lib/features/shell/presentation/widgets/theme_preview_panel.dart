@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/theme_customization.dart';
+import '../../../../l10n/app_localizations.dart';
 
 class ThemePreviewPanel extends StatelessWidget {
   const ThemePreviewPanel({
@@ -73,6 +74,7 @@ class _ThemePreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final Color onNavigation =
         ThemeData.estimateBrightnessForColor(navigationColor) == Brightness.dark
         ? Colors.white
@@ -114,7 +116,7 @@ class _ThemePreviewCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Live Preview',
+            l10n.themeLivePreviewLabel,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
             ),
@@ -144,7 +146,7 @@ class _ThemePreviewCard extends StatelessWidget {
                       Icon(Icons.menu_rounded, color: onNavigation),
                       const SizedBox(width: 10),
                       Text(
-                        'Header Navbar',
+                        l10n.themePreviewHeaderNavbarLabel,
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: onNavigation,
                           fontWeight: FontWeight.w800,
@@ -166,7 +168,7 @@ class _ThemePreviewCard extends StatelessWidget {
                           border: Border.all(color: borderColor),
                         ),
                         child: Text(
-                          'Background & content area',
+                          l10n.themePreviewBackgroundContentAreaLabel,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: primaryColor,
                             fontWeight: FontWeight.w700,
@@ -186,7 +188,7 @@ class _ThemePreviewCard extends StatelessWidget {
                           border: Border.all(color: borderColor),
                         ),
                         child: Text(
-                          'Input fill preview',
+                          l10n.themePreviewInputFillLabel,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: mutedTextColor,
                             fontWeight: FontWeight.w700,
@@ -207,7 +209,7 @@ class _ThemePreviewCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                'Selected',
+                                l10n.themeSelectedLabel,
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: onActive,
@@ -219,7 +221,7 @@ class _ThemePreviewCard extends StatelessWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Muted text preview',
+                              l10n.themeMutedTextPreviewLabel,
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: mutedTextColor,
@@ -235,17 +237,17 @@ class _ThemePreviewCard extends StatelessWidget {
                         runSpacing: 8,
                         children: <Widget>[
                           _StatusPreviewChip(
-                            label: 'Success',
+                            label: l10n.themeSectionSuccessLabel,
                             color: successColor,
                             onColor: onSuccess,
                           ),
                           _StatusPreviewChip(
-                            label: 'Warning',
+                            label: l10n.themeSectionWarningLabel,
                             color: warningColor,
                             onColor: onWarning,
                           ),
                           _StatusPreviewChip(
-                            label: 'Error',
+                            label: l10n.themeSectionErrorLabel,
                             color: errorColor,
                             onColor: onError,
                           ),
@@ -263,7 +265,7 @@ class _ThemePreviewCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          'Table Header Preview',
+                          l10n.themeTableHeaderPreviewLabel,
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: onTableHeader,
                             fontWeight: FontWeight.w800,
@@ -277,7 +279,7 @@ class _ThemePreviewCard extends StatelessWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Icon accent preview',
+                              l10n.themeIconAccentPreviewLabel,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: mutedTextColor,
                                 fontWeight: FontWeight.w700,
@@ -285,7 +287,7 @@ class _ThemePreviewCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'Inactive',
+                            l10n.themeSectionInactiveLabel,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: inactiveColor,
                               fontWeight: FontWeight.w800,
@@ -304,7 +306,7 @@ class _ThemePreviewCard extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             child: Text(
-                              'Button',
+                              l10n.themeSectionButtonLabel,
                               textAlign: TextAlign.center,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 color: onButton,
@@ -326,7 +328,7 @@ class _ThemePreviewCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          'Overlay / Scrim Preview',
+                          l10n.themeOverlayScrimPreviewLabel,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: Colors.white,

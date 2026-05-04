@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/theme_customization.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 
 class ThemeColorSectionCard extends StatelessWidget {
   const ThemeColorSectionCard({
@@ -22,12 +24,14 @@ class ThemeColorSectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final String selectedHex = settings.selectedHexFor(section);
     final List<String> defaultColors = settings.defaultColorsFor(section);
     final bool canDeleteSelected = !defaultColors.contains(
       normalizeHex(selectedHex),
     );
     final BcnThemePalette palette = context.bcnPalette;
+    final String sectionLabel = l10n.localizedThemeColorSectionLabel(section);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -43,7 +47,7 @@ class ThemeColorSectionCard extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  section.label,
+                  sectionLabel,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -73,7 +77,7 @@ class ThemeColorSectionCard extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: () => onRemove(selectedHex),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: const Text('Delete Selected Color'),
+                label: Text(l10n.themeDeleteSelectedColorLabel),
               ),
             ),
           ],
@@ -103,14 +107,14 @@ class ThemeColorSectionCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Pick a custom color',
+                        l10n.themePickCustomColorLabel,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Tap to choose a color from the picker.',
+                        l10n.themePickCustomColorDescriptionLabel,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: palette.authTextMuted,
                           fontWeight: FontWeight.w600,
@@ -127,7 +131,7 @@ class ThemeColorSectionCard extends StatelessWidget {
                     backgroundColor: palette.button,
                     foregroundColor: palette.onButton,
                   ),
-                  child: const Text('Pick Color'),
+                  child: Text(l10n.themePickColorLabel),
                 ),
               ],
             ),

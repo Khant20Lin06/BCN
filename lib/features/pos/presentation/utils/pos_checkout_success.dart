@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../l10n/app_localizations.dart';
 import '../../../sales_invoices/presentation/controllers/print_action_coordinator.dart';
 import '../../../sales_invoices/presentation/utils/sales_invoice_print_actions.dart';
 
@@ -24,22 +25,23 @@ Future<void> showSalesInvoiceSuccessAndReturnToPos(
   if (!context.mounted) {
     return;
   }
+  final AppLocalizations l10n = AppLocalizations.of(context)!;
   final bool shouldPrint =
       await showDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (BuildContext context) {
           return AlertDialog(
-            title: const Text('Successful'),
-            content: const Text('Do you want to print it now?'),
+            title: Text(l10n.posCheckoutSuccessTitle),
+            content: Text(l10n.posCheckoutPrintNowPromptMessage),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('No'),
+                child: Text(l10n.noLabel),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Yes'),
+                child: Text(l10n.yesLabel),
               ),
             ],
           );

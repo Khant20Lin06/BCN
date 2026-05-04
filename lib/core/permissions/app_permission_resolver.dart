@@ -16,6 +16,7 @@ enum AppModule {
   salesInvoices,
   itemPrices,
   stockBalances,
+  stockTaking,
   expenses,
   expenseEntries,
   reports,
@@ -54,6 +55,8 @@ extension AppModuleX on AppModule {
         return 'item_prices';
       case AppModule.stockBalances:
         return 'stock_balances';
+      case AppModule.stockTaking:
+        return 'stock_taking';
       case AppModule.expenses:
         return 'expenses';
       case AppModule.expenseEntries:
@@ -97,6 +100,8 @@ extension AppModuleX on AppModule {
         return '/item-prices';
       case AppModule.stockBalances:
         return '/stock-balances';
+      case AppModule.stockTaking:
+        return '/stock-taking';
       case AppModule.expenses:
         return '/expense-types';
       case AppModule.expenseEntries:
@@ -140,6 +145,8 @@ extension AppModuleX on AppModule {
         return 'Item Price';
       case AppModule.stockBalances:
         return 'Stock Balance';
+      case AppModule.stockTaking:
+        return 'Stock Taking';
       case AppModule.expenses:
         return 'Expenses';
       case AppModule.expenseEntries:
@@ -223,6 +230,7 @@ class AppPermissionResolver {
         AppModule.salesInvoices,
         AppModule.territories,
         AppModule.stockBalances,
+        AppModule.stockTaking,
         AppModule.expenseEntries,
       };
       if (!cashierAllowedModules.contains(module)) {
@@ -537,6 +545,22 @@ class AppPermissionResolver {
       );
     }
 
+    if (location == '/stock-taking' || location.startsWith('/stock-taking/')) {
+      if (location == '/stock-taking/new') {
+        return const _RoutePermission(
+          AppModule.stockTaking,
+          PermissionAction.create,
+        );
+      }
+      if (location.contains('/edit')) {
+        return const _RoutePermission(
+          AppModule.stockTaking,
+          PermissionAction.write,
+        );
+      }
+      return const _RoutePermission(AppModule.stockTaking, PermissionAction.read);
+    }
+
     if (location == '/expenses') {
       return const _RoutePermission(
         AppModule.expenseEntries,
@@ -616,6 +640,14 @@ class AppPermissionResolver {
         case AppModule.territories:
         case AppModule.stockBalances:
           return const PermissionFlags(select: true, read: true, report: true);
+        case AppModule.stockTaking:
+          return const PermissionFlags(
+            select: true,
+            read: true,
+            create: true,
+            write: true,
+            report: true,
+          );
         case AppModule.customers:
           return const PermissionFlags(
             select: true,
@@ -917,6 +949,19 @@ class AppPermissionResolver {
             read: true,
             create: canManage,
             write: canManage,
+            delete: canManage,
+            report: true,
+          );
+        }
+        break;
+      case AppModule.stockTaking:
+        if (hasRoleContaining('stock')) {
+          final bool canManage = hasRoleContaining('manager');
+          return PermissionFlags(
+            select: true,
+            read: true,
+            create: true,
+            write: true,
             delete: canManage,
             report: true,
           );

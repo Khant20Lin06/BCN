@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/theme_customization.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 
 class ThemeColorPickerSheet extends StatefulWidget {
   const ThemeColorPickerSheet({
@@ -28,8 +30,12 @@ class _ThemeColorPickerSheetState extends State<ThemeColorPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final Color selectedColor = _color.toColor();
     final String selectedHex = hexFromColor(selectedColor);
+    final String sectionLabel = l10n.localizedThemeColorSectionLabel(
+      widget.section,
+    );
 
     return SafeArea(
       child: Padding(
@@ -44,14 +50,14 @@ class _ThemeColorPickerSheetState extends State<ThemeColorPickerSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Pick ${widget.section.label}',
+              l10n.themePickerTitleLabel(sectionLabel),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              'Touch the color area to choose the exact shade you want.',
+              l10n.themePickerDescriptionLabel,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -116,14 +122,14 @@ class _ThemeColorPickerSheetState extends State<ThemeColorPickerSheet> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text(l10n.cancelLabel),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton(
                     onPressed: () => Navigator.of(context).pop(selectedHex),
-                    child: const Text('Add Color'),
+                    child: Text(l10n.themeAddColorLabel),
                   ),
                 ),
               ],

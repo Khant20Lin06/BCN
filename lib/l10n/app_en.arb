@@ -20,6 +20,7 @@
   "filterLabel": "Filter",
   "viewsLabel": "Views",
   "dateLabel": "Date",
+  "dateAndTimeLabel": "Date and Time",
   "fromDateLabel": "From Date",
   "toDateLabel": "To Date",
   "itemLabel": "Item",
@@ -51,6 +52,7 @@
   "itemPriceLabel": "Item Price",
   "stockBalanceLabel": "Stock Balance",
   "stockBalancesLabel": "Stock Balances",
+  "stockTakingTitle": "Stock Taking",
   "expenseTypeLabel": "Expenses Type",
   "expenseLabel": "Expense",
   "expenseEntryLabel": "Expense Entry",
@@ -64,6 +66,9 @@
   "statusLabel": "Status",
   "amountLabel": "Amount",
   "qtyLabel": "Qty",
+  "groundQtyLabel": "Ground Qty",
+  "transactionDateLabel": "Transaction Date",
+  "transactionTimeLabel": "Transaction Time",
   "priceLabel": "Price",
   "priceListLabel": "Price List",
   "actualQtyLabel": "Actual Qty",
@@ -130,6 +135,73 @@
   "reportDescriptionStockBalanceWithPrices": "View current stock balances alongside valuation and price context.",
   "reportDescriptionSalesTotalByCustomerWithInvoice": "Summarize sales by customer with linked invoice totals for the chosen period.",
   "themeStudioDescriptionLabel": "Adjust application colors and preview the BCN theme palette.",
+  "themeStudioTitleLabel": "Theme Studio",
+  "resetLabel": "Reset",
+  "themeChoosePresetOrCustomDescriptionLabel": "Choose one of the preset colors or pick your own color.",
+  "themeResetToDefaultColorsMessage": "Theme reset to default colors.",
+  "themeColorUpdatedMessage": "{sectionLabel} color updated.",
+  "@themeColorUpdatedMessage": {
+    "placeholders": {
+      "sectionLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "themeSectionUpdatedMessage": "{sectionLabel} updated.",
+  "@themeSectionUpdatedMessage": {
+    "placeholders": {
+      "sectionLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "themeColorRemovedMessage": "{sectionLabel} color removed.",
+  "@themeColorRemovedMessage": {
+    "placeholders": {
+      "sectionLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "themePickerTitleLabel": "Pick {sectionLabel}",
+  "@themePickerTitleLabel": {
+    "placeholders": {
+      "sectionLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "themePickerDescriptionLabel": "Touch the color area to choose the exact shade you want.",
+  "themeAddColorLabel": "Add Color",
+  "themeDeleteSelectedColorLabel": "Delete Selected Color",
+  "themePickCustomColorLabel": "Pick a custom color",
+  "themePickCustomColorDescriptionLabel": "Tap to choose a color from the picker.",
+  "themePickColorLabel": "Pick Color",
+  "themeLivePreviewLabel": "Live Preview",
+  "themePreviewHeaderNavbarLabel": "Header Navbar",
+  "themePreviewBackgroundContentAreaLabel": "Background & content area",
+  "themePreviewInputFillLabel": "Input fill preview",
+  "themeSelectedLabel": "Selected",
+  "themeMutedTextPreviewLabel": "Muted text preview",
+  "themeTableHeaderPreviewLabel": "Table Header Preview",
+  "themeIconAccentPreviewLabel": "Icon accent preview",
+  "themeOverlayScrimPreviewLabel": "Overlay / Scrim Preview",
+  "themeSectionPrimaryLabel": "Color",
+  "themeSectionBackgroundLabel": "Background",
+  "themeSectionSurfaceLabel": "Surface / Card",
+  "themeSectionBorderLabel": "Border / Outline",
+  "themeSectionMutedTextLabel": "Muted Text",
+  "themeSectionActiveLabel": "Selected / Active",
+  "themeSectionInputFillLabel": "Input Fill",
+  "themeSectionSuccessLabel": "Success",
+  "themeSectionWarningLabel": "Warning",
+  "themeSectionErrorLabel": "Error",
+  "themeSectionTableHeaderLabel": "Table Header",
+  "themeSectionInactiveLabel": "Disabled / Inactive",
+  "themeSectionIconAccentLabel": "Icon / Accent",
+  "themeSectionOverlayLabel": "Overlay / Scrim",
+  "themeSectionNavigationLabel": "Footer & Header Navbar",
+  "themeSectionButtonLabel": "Button",
   "goToWebsiteLabel": "Go to Website",
   "logoutLabel": "Logout",
   "excelLabel": "Excel",
@@ -166,6 +238,8 @@
   "posUserInformationTitle": "User Information",
   "posSaveInformationLabel": "Save Information",
   "posCheckoutTitle": "Check Out",
+  "posCheckoutSuccessTitle": "Successful",
+  "posCheckoutPrintNowPromptMessage": "Do you want to print it now?",
   "posReturnInformationTitle": "Return Information",
   "posProcessToPaymentLabel": "Proceed to Payment",
   "posProcessReturnLabel": "Process Return",
@@ -777,6 +851,8 @@
   "deletedSuccessfullyMessage": "{entity} deleted.",
   "searchPurchaseInvoicesHint": "Search by supplier, company, or status...",
   "searchStockBalancesHint": "Search by Item Code, Item Name, Barcode, Warehouse",
+  "stockTakingSearchHint": "Scan or type an item code",
+  "stockTakingLookupHint": "Choose a warehouse, then scan or type an item code to load the current stock balance.",
   "searchExpenseEntriesHint": "Search by ID or entry date...",
   "searchExpenseTypesHint": "Search by expense type or ID...",
   "searchSupplierHint": "Search supplier",
@@ -860,6 +936,48 @@
   "noStockBalancesMatchSearchMessage": "No stock balances match the current filters.",
   "noPermissionStockBalancesViewMessage": "You do not have permission to view stock balances.",
   "scanBarcodeOrQrTooltip": "Scan Barcode / QR",
+  "loadItemLabel": "Load Item",
+  "stockTakingSelectWarehouseFirstMessage": "Choose a warehouse first.",
+  "@stockTakingNoStockFoundMessage": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "warehouse": {
+        "type": "String"
+      }
+    }
+  },
+  "stockTakingNoStockFoundMessage": "No stock record found for {query} in {warehouse}.",
+  "stockTakingLoadItemFirstMessage": "Load an item first.",
+  "@stockTakingSavedMessage": {
+    "placeholders": {
+      "documentId": {
+        "type": "String"
+      }
+    }
+  },
+  "stockTakingSavedMessage": "Stock taking saved as {documentId}.",
+  "searchStockTakingsHint": "Search by item, warehouse, or document ID...",
+  "failedToLoadStockTakingsMessage": "Failed to load stock taking records.",
+  "noStockTakingsFoundMessage": "No stock taking records found. Tap Add to create your first stock taking entry.",
+  "noStockTakingsMatchSearchMessage": "No stock taking records match the current search.",
+  "createStockTakingTitle": "Create Stock Taking",
+  "editStockTakingTitle": "Edit Stock Taking",
+  "stockTakingCreatedMessage": "Stock taking created.",
+  "stockTakingUpdatedMessage": "Stock taking updated.",
+  "stockTakingDeletedMessage": "Stock taking deleted.",
+  "deleteStockTakingTitle": "Delete Stock Taking",
+  "@deleteStockTakingConfirmationMessage": {
+    "placeholders": {
+      "documentId": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteStockTakingConfirmationMessage": "Delete {documentId}?",
+  "submittedLabel": "Submitted",
+  "cancelledLabel": "Cancelled",
   "@noStockItemFoundForBarcodeMessage": {
     "placeholders": {
       "barcode": {
@@ -931,6 +1049,14 @@
     }
   },
   "fieldValidDateMessage": "{field} must be a valid date.",
+  "@fieldValidTimeMessage": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldValidTimeMessage": "{field} must be a valid time.",
   "failedToLoadCustomersMessage": "Failed to load customers.",
   "failedToLoadWarehousesMessage": "Failed to load warehouses.",
   "failedToLoadSuppliersMessage": "Failed to load suppliers.",

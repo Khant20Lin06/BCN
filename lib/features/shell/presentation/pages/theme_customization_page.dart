@@ -7,6 +7,8 @@ import '../../../../app/navigation/role_navigation_policy.dart';
 import '../../../../app/theme/theme_customization.dart';
 import '../../../../app/theme/theme_customization_controller.dart';
 import '../../../../core/feedback/app_feedback.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../widgets/theme_color_picker_sheet.dart';
 import '../widgets/theme_color_section_card.dart';
@@ -37,6 +39,7 @@ class _ThemeCustomizationPageState
   }
 
   Future<void> _addColor(ThemeColorSection section) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ThemeCustomization settings = ref.read(
       themeCustomizationControllerProvider,
     );
@@ -61,35 +64,41 @@ class _ThemeCustomizationPageState
     if (!mounted) {
       return;
     }
-    context.showAppSuccess('${section.label} color updated.');
+    final String sectionLabel = l10n.localizedThemeColorSectionLabel(section);
+    context.showAppSuccess(l10n.themeColorUpdatedMessage(sectionLabel));
   }
 
   Future<void> _resetTheme() async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     await ref.read(themeCustomizationControllerProvider.notifier).reset();
     if (!mounted) {
       return;
     }
-    context.showAppInfo('Theme reset to default colors.');
+    context.showAppInfo(l10n.themeResetToDefaultColorsMessage);
   }
 
   Future<void> _removeColor(ThemeColorSection section, String hex) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     await ref
         .read(themeCustomizationControllerProvider.notifier)
         .removeCustomColor(section, hex);
     if (!mounted) {
       return;
     }
-    context.showAppInfo('${section.label} color removed.');
+    final String sectionLabel = l10n.localizedThemeColorSectionLabel(section);
+    context.showAppInfo(l10n.themeColorRemovedMessage(sectionLabel));
   }
 
   Future<void> _selectColor(ThemeColorSection section, String hex) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     await ref
         .read(themeCustomizationControllerProvider.notifier)
         .selectColor(section, hex);
     if (!mounted) {
       return;
     }
-    context.showAppInfo('${section.label} updated.');
+    final String sectionLabel = l10n.localizedThemeColorSectionLabel(section);
+    context.showAppInfo(l10n.themeSectionUpdatedMessage(sectionLabel));
   }
 
   @override
@@ -98,6 +107,7 @@ class _ThemeCustomizationPageState
       themeCustomizationControllerProvider,
     );
     final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainer,
@@ -115,7 +125,7 @@ class _ThemeCustomizationPageState
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Theme Studio',
+                      l10n.themeStudioTitleLabel,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -123,7 +133,7 @@ class _ThemeCustomizationPageState
                   ),
                   TextButton(
                     onPressed: _resetTheme,
-                    child: const Text('Reset'),
+                    child: Text(l10n.resetLabel),
                   ),
                 ],
               ),
@@ -135,7 +145,7 @@ class _ThemeCustomizationPageState
                   ThemePreviewPanel(settings: settings),
                   const SizedBox(height: 16),
                   Text(
-                    'Choose one of the preset colors or pick your own color.',
+                    l10n.themeChoosePresetOrCustomDescriptionLabel,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,

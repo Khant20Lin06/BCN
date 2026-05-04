@@ -122,6 +122,73 @@
   "reportDescriptionStockBalanceWithPrices": "လက်ရှိ ကုန်လက်ကျန်များကို တန်ဖိုးနှင့် ဈေးနှုန်းအချက်အလက်များနှင့်အတူ ကြည့်နိုင်သည်။",
   "reportDescriptionSalesTotalByCustomerWithInvoice": "ရွေးထားသောကာလအတွက် invoice စုစုပေါင်းနှင့်အတူ customer အလိုက် အရောင်းကို အနှစ်ချုပ်ပြသည်။",
   "themeStudioDescriptionLabel": "Application အရောင်များကို ပြင်ဆင်ပြီး BCN theme palette ကို ကြိုတင်ကြည့်နိုင်သည်။",
+  "themeStudioTitleLabel": "Theme Studio",
+  "resetLabel": "မူလအတိုင်းပြန်ထားမည်",
+  "themeChoosePresetOrCustomDescriptionLabel": "အသင့်ပါသော အရောင်တစ်ခုကို ရွေးနိုင်သလို ကိုယ်ပိုင်အရောင်ကိုလည်း ရွေးနိုင်သည်။",
+  "themeResetToDefaultColorsMessage": "Theme ကို မူလအရောင်များသို့ ပြန်ထားပြီးပါပြီ။",
+  "themeColorUpdatedMessage": "{sectionLabel} အရောင်ကို ပြင်ပြီးပါပြီ။",
+  "@themeColorUpdatedMessage": {
+    "placeholders": {
+      "sectionLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "themeSectionUpdatedMessage": "{sectionLabel} ကို ပြင်ပြီးပါပြီ။",
+  "@themeSectionUpdatedMessage": {
+    "placeholders": {
+      "sectionLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "themeColorRemovedMessage": "{sectionLabel} အရောင်ကို ဖယ်ရှားပြီးပါပြီ။",
+  "@themeColorRemovedMessage": {
+    "placeholders": {
+      "sectionLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "themePickerTitleLabel": "{sectionLabel} ကို ရွေးပါ",
+  "@themePickerTitleLabel": {
+    "placeholders": {
+      "sectionLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "themePickerDescriptionLabel": "လိုချင်သော အရောင်အရိပ်ကို ရွေးရန် color area ကို ထိပါ။",
+  "themeAddColorLabel": "အရောင်ထည့်မည်",
+  "themeDeleteSelectedColorLabel": "ရွေးထားသော အရောင်ကို ဖျက်မည်",
+  "themePickCustomColorLabel": "ကိုယ်ပိုင်အရောင် ရွေးမည်",
+  "themePickCustomColorDescriptionLabel": "picker မှ အရောင်ရွေးရန် နှိပ်ပါ။",
+  "themePickColorLabel": "အရောင်ရွေးမည်",
+  "themeLivePreviewLabel": "တိုက်ရိုက် ကြိုတင်ကြည့်ရှုမှု",
+  "themePreviewHeaderNavbarLabel": "ခေါင်းစီး Navbar",
+  "themePreviewBackgroundContentAreaLabel": "နောက်ခံနှင့် အကြောင်းအရာဧရိယာ",
+  "themePreviewInputFillLabel": "Input fill ကြိုတင်ကြည့်ရှုမှု",
+  "themeSelectedLabel": "ရွေးထားသည်",
+  "themeMutedTextPreviewLabel": "မှိန်စာသား ကြိုတင်ကြည့်ရှုမှု",
+  "themeTableHeaderPreviewLabel": "ဇယားခေါင်းစီး ကြိုတင်ကြည့်ရှုမှု",
+  "themeIconAccentPreviewLabel": "Icon accent ကြိုတင်ကြည့်ရှုမှု",
+  "themeOverlayScrimPreviewLabel": "Overlay / Scrim ကြိုတင်ကြည့်ရှုမှု",
+  "themeSectionPrimaryLabel": "အဓိကအရောင်",
+  "themeSectionBackgroundLabel": "နောက်ခံ",
+  "themeSectionSurfaceLabel": "Surface / Card",
+  "themeSectionBorderLabel": "Border / Outline",
+  "themeSectionMutedTextLabel": "မှိန်စာသား",
+  "themeSectionActiveLabel": "ရွေးထား / Active",
+  "themeSectionInputFillLabel": "Input Fill",
+  "themeSectionSuccessLabel": "အောင်မြင်မှု",
+  "themeSectionWarningLabel": "သတိပေးချက်",
+  "themeSectionErrorLabel": "အမှား",
+  "themeSectionTableHeaderLabel": "ဇယားခေါင်းစီး",
+  "themeSectionInactiveLabel": "မသုံးနိုင် / Inactive",
+  "themeSectionIconAccentLabel": "Icon / Accent",
+  "themeSectionOverlayLabel": "Overlay / Scrim",
+  "themeSectionNavigationLabel": "အောက်ခြေနှင့် ခေါင်းစီး Navbar",
+  "themeSectionButtonLabel": "ခလုတ်",
   "goToWebsiteLabel": "ဝက်ဘ်ဆိုက်သို့သွားမည်",
   "logoutLabel": "ထွက်မည်",
   "excelLabel": "Excel",
@@ -158,6 +225,8 @@
   "posUserInformationTitle": "အသုံးပြုသူ အချက်အလက်",
   "posSaveInformationLabel": "အချက်အလက် သိမ်းမည်",
   "posCheckoutTitle": "ငွေရှင်းမည်",
+  "posCheckoutSuccessTitle": "အောင်မြင်ပါသည်",
+  "posCheckoutPrintNowPromptMessage": "အခုချက်ချင်း ပရင့်ထုတ်ချင်ပါသလား။",
   "posReturnInformationTitle": "ပြန်အမ်း အချက်အလက်",
   "posProcessToPaymentLabel": "ငွေပေးချေမှုသို့ ဆက်မည်",
   "posProcessReturnLabel": "ပြန်အမ်းမည်",
@@ -1277,6 +1346,7 @@
   "subtitleHint": "ACC-SINV-2026-0001",
   "footerLinesHint": "ကျေးဇူးတင်ပါသည်\nထပ်မံလာရောက်ပါ",
   "standaloneReceiptDetailLinesHint": "အသေးစိတ် တစ်ကြောင်းလျှင် တစ်ကြောင်း\nBatch B-001\nCashier: Shop1",
+  "searchBatchItemsHintShort": "ပစ္စည်းများကို ရှာပါ...",
   "standaloneReceiptRowNumberLabel": "Row {number}",
   "@standaloneReceiptRowNumberLabel": {
     "placeholders": {
@@ -1364,4 +1434,63 @@
   "receiptWasNotSentToPrinterMessage": "Receipt ကို ပရင်တာသို့ မပို့နိုင်ပါ။",
   "unableToPrintReceiptMessage": "Receipt ကို ပရင့်ထုတ်၍ မရပါ။",
   "unableToPrintUsbReceiptMessage": "USB receipt ကို ပရင့်ထုတ်၍ မရပါ။"
+,
+  "stockTakingTitle": "ကုန်စာရင်းကောက်ယူမှု",
+  "groundQtyLabel": "မြေပေါ် အရေအတွက်",
+  "stockTakingSearchHint": "ကုန်ပစ္စည်းကုဒ်ကို scan လုပ်ပါ သို့မဟုတ် ရိုက်ထည့်ပါ",
+  "stockTakingLookupHint": "ကုန်လှောင်ရုံကို အရင်ရွေးပြီးနောက် ကုန်ပစ္စည်းကုဒ်ကို scan လုပ်ပါ သို့မဟုတ် ရိုက်ထည့်ပြီး လက်ရှိကုန်လက်ကျန်ကို တင်ပါ။",
+  "loadItemLabel": "ကုန်ပစ္စည်းတင်မည်",
+  "stockTakingSelectWarehouseFirstMessage": "ကုန်လှောင်ရုံကို အရင်ရွေးပါ။",
+  "@stockTakingNoStockFoundMessage": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "warehouse": {
+        "type": "String"
+      }
+    }
+  },
+  "stockTakingNoStockFoundMessage": "{warehouse} အတွက် {query} နှင့်ကိုက်ညီသော ကုန်လက်ကျန်မတွေ့ပါ။",
+  "stockTakingLoadItemFirstMessage": "ကုန်ပစ္စည်းကို အရင်တင်ပါ။",
+  "@stockTakingSavedMessage": {
+    "placeholders": {
+      "documentId": {
+        "type": "String"
+      }
+    }
+  },
+  "searchStockTakingsHint": "ကုန်ပစ္စည်း၊ ကုန်လှောင်ရုံ သို့မဟုတ် စာရွက်စာတမ်းအမှတ်ဖြင့် ရှာပါ...",
+  "failedToLoadStockTakingsMessage": "ကုန်စာရင်းကောက်ယူမှု records များကို မတင်နိုင်ပါ။",
+  "noStockTakingsFoundMessage": "ကုန်စာရင်းကောက်ယူမှု records မတွေ့ပါ။ ပထမဆုံး record ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "noStockTakingsMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်စာရင်းကောက်ယူမှု records မတွေ့ပါ။",
+  "createStockTakingTitle": "ကုန်စာရင်းကောက်ယူမှု ဖန်တီးမည်",
+  "editStockTakingTitle": "ကုန်စာရင်းကောက်ယူမှု ပြင်ဆင်မည်",
+  "stockTakingCreatedMessage": "ကုန်စာရင်းကောက်ယူမှုကို ဖန်တီးပြီးပါပြီ။",
+  "stockTakingUpdatedMessage": "ကုန်စာရင်းကောက်ယူမှုကို ပြင်ဆင်ပြီးပါပြီ။",
+  "stockTakingDeletedMessage": "ကုန်စာရင်းကောက်ယူမှုကို ဖျက်ပြီးပါပြီ။",
+  "deleteStockTakingTitle": "ကုန်စာရင်းကောက်ယူမှု ဖျက်မည်",
+  "@deleteStockTakingConfirmationMessage": {
+    "placeholders": {
+      "documentId": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteStockTakingConfirmationMessage": "{documentId} ကို ဖျက်မလား။",
+  "submittedLabel": "တင်ပြီး",
+  "cancelledLabel": "ပယ်ဖျက်ပြီး",
+  "stockTakingSavedMessage": "Stock Taking ကို {documentId} အဖြစ် သိမ်းပြီးပါပြီ။"
+,
+  "dateAndTimeLabel": "နေ့စွဲနှင့် အချိန်",
+  "transactionDateLabel": "ငွေလွှဲရက်စွဲ",
+  "transactionTimeLabel": "ငွေလွှဲအချိန်",
+  "@fieldValidTimeMessage": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldValidTimeMessage": "{field} သည် မှန်ကန်သော အချိန် ဖြစ်ရမည်။"
 }
