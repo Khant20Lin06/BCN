@@ -413,7 +413,7 @@ abstract class AppLocalizations {
   /// No description provided for @stockTakingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Stock Taking'**
+  /// **'Ground Stock'**
   String get stockTakingTitle;
 
   /// No description provided for @expenseTypeLabel.
@@ -1571,43 +1571,43 @@ abstract class AppLocalizations {
   /// No description provided for @saleOrderTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sale Order'**
+  /// **'Sales Order'**
   String get saleOrderTitle;
 
   /// No description provided for @saleOrderSearchItemsHint.
   ///
   /// In en, this message translates to:
-  /// **'Search sale order items by code, name, brand...'**
+  /// **'Search sales order items by code, name, brand...'**
   String get saleOrderSearchItemsHint;
 
   /// No description provided for @saleOrderFailedToLoadItemsMessage.
   ///
   /// In en, this message translates to:
-  /// **'Failed to load sale order items.'**
+  /// **'Failed to load sales order items.'**
   String get saleOrderFailedToLoadItemsMessage;
 
   /// No description provided for @saleOrderUnableToLoadItemsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Unable to load sale order items'**
+  /// **'Unable to load sales order items'**
   String get saleOrderUnableToLoadItemsLabel;
 
   /// No description provided for @saleOrderRefreshingItemsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Refreshing sale order items...'**
+  /// **'Refreshing sales order items...'**
   String get saleOrderRefreshingItemsLabel;
 
   /// No description provided for @saleOrderNoItemsFoundLabel.
   ///
   /// In en, this message translates to:
-  /// **'No sale order items found.'**
+  /// **'No sales order items found.'**
   String get saleOrderNoItemsFoundLabel;
 
   /// No description provided for @saleOrderInfoTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sale Order Info'**
+  /// **'Sales Order Info'**
   String get saleOrderInfoTitle;
 
   /// No description provided for @saleOrderSaveInfoLabel.
@@ -1619,7 +1619,7 @@ abstract class AppLocalizations {
   /// No description provided for @saleOrderCreateTitle.
   ///
   /// In en, this message translates to:
-  /// **'Create Sale Order'**
+  /// **'Create Sales Order'**
   String get saleOrderCreateTitle;
 
   /// No description provided for @saleOrderChooseFinishMessage.
@@ -1643,13 +1643,13 @@ abstract class AppLocalizations {
   /// No description provided for @saleOrderCartEmptyMessage.
   ///
   /// In en, this message translates to:
-  /// **'Cart is empty. Add items from Sale Order.'**
+  /// **'Cart is empty. Add items from Sales Order.'**
   String get saleOrderCartEmptyMessage;
 
   /// No description provided for @saleOrderAddAtLeastOneItemBeforeCreateMessage.
   ///
   /// In en, this message translates to:
-  /// **'Add at least one item before creating Sale Order.'**
+  /// **'Add at least one item before creating Sales Order.'**
   String get saleOrderAddAtLeastOneItemBeforeCreateMessage;
 
   /// No description provided for @saleOrderDefaultPosProfileRequiredMessage.
@@ -1661,7 +1661,7 @@ abstract class AppLocalizations {
   /// No description provided for @saleOrderCreateLabel.
   ///
   /// In en, this message translates to:
-  /// **'Create Sale Order'**
+  /// **'Create Sales Order'**
   String get saleOrderCreateLabel;
 
   /// No description provided for @saleOrderCartTitle.
@@ -1691,19 +1691,19 @@ abstract class AppLocalizations {
   /// No description provided for @saleOrderSubmitTitle.
   ///
   /// In en, this message translates to:
-  /// **'Submit Sale Order'**
+  /// **'Submit Sales Order'**
   String get saleOrderSubmitTitle;
 
   /// No description provided for @saleOrderCancelTitle.
   ///
   /// In en, this message translates to:
-  /// **'Cancel Sale Order'**
+  /// **'Cancel Sales Order'**
   String get saleOrderCancelTitle;
 
   /// No description provided for @saleOrderDeleteTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete Sale Order'**
+  /// **'Delete Sales Order'**
   String get saleOrderDeleteTitle;
 
   /// No description provided for @viewLabel.
@@ -2497,7 +2497,7 @@ abstract class AppLocalizations {
   /// No description provided for @noSaleOrderItemsMatched.
   ///
   /// In en, this message translates to:
-  /// **'No sale order items matched \"{query}\".'**
+  /// **'No sales order items matched \"{query}\".'**
   String noSaleOrderItemsMatched(String query);
 
   /// No description provided for @saleOrderUnavailableCurrentItemCatalogMessage.
@@ -2509,7 +2509,7 @@ abstract class AppLocalizations {
   /// No description provided for @saleOrderNoItemFoundForCodeMessage.
   ///
   /// In en, this message translates to:
-  /// **'No sale order item found for barcode or item code \"{code}\".'**
+  /// **'No sales order item found for barcode or item code \"{code}\".'**
   String saleOrderNoItemFoundForCodeMessage(String code);
 
   /// No description provided for @saleOrderUnableToLoadScannedItemMessage.
@@ -2521,7 +2521,7 @@ abstract class AppLocalizations {
   /// No description provided for @saleOrderAddedMessage.
   ///
   /// In en, this message translates to:
-  /// **'{itemName} added to sale order.'**
+  /// **'{itemName} added to sales order.'**
   String saleOrderAddedMessage(String itemName);
 
   /// No description provided for @saleOrderSubmittedSuccessfullyMessage.
@@ -2554,31 +2554,31 @@ abstract class AppLocalizations {
   /// No description provided for @saleOrderSubmitConfirmationMessage.
   ///
   /// In en, this message translates to:
-  /// **'Submit sale order {orderId}? This will lock the order for further changes.'**
+  /// **'Submit sales order {orderId}? This will lock the order for further changes.'**
   String saleOrderSubmitConfirmationMessage(String orderId);
 
   /// No description provided for @saleOrderCancelConfirmationMessage.
   ///
   /// In en, this message translates to:
-  /// **'Cancel sale order {orderId}? This action should be used only when the order must be voided.'**
+  /// **'Cancel sales order {orderId}? This action should be used only when the order must be voided.'**
   String saleOrderCancelConfirmationMessage(String orderId);
 
   /// No description provided for @saleOrderDeleteConfirmationMessage.
   ///
   /// In en, this message translates to:
-  /// **'Delete sale order {orderId}? This cannot be undone.'**
+  /// **'Delete sales order {orderId}? This cannot be undone.'**
   String saleOrderDeleteConfirmationMessage(String orderId);
 
   /// No description provided for @saleOrderCancelledSuccessfullyMessage.
   ///
   /// In en, this message translates to:
-  /// **'Sale Order {orderId} cancelled successfully.'**
+  /// **'Sales Order {orderId} cancelled successfully.'**
   String saleOrderCancelledSuccessfullyMessage(String orderId);
 
   /// No description provided for @saleOrderDeletedSuccessfullyMessage.
   ///
   /// In en, this message translates to:
-  /// **'Sale Order {orderId} deleted successfully.'**
+  /// **'Sales Order {orderId} deleted successfully.'**
   String saleOrderDeletedSuccessfullyMessage(String orderId);
 
   /// No description provided for @idLabel.
@@ -3378,7 +3378,7 @@ abstract class AppLocalizations {
   /// No description provided for @stockTakingSavedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Stock taking saved as {documentId}.'**
+  /// **'Ground stock saved as {documentId}.'**
   String stockTakingSavedMessage(String documentId);
 
   /// No description provided for @searchStockTakingsHint.
@@ -3390,55 +3390,55 @@ abstract class AppLocalizations {
   /// No description provided for @failedToLoadStockTakingsMessage.
   ///
   /// In en, this message translates to:
-  /// **'Failed to load stock taking records.'**
+  /// **'Failed to load ground stock records.'**
   String get failedToLoadStockTakingsMessage;
 
   /// No description provided for @noStockTakingsFoundMessage.
   ///
   /// In en, this message translates to:
-  /// **'No stock taking records found. Tap Add to create your first stock taking entry.'**
+  /// **'No ground stock records found. Tap Add to create your first ground stock entry.'**
   String get noStockTakingsFoundMessage;
 
   /// No description provided for @noStockTakingsMatchSearchMessage.
   ///
   /// In en, this message translates to:
-  /// **'No stock taking records match the current search.'**
+  /// **'No ground stock records match the current search.'**
   String get noStockTakingsMatchSearchMessage;
 
   /// No description provided for @createStockTakingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Create Stock Taking'**
+  /// **'Create Ground Stock'**
   String get createStockTakingTitle;
 
   /// No description provided for @editStockTakingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Edit Stock Taking'**
+  /// **'Edit Ground Stock'**
   String get editStockTakingTitle;
 
   /// No description provided for @stockTakingCreatedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Stock taking created.'**
+  /// **'Ground stock created.'**
   String get stockTakingCreatedMessage;
 
   /// No description provided for @stockTakingUpdatedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Stock taking updated.'**
+  /// **'Ground stock updated.'**
   String get stockTakingUpdatedMessage;
 
   /// No description provided for @stockTakingDeletedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Stock taking deleted.'**
+  /// **'Ground stock deleted.'**
   String get stockTakingDeletedMessage;
 
   /// No description provided for @deleteStockTakingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete Stock Taking'**
+  /// **'Delete Ground Stock'**
   String get deleteStockTakingTitle;
 
   /// No description provided for @deleteStockTakingConfirmationMessage.

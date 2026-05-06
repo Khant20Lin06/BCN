@@ -235,7 +235,7 @@ class AppNavigationConfig {
 
   static const AppNavigationItem stockTakingDrawerItem = AppNavigationItem(
     routePath: stockTakingRoute,
-    label: 'Stock Taking',
+    label: 'Ground Stock',
     icon: Icons.qr_code_scanner_rounded,
   );
 
@@ -267,7 +267,7 @@ class AppNavigationConfig {
 
   static const AppNavigationItem saleOrdersDrawerItem = AppNavigationItem(
     routePath: saleOrdersRoute,
-    label: 'Sale Order',
+    label: 'Sales Order',
     icon: Icons.request_quote_outlined,
   );
 

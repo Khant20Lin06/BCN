@@ -146,7 +146,7 @@ extension AppModuleX on AppModule {
       case AppModule.stockBalances:
         return 'Stock Balance';
       case AppModule.stockTaking:
-        return 'Stock Taking';
+        return 'Ground Stock';
       case AppModule.expenses:
         return 'Expenses';
       case AppModule.expenseEntries:

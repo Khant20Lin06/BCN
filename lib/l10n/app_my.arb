@@ -270,29 +270,29 @@
   "posUnableToContinueCheckoutMessage": "ငွေရှင်းမှုကို ဆက်မလုပ်နိုင်ပါ။",
   "posCheckoutFailedMessage": "ငွေရှင်းမှု မအောင်မြင်ပါ။",
   "posSalesInvoiceCreatedDraftSubmitFailedMessage": "အရောင်းဘောင်ချာကို draft အဖြစ် ဖန်တီးပြီးဖြစ်သော်လည်း submit မအောင်မြင်ပါ။",
-  "saleOrderTitle": "အရောင်းအမှာစာ",
-  "saleOrderSearchItemsHint": "အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို code၊ name၊ brand ဖြင့် ရှာမည်...",
-  "saleOrderFailedToLoadItemsMessage": "အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို မတင်နိုင်ပါ။",
-  "saleOrderUnableToLoadItemsLabel": "အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို မဖွင့်နိုင်ပါ",
-  "saleOrderRefreshingItemsLabel": "အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို ပြန်တင်နေသည်...",
-  "saleOrderNoItemsFoundLabel": "အရောင်းအမှာစာ ကုန်ပစ္စည်း မတွေ့ပါ။",
-  "saleOrderInfoTitle": "အရောင်းအမှာစာ အချက်အလက်",
+  "saleOrderTitle": "အဝယ်အမှာစာ",
+  "saleOrderSearchItemsHint": "အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို code၊ name၊ brand ဖြင့် ရှာမည်...",
+  "saleOrderFailedToLoadItemsMessage": "အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို မတင်နိုင်ပါ။",
+  "saleOrderUnableToLoadItemsLabel": "အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို မဖွင့်နိုင်ပါ",
+  "saleOrderRefreshingItemsLabel": "အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို ပြန်တင်နေသည်...",
+  "saleOrderNoItemsFoundLabel": "အဝယ်အမှာစာ ကုန်ပစ္စည်း မတွေ့ပါ။",
+  "saleOrderInfoTitle": "အဝယ်အမှာစာ အချက်အလက်",
   "saleOrderSaveInfoLabel": "အချက်အလက် သိမ်းမည်",
-  "saleOrderCreateTitle": "အရောင်းအမှာစာ ဖန်တီးမည်",
+  "saleOrderCreateTitle": "အဝယ်အမှာစာ ဖန်တီးမည်",
   "saleOrderChooseFinishMessage": "ဤအမှာစာကို ဘယ်လိုပြီးဆုံးစေချင်သလဲ ရွေးပါ။",
   "saleOrderCreateDraftLabel": "Draft ဖန်တီးမည်",
   "saleOrderCreateAndSubmitLabel": "ဖန်တီးပြီး တင်မည်",
-  "saleOrderCartEmptyMessage": "ခြင်းတောင်းထဲ မရှိသေးပါ။ Sale Order မှ ကုန်ပစ္စည်းထည့်ပါ။",
-  "saleOrderAddAtLeastOneItemBeforeCreateMessage": "အရောင်းအမှာစာ မဖန်တီးခင် အနည်းဆုံး ကုန်ပစ္စည်းတစ်ခု ထည့်ပါ။",
+  "saleOrderCartEmptyMessage": "ခြင်းတောင်းထဲ မရှိသေးပါ။ အဝယ်အမှာစာ မှ ကုန်ပစ္စည်းထည့်ပါ။",
+  "saleOrderAddAtLeastOneItemBeforeCreateMessage": "အဝယ်အမှာစာ မဖန်တီးခင် အနည်းဆုံး ကုန်ပစ္စည်းတစ်ခု ထည့်ပါ။",
   "saleOrderDefaultPosProfileRequiredMessage": "မူလ POS Profile company နှင့် currency လိုအပ်သည်။",
-  "saleOrderCreateLabel": "အရောင်းအမှာစာ ဖန်တီးမည်",
+  "saleOrderCreateLabel": "အဝယ်အမှာစာ ဖန်တီးမည်",
   "saleOrderCartTitle": "ခြင်းတောင်း",
   "saleOrderClearCartLabel": "ခြင်းတောင်း ရှင်းမည်",
-  "saleOrdersFailedToLoadMessage": "အရောင်းအမှာစာများကို မတင်နိုင်ပါ။",
-  "saleOrdersEmptyMessage": "အရောင်းအမှာစာ မရှိသေးပါ။ ပထမအမှာစာ ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
-  "saleOrderSubmitTitle": "အရောင်းအမှာစာ တင်မည်",
-  "saleOrderCancelTitle": "အရောင်းအမှာစာ ပယ်ဖျက်မည်",
-  "saleOrderDeleteTitle": "အရောင်းအမှာစာ ဖျက်မည်",
+  "saleOrdersFailedToLoadMessage": "အဝယ်အမှာစာများကို မတင်နိုင်ပါ။",
+  "saleOrdersEmptyMessage": "အဝယ်အမှာစာ မရှိသေးပါ။ ပထမအမှာစာ ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "saleOrderSubmitTitle": "အဝယ်အမှာစာ တင်မည်",
+  "saleOrderCancelTitle": "အဝယ်အမှာစာ ပယ်ဖျက်မည်",
+  "saleOrderDeleteTitle": "အဝယ်အမှာစာ ဖျက်မည်",
   "viewLabel": "ကြည့်မည်",
   "editLabel": "ပြင်မည်",
   "returnLabel": "ပြန်နုတ်မည်",
@@ -583,7 +583,7 @@
       }
     }
   },
-  "searchingSaleOrderItemsFor": "\"{query}\" အတွက် Sale Order ကုန်ပစ္စည်းများကို ရှာနေသည်...",
+  "searchingSaleOrderItemsFor": "\"{query}\" အတွက် အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို ရှာနေသည်...",
   "@searchingSaleOrderItemsFor": {
     "placeholders": {
       "query": {
@@ -591,7 +591,7 @@
       }
     }
   },
-  "noSaleOrderItemsMatched": "\"{query}\" နှင့် ကိုက်ညီသော Sale Order ကုန်ပစ္စည်း မရှိပါ။",
+  "noSaleOrderItemsMatched": "\"{query}\" နှင့် ကိုက်ညီသော အဝယ်အမှာစာ ကုန်ပစ္စည်း မရှိပါ။",
   "@noSaleOrderItemsMatched": {
     "placeholders": {
       "query": {
@@ -607,7 +607,7 @@
       }
     }
   },
-  "saleOrderNoItemFoundForCodeMessage": "\"{code}\" အတွက် Sale Order ကုန်ပစ္စည်း မတွေ့ပါ။",
+  "saleOrderNoItemFoundForCodeMessage": "\"{code}\" အတွက် အဝယ်အမှာစာ ကုန်ပစ္စည်း မတွေ့ပါ။",
   "@saleOrderNoItemFoundForCodeMessage": {
     "placeholders": {
       "code": {
@@ -616,7 +616,7 @@
     }
   },
   "saleOrderUnableToLoadScannedItemMessage": "scan လုပ်ထားသော ကုန်ပစ္စည်းကို မတင်နိုင်ပါ။",
-  "saleOrderAddedMessage": "{itemName} ကို Sale Order ထဲသို့ ထည့်ပြီးပါပြီ။",
+  "saleOrderAddedMessage": "{itemName} ကို အဝယ်အမှာစာ ထဲသို့ ထည့်ပြီးပါပြီ။",
   "@saleOrderAddedMessage": {
     "placeholders": {
       "itemName": {
@@ -624,7 +624,7 @@
       }
     }
   },
-  "saleOrderSubmittedSuccessfullyMessage": "Sales Order {orderId} ကို အောင်မြင်စွာ တင်ပြီးပါပြီ။",
+  "saleOrderSubmittedSuccessfullyMessage": "အဝယ်အမှာစာ {orderId} ကို အောင်မြင်စွာ တင်ပြီးပါပြီ။",
   "@saleOrderSubmittedSuccessfullyMessage": {
     "placeholders": {
       "orderId": {
@@ -632,7 +632,7 @@
       }
     }
   },
-  "saleOrderCreatedDraftSubmitFailedMessage": "Sales Order {orderId} ကို draft အဖြစ် ဖန်တီးပြီးဖြစ်သော်လည်း submit မအောင်မြင်ပါ။ {reason}",
+  "saleOrderCreatedDraftSubmitFailedMessage": "အဝယ်အမှာစာ {orderId} ကို draft အဖြစ် ဖန်တီးပြီးဖြစ်သော်လည်း submit မအောင်မြင်ပါ။ {reason}",
   "@saleOrderCreatedDraftSubmitFailedMessage": {
     "placeholders": {
       "orderId": {
@@ -643,7 +643,7 @@
       }
     }
   },
-  "saleOrderCreatedAsDraftMessage": "Sales Order {orderId} ကို draft အဖြစ် ဖန်တီးပြီးပါပြီ။",
+  "saleOrderCreatedAsDraftMessage": "အဝယ်အမှာစာ {orderId} ကို draft အဖြစ် ဖန်တီးပြီးပါပြီ။",
   "@saleOrderCreatedAsDraftMessage": {
     "placeholders": {
       "orderId": {
@@ -659,7 +659,7 @@
       }
     }
   },
-  "saleOrderSubmitConfirmationMessage": "Sales Order {orderId} ကို တင်မလား။ တင်ပြီးနောက် ထပ်မပြင်နိုင်တော့ပါ။",
+  "saleOrderSubmitConfirmationMessage": "အဝယ်အမှာစာ {orderId} ကို တင်မလား။ တင်ပြီးနောက် ထပ်မပြင်နိုင်တော့ပါ။",
   "@saleOrderSubmitConfirmationMessage": {
     "placeholders": {
       "orderId": {
@@ -667,7 +667,7 @@
       }
     }
   },
-  "saleOrderCancelConfirmationMessage": "Sales Order {orderId} ကို ပယ်ဖျက်မလား။ ဤအရာကို order ကို void လုပ်ရမည့်အချိန်တွင်သာ အသုံးပြုသင့်ပါသည်။",
+  "saleOrderCancelConfirmationMessage": "အဝယ်အမှာစာ {orderId} ကို ပယ်ဖျက်မလား။ ဤအရာကို order ကို void လုပ်ရမည့်အချိန်တွင်သာ အသုံးပြုသင့်ပါသည်။",
   "@saleOrderCancelConfirmationMessage": {
     "placeholders": {
       "orderId": {
@@ -675,7 +675,7 @@
       }
     }
   },
-  "saleOrderDeleteConfirmationMessage": "Sales Order {orderId} ကို ဖျက်မလား။ ဤအရာကို ပြန်မရနိုင်ပါ။",
+  "saleOrderDeleteConfirmationMessage": "အဝယ်အမှာစာ {orderId} ကို ဖျက်မလား။ ဤအရာကို ပြန်မရနိုင်ပါ။",
   "@saleOrderDeleteConfirmationMessage": {
     "placeholders": {
       "orderId": {
@@ -683,7 +683,7 @@
       }
     }
   },
-  "saleOrderCancelledSuccessfullyMessage": "Sales Order {orderId} ကို အောင်မြင်စွာ ပယ်ဖျက်ပြီးပါပြီ။",
+  "saleOrderCancelledSuccessfullyMessage": "အဝယ်အမှာစာ {orderId} ကို အောင်မြင်စွာ ပယ်ဖျက်ပြီးပါပြီ။",
   "@saleOrderCancelledSuccessfullyMessage": {
     "placeholders": {
       "orderId": {
@@ -691,7 +691,7 @@
       }
     }
   },
-  "saleOrderDeletedSuccessfullyMessage": "Sales Order {orderId} ကို အောင်မြင်စွာ ဖျက်ပြီးပါပြီ။",
+  "saleOrderDeletedSuccessfullyMessage": "အဝယ်အမှာစာ {orderId} ကို အောင်မြင်စွာ ဖျက်ပြီးပါပြီ။",
   "@saleOrderDeletedSuccessfullyMessage": {
     "placeholders": {
       "orderId": {
@@ -1435,7 +1435,7 @@
   "unableToPrintReceiptMessage": "Receipt ကို ပရင့်ထုတ်၍ မရပါ။",
   "unableToPrintUsbReceiptMessage": "USB receipt ကို ပရင့်ထုတ်၍ မရပါ။"
 ,
-  "stockTakingTitle": "ကုန်စာရင်းကောက်ယူမှု",
+  "stockTakingTitle": "ကုန်စာရင်းကိုက်ညှိခြင်း",
   "groundQtyLabel": "မြေပေါ် အရေအတွက်",
   "stockTakingSearchHint": "ကုန်ပစ္စည်းကုဒ်ကို scan လုပ်ပါ သို့မဟုတ် ရိုက်ထည့်ပါ",
   "stockTakingLookupHint": "ကုန်လှောင်ရုံကို အရင်ရွေးပြီးနောက် ကုန်ပစ္စည်းကုဒ်ကို scan လုပ်ပါ သို့မဟုတ် ရိုက်ထည့်ပြီး လက်ရှိကုန်လက်ကျန်ကို တင်ပါ။",
@@ -1461,15 +1461,15 @@
     }
   },
   "searchStockTakingsHint": "ကုန်ပစ္စည်း၊ ကုန်လှောင်ရုံ သို့မဟုတ် စာရွက်စာတမ်းအမှတ်ဖြင့် ရှာပါ...",
-  "failedToLoadStockTakingsMessage": "ကုန်စာရင်းကောက်ယူမှု records များကို မတင်နိုင်ပါ။",
-  "noStockTakingsFoundMessage": "ကုန်စာရင်းကောက်ယူမှု records မတွေ့ပါ။ ပထမဆုံး record ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
-  "noStockTakingsMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်စာရင်းကောက်ယူမှု records မတွေ့ပါ။",
-  "createStockTakingTitle": "ကုန်စာရင်းကောက်ယူမှု ဖန်တီးမည်",
-  "editStockTakingTitle": "ကုန်စာရင်းကောက်ယူမှု ပြင်ဆင်မည်",
-  "stockTakingCreatedMessage": "ကုန်စာရင်းကောက်ယူမှုကို ဖန်တီးပြီးပါပြီ။",
-  "stockTakingUpdatedMessage": "ကုန်စာရင်းကောက်ယူမှုကို ပြင်ဆင်ပြီးပါပြီ။",
-  "stockTakingDeletedMessage": "ကုန်စာရင်းကောက်ယူမှုကို ဖျက်ပြီးပါပြီ။",
-  "deleteStockTakingTitle": "ကုန်စာရင်းကောက်ယူမှု ဖျက်မည်",
+  "failedToLoadStockTakingsMessage": "ကုန်စာရင်းကိုက်ညှိခြင်း records များကို မတင်နိုင်ပါ။",
+  "noStockTakingsFoundMessage": "ကုန်စာရင်းကိုက်ညှိခြင်း records မတွေ့ပါ။ ပထမဆုံး record ဖန်တီးရန် Add ကိုနှိပ်ပါ။",
+  "noStockTakingsMatchSearchMessage": "လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်စာရင်းကိုက်ညှိခြင်း records မတွေ့ပါ။",
+  "createStockTakingTitle": "ကုန်စာရင်းကိုက်ညှိခြင်း ဖန်တီးမည်",
+  "editStockTakingTitle": "ကုန်စာရင်းကိုက်ညှိခြင်း ပြင်ဆင်မည်",
+  "stockTakingCreatedMessage": "ကုန်စာရင်းကိုက်ညှိခြင်းကို ဖန်တီးပြီးပါပြီ။",
+  "stockTakingUpdatedMessage": "ကုန်စာရင်းကိုက်ညှိခြင်းကို ပြင်ဆင်ပြီးပါပြီ။",
+  "stockTakingDeletedMessage": "ကုန်စာရင်းကိုက်ညှိခြင်းကို ဖျက်ပြီးပါပြီ။",
+  "deleteStockTakingTitle": "ကုန်စာရင်းကိုက်ညှိခြင်း ဖျက်မည်",
   "@deleteStockTakingConfirmationMessage": {
     "placeholders": {
       "documentId": {
@@ -1480,7 +1480,7 @@
   "deleteStockTakingConfirmationMessage": "{documentId} ကို ဖျက်မလား။",
   "submittedLabel": "တင်ပြီး",
   "cancelledLabel": "ပယ်ဖျက်ပြီး",
-  "stockTakingSavedMessage": "Stock Taking ကို {documentId} အဖြစ် သိမ်းပြီးပါပြီ။"
+  "stockTakingSavedMessage": "ကုန်စာရင်းကိုက်ညှိခြင်းကို {documentId} အဖြစ် သိမ်းပြီးပါပြီ။"
 ,
   "dateAndTimeLabel": "နေ့စွဲနှင့် အချိန်",
   "transactionDateLabel": "ငွေလွှဲရက်စွဲ",

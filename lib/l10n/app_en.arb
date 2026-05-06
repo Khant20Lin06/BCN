@@ -52,7 +52,7 @@
   "itemPriceLabel": "Item Price",
   "stockBalanceLabel": "Stock Balance",
   "stockBalancesLabel": "Stock Balances",
-  "stockTakingTitle": "Stock Taking",
+  "stockTakingTitle": "Ground Stock",
   "expenseTypeLabel": "Expenses Type",
   "expenseLabel": "Expense",
   "expenseEntryLabel": "Expense Entry",
@@ -283,29 +283,29 @@
   "posUnableToContinueCheckoutMessage": "Unable to continue checkout.",
   "posCheckoutFailedMessage": "Checkout failed.",
   "posSalesInvoiceCreatedDraftSubmitFailedMessage": "Sales invoice was created as draft, but submit failed.",
-  "saleOrderTitle": "Sale Order",
-  "saleOrderSearchItemsHint": "Search sale order items by code, name, brand...",
-  "saleOrderFailedToLoadItemsMessage": "Failed to load sale order items.",
-  "saleOrderUnableToLoadItemsLabel": "Unable to load sale order items",
-  "saleOrderRefreshingItemsLabel": "Refreshing sale order items...",
-  "saleOrderNoItemsFoundLabel": "No sale order items found.",
-  "saleOrderInfoTitle": "Sale Order Info",
+  "saleOrderTitle": "Sales Order",
+  "saleOrderSearchItemsHint": "Search sales order items by code, name, brand...",
+  "saleOrderFailedToLoadItemsMessage": "Failed to load sales order items.",
+  "saleOrderUnableToLoadItemsLabel": "Unable to load sales order items",
+  "saleOrderRefreshingItemsLabel": "Refreshing sales order items...",
+  "saleOrderNoItemsFoundLabel": "No sales order items found.",
+  "saleOrderInfoTitle": "Sales Order Info",
   "saleOrderSaveInfoLabel": "Save Info",
-  "saleOrderCreateTitle": "Create Sale Order",
+  "saleOrderCreateTitle": "Create Sales Order",
   "saleOrderChooseFinishMessage": "Choose how you want to finish this order.",
   "saleOrderCreateDraftLabel": "Create Draft",
   "saleOrderCreateAndSubmitLabel": "Create & Submit",
-  "saleOrderCartEmptyMessage": "Cart is empty. Add items from Sale Order.",
-  "saleOrderAddAtLeastOneItemBeforeCreateMessage": "Add at least one item before creating Sale Order.",
+  "saleOrderCartEmptyMessage": "Cart is empty. Add items from Sales Order.",
+  "saleOrderAddAtLeastOneItemBeforeCreateMessage": "Add at least one item before creating Sales Order.",
   "saleOrderDefaultPosProfileRequiredMessage": "Default POS Profile company and currency are required.",
-  "saleOrderCreateLabel": "Create Sale Order",
+  "saleOrderCreateLabel": "Create Sales Order",
   "saleOrderCartTitle": "Cart",
   "saleOrderClearCartLabel": "Clear Cart",
   "saleOrdersFailedToLoadMessage": "Failed to load sale orders.",
   "saleOrdersEmptyMessage": "No sale orders found. Tap Add to create your first order.",
-  "saleOrderSubmitTitle": "Submit Sale Order",
-  "saleOrderCancelTitle": "Cancel Sale Order",
-  "saleOrderDeleteTitle": "Delete Sale Order",
+  "saleOrderSubmitTitle": "Submit Sales Order",
+  "saleOrderCancelTitle": "Cancel Sales Order",
+  "saleOrderDeleteTitle": "Delete Sales Order",
   "viewLabel": "View",
   "editLabel": "Edit",
   "returnLabel": "Return",
@@ -616,7 +616,7 @@
       }
     }
   },
-  "noSaleOrderItemsMatched": "No sale order items matched \"{query}\".",
+  "noSaleOrderItemsMatched": "No sales order items matched \"{query}\".",
   "@noSaleOrderItemsMatched": {
     "placeholders": {
       "query": {
@@ -632,7 +632,7 @@
       }
     }
   },
-  "saleOrderNoItemFoundForCodeMessage": "No sale order item found for barcode or item code \"{code}\".",
+  "saleOrderNoItemFoundForCodeMessage": "No sales order item found for barcode or item code \"{code}\".",
   "@saleOrderNoItemFoundForCodeMessage": {
     "placeholders": {
       "code": {
@@ -641,7 +641,7 @@
     }
   },
   "saleOrderUnableToLoadScannedItemMessage": "Unable to load the scanned item.",
-  "saleOrderAddedMessage": "{itemName} added to sale order.",
+  "saleOrderAddedMessage": "{itemName} added to sales order.",
   "@saleOrderAddedMessage": {
     "placeholders": {
       "itemName": {
@@ -684,7 +684,7 @@
       }
     }
   },
-  "saleOrderSubmitConfirmationMessage": "Submit sale order {orderId}? This will lock the order for further changes.",
+  "saleOrderSubmitConfirmationMessage": "Submit sales order {orderId}? This will lock the order for further changes.",
   "@saleOrderSubmitConfirmationMessage": {
     "placeholders": {
       "orderId": {
@@ -692,7 +692,7 @@
       }
     }
   },
-  "saleOrderCancelConfirmationMessage": "Cancel sale order {orderId}? This action should be used only when the order must be voided.",
+  "saleOrderCancelConfirmationMessage": "Cancel sales order {orderId}? This action should be used only when the order must be voided.",
   "@saleOrderCancelConfirmationMessage": {
     "placeholders": {
       "orderId": {
@@ -700,7 +700,7 @@
       }
     }
   },
-  "saleOrderDeleteConfirmationMessage": "Delete sale order {orderId}? This cannot be undone.",
+  "saleOrderDeleteConfirmationMessage": "Delete sales order {orderId}? This cannot be undone.",
   "@saleOrderDeleteConfirmationMessage": {
     "placeholders": {
       "orderId": {
@@ -708,7 +708,7 @@
       }
     }
   },
-  "saleOrderCancelledSuccessfullyMessage": "Sale Order {orderId} cancelled successfully.",
+  "saleOrderCancelledSuccessfullyMessage": "Sales Order {orderId} cancelled successfully.",
   "@saleOrderCancelledSuccessfullyMessage": {
     "placeholders": {
       "orderId": {
@@ -716,7 +716,7 @@
       }
     }
   },
-  "saleOrderDeletedSuccessfullyMessage": "Sale Order {orderId} deleted successfully.",
+  "saleOrderDeletedSuccessfullyMessage": "Sales Order {orderId} deleted successfully.",
   "@saleOrderDeletedSuccessfullyMessage": {
     "placeholders": {
       "orderId": {
@@ -957,17 +957,17 @@
       }
     }
   },
-  "stockTakingSavedMessage": "Stock taking saved as {documentId}.",
+  "stockTakingSavedMessage": "Ground stock saved as {documentId}.",
   "searchStockTakingsHint": "Search by item, warehouse, or document ID...",
-  "failedToLoadStockTakingsMessage": "Failed to load stock taking records.",
-  "noStockTakingsFoundMessage": "No stock taking records found. Tap Add to create your first stock taking entry.",
-  "noStockTakingsMatchSearchMessage": "No stock taking records match the current search.",
-  "createStockTakingTitle": "Create Stock Taking",
-  "editStockTakingTitle": "Edit Stock Taking",
-  "stockTakingCreatedMessage": "Stock taking created.",
-  "stockTakingUpdatedMessage": "Stock taking updated.",
-  "stockTakingDeletedMessage": "Stock taking deleted.",
-  "deleteStockTakingTitle": "Delete Stock Taking",
+  "failedToLoadStockTakingsMessage": "Failed to load ground stock records.",
+  "noStockTakingsFoundMessage": "No ground stock records found. Tap Add to create your first ground stock entry.",
+  "noStockTakingsMatchSearchMessage": "No ground stock records match the current search.",
+  "createStockTakingTitle": "Create Ground Stock",
+  "editStockTakingTitle": "Edit Ground Stock",
+  "stockTakingCreatedMessage": "Ground stock created.",
+  "stockTakingUpdatedMessage": "Ground stock updated.",
+  "stockTakingDeletedMessage": "Ground stock deleted.",
+  "deleteStockTakingTitle": "Delete Ground Stock",
   "@deleteStockTakingConfirmationMessage": {
     "placeholders": {
       "documentId": {

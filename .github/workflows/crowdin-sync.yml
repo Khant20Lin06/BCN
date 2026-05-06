@@ -1,0 +1,74 @@
+name: Crowdin Sync
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'lib/l10n/app_en.arb'
+      - 'crowdin.yml'
+      - '.github/workflows/crowdin-sync.yml'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  crowdin-sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Upload source strings and download translations
+        uses: crowdin/github-action@v2
+        with:
+          upload_sources: true
+          upload_translations: false
+          download_translations: true
+          push_translations: false
+          create_pull_request: false
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CROWDIN_PROJECT_ID: ${{ secrets.CROWDIN_PROJECT_ID }}
+          CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Regenerate localization files
+        run: flutter gen-l10n
+
+      - name: Create translation pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ github.token }}
+          commit-message: 'chore(l10n): sync Crowdin translations'
+          branch: 'l10n/crowdin-translations'
+          delete-branch: true
+          title: 'chore(l10n): sync Crowdin translations'
+          body: |
+            Automated Crowdin translation sync for the Flutter ARB workflow.
+
+            This PR updates:
+            - `lib/l10n/app_my.arb` from Crowdin
+            - generated localization files refreshed by `flutter gen-l10n`
+
+            Source strings remain managed in `lib/l10n/app_en.arb`.
+          base: ${{ github.event.repository.default_branch }}
+          labels: |
+            localization
+            automated-pr

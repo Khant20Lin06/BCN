@@ -165,7 +165,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get stockBalancesLabel => 'ကုန်လက်ကျန်များ';
 
   @override
-  String get stockTakingTitle => 'ကုန်စာရင်းကောက်ယူမှု';
+  String get stockTakingTitle => 'ကုန်စာရင်းကိုက်ညှိခြင်း';
 
   @override
   String get expenseTypeLabel => 'အသုံးစရိတ် ခေါင်းစဉ်';
@@ -804,35 +804,35 @@ class AppLocalizationsMy extends AppLocalizations {
       'အရောင်းဘောင်ချာကို draft အဖြစ် ဖန်တီးပြီးဖြစ်သော်လည်း submit မအောင်မြင်ပါ။';
 
   @override
-  String get saleOrderTitle => 'အရောင်းအမှာစာ';
+  String get saleOrderTitle => 'အဝယ်အမှာစာ';
 
   @override
   String get saleOrderSearchItemsHint =>
-      'အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို code၊ name၊ brand ဖြင့် ရှာမည်...';
+      'အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို code၊ name၊ brand ဖြင့် ရှာမည်...';
 
   @override
   String get saleOrderFailedToLoadItemsMessage =>
-      'အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို မတင်နိုင်ပါ။';
+      'အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို မတင်နိုင်ပါ။';
 
   @override
   String get saleOrderUnableToLoadItemsLabel =>
-      'အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို မဖွင့်နိုင်ပါ';
+      'အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို မဖွင့်နိုင်ပါ';
 
   @override
   String get saleOrderRefreshingItemsLabel =>
-      'အရောင်းအမှာစာ ကုန်ပစ္စည်းများကို ပြန်တင်နေသည်...';
+      'အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို ပြန်တင်နေသည်...';
 
   @override
-  String get saleOrderNoItemsFoundLabel => 'အရောင်းအမှာစာ ကုန်ပစ္စည်း မတွေ့ပါ။';
+  String get saleOrderNoItemsFoundLabel => 'အဝယ်အမှာစာ ကုန်ပစ္စည်း မတွေ့ပါ။';
 
   @override
-  String get saleOrderInfoTitle => 'အရောင်းအမှာစာ အချက်အလက်';
+  String get saleOrderInfoTitle => 'အဝယ်အမှာစာ အချက်အလက်';
 
   @override
   String get saleOrderSaveInfoLabel => 'အချက်အလက် သိမ်းမည်';
 
   @override
-  String get saleOrderCreateTitle => 'အရောင်းအမှာစာ ဖန်တီးမည်';
+  String get saleOrderCreateTitle => 'အဝယ်အမှာစာ ဖန်တီးမည်';
 
   @override
   String get saleOrderChooseFinishMessage =>
@@ -846,18 +846,18 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get saleOrderCartEmptyMessage =>
-      'ခြင်းတောင်းထဲ မရှိသေးပါ။ Sale Order မှ ကုန်ပစ္စည်းထည့်ပါ။';
+      'ခြင်းတောင်းထဲ မရှိသေးပါ။ အဝယ်အမှာစာ မှ ကုန်ပစ္စည်းထည့်ပါ။';
 
   @override
   String get saleOrderAddAtLeastOneItemBeforeCreateMessage =>
-      'အရောင်းအမှာစာ မဖန်တီးခင် အနည်းဆုံး ကုန်ပစ္စည်းတစ်ခု ထည့်ပါ။';
+      'အဝယ်အမှာစာ မဖန်တီးခင် အနည်းဆုံး ကုန်ပစ္စည်းတစ်ခု ထည့်ပါ။';
 
   @override
   String get saleOrderDefaultPosProfileRequiredMessage =>
       'မူလ POS Profile company နှင့် currency လိုအပ်သည်။';
 
   @override
-  String get saleOrderCreateLabel => 'အရောင်းအမှာစာ ဖန်တီးမည်';
+  String get saleOrderCreateLabel => 'အဝယ်အမှာစာ ဖန်တီးမည်';
 
   @override
   String get saleOrderCartTitle => 'ခြင်းတောင်း';
@@ -866,21 +866,20 @@ class AppLocalizationsMy extends AppLocalizations {
   String get saleOrderClearCartLabel => 'ခြင်းတောင်း ရှင်းမည်';
 
   @override
-  String get saleOrdersFailedToLoadMessage =>
-      'အရောင်းအမှာစာများကို မတင်နိုင်ပါ။';
+  String get saleOrdersFailedToLoadMessage => 'အဝယ်အမှာစာများကို မတင်နိုင်ပါ။';
 
   @override
   String get saleOrdersEmptyMessage =>
-      'အရောင်းအမှာစာ မရှိသေးပါ။ ပထမအမှာစာ ဖန်တီးရန် Add ကိုနှိပ်ပါ။';
+      'အဝယ်အမှာစာ မရှိသေးပါ။ ပထမအမှာစာ ဖန်တီးရန် Add ကိုနှိပ်ပါ။';
 
   @override
-  String get saleOrderSubmitTitle => 'အရောင်းအမှာစာ တင်မည်';
+  String get saleOrderSubmitTitle => 'အဝယ်အမှာစာ တင်မည်';
 
   @override
-  String get saleOrderCancelTitle => 'အရောင်းအမှာစာ ပယ်ဖျက်မည်';
+  String get saleOrderCancelTitle => 'အဝယ်အမှာစာ ပယ်ဖျက်မည်';
 
   @override
-  String get saleOrderDeleteTitle => 'အရောင်းအမှာစာ ဖျက်မည်';
+  String get saleOrderDeleteTitle => 'အဝယ်အမှာစာ ဖျက်မည်';
 
   @override
   String get viewLabel => 'ကြည့်မည်';
@@ -1362,12 +1361,12 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String searchingSaleOrderItemsFor(String query) {
-    return '\"$query\" အတွက် Sale Order ကုန်ပစ္စည်းများကို ရှာနေသည်...';
+    return '\"$query\" အတွက် အဝယ်အမှာစာ ကုန်ပစ္စည်းများကို ရှာနေသည်...';
   }
 
   @override
   String noSaleOrderItemsMatched(String query) {
-    return '\"$query\" နှင့် ကိုက်ညီသော Sale Order ကုန်ပစ္စည်း မရှိပါ။';
+    return '\"$query\" နှင့် ကိုက်ညီသော အဝယ်အမှာစာ ကုန်ပစ္စည်း မရှိပါ။';
   }
 
   @override
@@ -1377,7 +1376,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String saleOrderNoItemFoundForCodeMessage(String code) {
-    return '\"$code\" အတွက် Sale Order ကုန်ပစ္စည်း မတွေ့ပါ။';
+    return '\"$code\" အတွက် အဝယ်အမှာစာ ကုန်ပစ္စည်း မတွေ့ပါ။';
   }
 
   @override
@@ -1386,12 +1385,12 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String saleOrderAddedMessage(String itemName) {
-    return '$itemName ကို Sale Order ထဲသို့ ထည့်ပြီးပါပြီ။';
+    return '$itemName ကို အဝယ်အမှာစာ ထဲသို့ ထည့်ပြီးပါပြီ။';
   }
 
   @override
   String saleOrderSubmittedSuccessfullyMessage(String orderId) {
-    return 'Sales Order $orderId ကို အောင်မြင်စွာ တင်ပြီးပါပြီ။';
+    return 'အဝယ်အမှာစာ $orderId ကို အောင်မြင်စွာ တင်ပြီးပါပြီ။';
   }
 
   @override
@@ -1399,12 +1398,12 @@ class AppLocalizationsMy extends AppLocalizations {
     String orderId,
     String reason,
   ) {
-    return 'Sales Order $orderId ကို draft အဖြစ် ဖန်တီးပြီးဖြစ်သော်လည်း submit မအောင်မြင်ပါ။ $reason';
+    return 'အဝယ်အမှာစာ $orderId ကို draft အဖြစ် ဖန်တီးပြီးဖြစ်သော်လည်း submit မအောင်မြင်ပါ။ $reason';
   }
 
   @override
   String saleOrderCreatedAsDraftMessage(String orderId) {
-    return 'Sales Order $orderId ကို draft အဖြစ် ဖန်တီးပြီးပါပြီ။';
+    return 'အဝယ်အမှာစာ $orderId ကို draft အဖြစ် ဖန်တီးပြီးပါပြီ။';
   }
 
   @override
@@ -1414,27 +1413,27 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String saleOrderSubmitConfirmationMessage(String orderId) {
-    return 'Sales Order $orderId ကို တင်မလား။ တင်ပြီးနောက် ထပ်မပြင်နိုင်တော့ပါ။';
+    return 'အဝယ်အမှာစာ $orderId ကို တင်မလား။ တင်ပြီးနောက် ထပ်မပြင်နိုင်တော့ပါ။';
   }
 
   @override
   String saleOrderCancelConfirmationMessage(String orderId) {
-    return 'Sales Order $orderId ကို ပယ်ဖျက်မလား။ ဤအရာကို order ကို void လုပ်ရမည့်အချိန်တွင်သာ အသုံးပြုသင့်ပါသည်။';
+    return 'အဝယ်အမှာစာ $orderId ကို ပယ်ဖျက်မလား။ ဤအရာကို order ကို void လုပ်ရမည့်အချိန်တွင်သာ အသုံးပြုသင့်ပါသည်။';
   }
 
   @override
   String saleOrderDeleteConfirmationMessage(String orderId) {
-    return 'Sales Order $orderId ကို ဖျက်မလား။ ဤအရာကို ပြန်မရနိုင်ပါ။';
+    return 'အဝယ်အမှာစာ $orderId ကို ဖျက်မလား။ ဤအရာကို ပြန်မရနိုင်ပါ။';
   }
 
   @override
   String saleOrderCancelledSuccessfullyMessage(String orderId) {
-    return 'Sales Order $orderId ကို အောင်မြင်စွာ ပယ်ဖျက်ပြီးပါပြီ။';
+    return 'အဝယ်အမှာစာ $orderId ကို အောင်မြင်စွာ ပယ်ဖျက်ပြီးပါပြီ။';
   }
 
   @override
   String saleOrderDeletedSuccessfullyMessage(String orderId) {
-    return 'Sales Order $orderId ကို အောင်မြင်စွာ ဖျက်ပြီးပါပြီ။';
+    return 'အဝယ်အမှာစာ $orderId ကို အောင်မြင်စွာ ဖျက်ပြီးပါပြီ။';
   }
 
   @override
@@ -1912,7 +1911,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String stockTakingSavedMessage(String documentId) {
-    return 'Stock Taking ကို $documentId အဖြစ် သိမ်းပြီးပါပြီ။';
+    return 'ကုန်စာရင်းကိုက်ညှိခြင်းကို $documentId အဖြစ် သိမ်းပြီးပါပြီ။';
   }
 
   @override
@@ -1921,36 +1920,36 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get failedToLoadStockTakingsMessage =>
-      'ကုန်စာရင်းကောက်ယူမှု records များကို မတင်နိုင်ပါ။';
+      'ကုန်စာရင်းကိုက်ညှိခြင်း records များကို မတင်နိုင်ပါ။';
 
   @override
   String get noStockTakingsFoundMessage =>
-      'ကုန်စာရင်းကောက်ယူမှု records မတွေ့ပါ။ ပထမဆုံး record ဖန်တီးရန် Add ကိုနှိပ်ပါ။';
+      'ကုန်စာရင်းကိုက်ညှိခြင်း records မတွေ့ပါ။ ပထမဆုံး record ဖန်တီးရန် Add ကိုနှိပ်ပါ။';
 
   @override
   String get noStockTakingsMatchSearchMessage =>
-      'လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်စာရင်းကောက်ယူမှု records မတွေ့ပါ။';
+      'လက်ရှိရှာဖွေမှုနှင့် ကိုက်ညီသော ကုန်စာရင်းကိုက်ညှိခြင်း records မတွေ့ပါ။';
 
   @override
-  String get createStockTakingTitle => 'ကုန်စာရင်းကောက်ယူမှု ဖန်တီးမည်';
+  String get createStockTakingTitle => 'ကုန်စာရင်းကိုက်ညှိခြင်း ဖန်တီးမည်';
 
   @override
-  String get editStockTakingTitle => 'ကုန်စာရင်းကောက်ယူမှု ပြင်ဆင်မည်';
+  String get editStockTakingTitle => 'ကုန်စာရင်းကိုက်ညှိခြင်း ပြင်ဆင်မည်';
 
   @override
   String get stockTakingCreatedMessage =>
-      'ကုန်စာရင်းကောက်ယူမှုကို ဖန်တီးပြီးပါပြီ။';
+      'ကုန်စာရင်းကိုက်ညှိခြင်းကို ဖန်တီးပြီးပါပြီ။';
 
   @override
   String get stockTakingUpdatedMessage =>
-      'ကုန်စာရင်းကောက်ယူမှုကို ပြင်ဆင်ပြီးပါပြီ။';
+      'ကုန်စာရင်းကိုက်ညှိခြင်းကို ပြင်ဆင်ပြီးပါပြီ။';
 
   @override
   String get stockTakingDeletedMessage =>
-      'ကုန်စာရင်းကောက်ယူမှုကို ဖျက်ပြီးပါပြီ။';
+      'ကုန်စာရင်းကိုက်ညှိခြင်းကို ဖျက်ပြီးပါပြီ။';
 
   @override
-  String get deleteStockTakingTitle => 'ကုန်စာရင်းကောက်ယူမှု ဖျက်မည်';
+  String get deleteStockTakingTitle => 'ကုန်စာရင်းကိုက်ညှိခြင်း ဖျက်မည်';
 
   @override
   String deleteStockTakingConfirmationMessage(String documentId) {

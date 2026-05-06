@@ -165,7 +165,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stockBalancesLabel => 'Stock Balances';
 
   @override
-  String get stockTakingTitle => 'Stock Taking';
+  String get stockTakingTitle => 'Ground Stock';
 
   @override
   String get expenseTypeLabel => 'Expenses Type';
@@ -792,34 +792,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sales invoice was created as draft, but submit failed.';
 
   @override
-  String get saleOrderTitle => 'Sale Order';
+  String get saleOrderTitle => 'Sales Order';
 
   @override
   String get saleOrderSearchItemsHint =>
-      'Search sale order items by code, name, brand...';
+      'Search sales order items by code, name, brand...';
 
   @override
   String get saleOrderFailedToLoadItemsMessage =>
-      'Failed to load sale order items.';
+      'Failed to load sales order items.';
 
   @override
   String get saleOrderUnableToLoadItemsLabel =>
-      'Unable to load sale order items';
+      'Unable to load sales order items';
 
   @override
-  String get saleOrderRefreshingItemsLabel => 'Refreshing sale order items...';
+  String get saleOrderRefreshingItemsLabel => 'Refreshing sales order items...';
 
   @override
-  String get saleOrderNoItemsFoundLabel => 'No sale order items found.';
+  String get saleOrderNoItemsFoundLabel => 'No sales order items found.';
 
   @override
-  String get saleOrderInfoTitle => 'Sale Order Info';
+  String get saleOrderInfoTitle => 'Sales Order Info';
 
   @override
   String get saleOrderSaveInfoLabel => 'Save Info';
 
   @override
-  String get saleOrderCreateTitle => 'Create Sale Order';
+  String get saleOrderCreateTitle => 'Create Sales Order';
 
   @override
   String get saleOrderChooseFinishMessage =>
@@ -833,18 +833,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get saleOrderCartEmptyMessage =>
-      'Cart is empty. Add items from Sale Order.';
+      'Cart is empty. Add items from Sales Order.';
 
   @override
   String get saleOrderAddAtLeastOneItemBeforeCreateMessage =>
-      'Add at least one item before creating Sale Order.';
+      'Add at least one item before creating Sales Order.';
 
   @override
   String get saleOrderDefaultPosProfileRequiredMessage =>
       'Default POS Profile company and currency are required.';
 
   @override
-  String get saleOrderCreateLabel => 'Create Sale Order';
+  String get saleOrderCreateLabel => 'Create Sales Order';
 
   @override
   String get saleOrderCartTitle => 'Cart';
@@ -860,13 +860,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'No sale orders found. Tap Add to create your first order.';
 
   @override
-  String get saleOrderSubmitTitle => 'Submit Sale Order';
+  String get saleOrderSubmitTitle => 'Submit Sales Order';
 
   @override
-  String get saleOrderCancelTitle => 'Cancel Sale Order';
+  String get saleOrderCancelTitle => 'Cancel Sales Order';
 
   @override
-  String get saleOrderDeleteTitle => 'Delete Sale Order';
+  String get saleOrderDeleteTitle => 'Delete Sales Order';
 
   @override
   String get viewLabel => 'View';
@@ -1349,7 +1349,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String noSaleOrderItemsMatched(String query) {
-    return 'No sale order items matched \"$query\".';
+    return 'No sales order items matched \"$query\".';
   }
 
   @override
@@ -1359,7 +1359,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String saleOrderNoItemFoundForCodeMessage(String code) {
-    return 'No sale order item found for barcode or item code \"$code\".';
+    return 'No sales order item found for barcode or item code \"$code\".';
   }
 
   @override
@@ -1368,7 +1368,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String saleOrderAddedMessage(String itemName) {
-    return '$itemName added to sale order.';
+    return '$itemName added to sales order.';
   }
 
   @override
@@ -1396,27 +1396,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String saleOrderSubmitConfirmationMessage(String orderId) {
-    return 'Submit sale order $orderId? This will lock the order for further changes.';
+    return 'Submit sales order $orderId? This will lock the order for further changes.';
   }
 
   @override
   String saleOrderCancelConfirmationMessage(String orderId) {
-    return 'Cancel sale order $orderId? This action should be used only when the order must be voided.';
+    return 'Cancel sales order $orderId? This action should be used only when the order must be voided.';
   }
 
   @override
   String saleOrderDeleteConfirmationMessage(String orderId) {
-    return 'Delete sale order $orderId? This cannot be undone.';
+    return 'Delete sales order $orderId? This cannot be undone.';
   }
 
   @override
   String saleOrderCancelledSuccessfullyMessage(String orderId) {
-    return 'Sale Order $orderId cancelled successfully.';
+    return 'Sales Order $orderId cancelled successfully.';
   }
 
   @override
   String saleOrderDeletedSuccessfullyMessage(String orderId) {
-    return 'Sale Order $orderId deleted successfully.';
+    return 'Sales Order $orderId deleted successfully.';
   }
 
   @override
@@ -1889,7 +1889,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String stockTakingSavedMessage(String documentId) {
-    return 'Stock taking saved as $documentId.';
+    return 'Ground stock saved as $documentId.';
   }
 
   @override
@@ -1898,33 +1898,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get failedToLoadStockTakingsMessage =>
-      'Failed to load stock taking records.';
+      'Failed to load ground stock records.';
 
   @override
   String get noStockTakingsFoundMessage =>
-      'No stock taking records found. Tap Add to create your first stock taking entry.';
+      'No ground stock records found. Tap Add to create your first ground stock entry.';
 
   @override
   String get noStockTakingsMatchSearchMessage =>
-      'No stock taking records match the current search.';
+      'No ground stock records match the current search.';
 
   @override
-  String get createStockTakingTitle => 'Create Stock Taking';
+  String get createStockTakingTitle => 'Create Ground Stock';
 
   @override
-  String get editStockTakingTitle => 'Edit Stock Taking';
+  String get editStockTakingTitle => 'Edit Ground Stock';
 
   @override
-  String get stockTakingCreatedMessage => 'Stock taking created.';
+  String get stockTakingCreatedMessage => 'Ground stock created.';
 
   @override
-  String get stockTakingUpdatedMessage => 'Stock taking updated.';
+  String get stockTakingUpdatedMessage => 'Ground stock updated.';
 
   @override
-  String get stockTakingDeletedMessage => 'Stock taking deleted.';
+  String get stockTakingDeletedMessage => 'Ground stock deleted.';
 
   @override
-  String get deleteStockTakingTitle => 'Delete Stock Taking';
+  String get deleteStockTakingTitle => 'Delete Ground Stock';
 
   @override
   String deleteStockTakingConfirmationMessage(String documentId) {
