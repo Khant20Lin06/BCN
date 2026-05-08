@@ -331,18 +331,71 @@ class ItemRemoteDataSource {
     String? warehouse,
     Set<String> blockedSearchFields = const <String>{},
   }) async {
-    final List<ItemDto> candidateItems = await _fetchSearchCandidateItems(
+    if (_shouldTryExactSearch(search)) {
+      final List<ItemDto> exactMatches = await _fetchWebsiteExactSearchItems(
+        query,
+        search,
+        fields,
+      );
+      if (exactMatches.isNotEmpty) {
+        final List<ItemDto> visibleItems = await _buildVisibleItems(
+          exactMatches,
+          query,
+          priceList: priceList,
+          warehouse: warehouse,
+        );
+        return _paginateVisibleItems(visibleItems, query);
+      }
+    }
+
+    final Map<String, ItemDto> merged = <String, ItemDto>{};
+    final List<ItemDto> websiteMatches = await _fetchSearchLinkMatchedItems(
       query,
       search,
       fields,
-      blockedSearchFields: blockedSearchFields,
     );
-    final List<ItemDto> visibleItems = await _buildVisibleItems(
-      candidateItems,
+    for (final ItemDto item in websiteMatches) {
+      merged[item.id] = item;
+    }
+
+    List<ItemDto> visibleItems = await _buildVisibleItems(
+      merged.values.toList(growable: false),
       query,
       priceList: priceList,
       warehouse: warehouse,
     );
+    final int targetVisibleCount = query.offset + query.limit + 1;
+    if (visibleItems.length >= targetVisibleCount) {
+      return _paginateVisibleItems(visibleItems, query);
+    }
+
+    const int pageSize = 100;
+    int offset = 0;
+    while (true) {
+      final Map<String, dynamic> json = await _apiClient.get(
+        ApiConstants.itemPath,
+        queryParameters: _buildListQueryParams(
+          query.copyWith(offset: offset, limit: pageSize),
+          fields,
+          blockedSearchFields: blockedSearchFields,
+        ),
+      );
+      final List<ItemDto> batch = _parseItemsFromListResponse(json);
+      for (final ItemDto item in batch) {
+        merged[item.id] = item;
+      }
+      visibleItems = await _buildVisibleItems(
+        merged.values.toList(growable: false),
+        query,
+        priceList: priceList,
+        warehouse: warehouse,
+      );
+      if (visibleItems.length >= targetVisibleCount || batch.length < pageSize) {
+        break;
+      }
+      offset += batch.length;
+    }
+
     return _paginateVisibleItems(visibleItems, query);
   }
 
@@ -397,65 +450,6 @@ class ItemRemoteDataSource {
       hasMore: items.length > query.offset + pageItems.length,
       nextOffset: query.offset + pageItems.length,
     );
-  }
-
-  Future<List<ItemDto>> _fetchSearchCandidateItems(
-    ItemQuery query,
-    String search,
-    List<String> fields, {
-    Set<String> blockedSearchFields = const <String>{},
-  }) async {
-    final bool strictIdentifierSearch = _shouldRestrictToExactIdentifierResults(
-      search,
-    );
-    final Map<String, ItemDto> merged = <String, ItemDto>{};
-
-    if (_shouldTryExactSearch(search)) {
-      final List<ItemDto> exactMatches = await _fetchWebsiteExactSearchItems(
-        query,
-        search,
-        fields,
-      );
-      for (final ItemDto item in exactMatches) {
-        merged[item.id] = item;
-      }
-      return merged.values.toList(growable: false);
-    }
-
-    final List<ItemDto> websiteMatches = await _fetchSearchLinkMatchedItems(
-      query,
-      search,
-      fields,
-    );
-    for (final ItemDto item in websiteMatches) {
-      merged[item.id] = item;
-    }
-
-    const int pageSize = 100;
-    int offset = 0;
-    while (true) {
-      final Map<String, dynamic> json = await _apiClient.get(
-        ApiConstants.itemPath,
-        queryParameters: _buildListQueryParams(
-          query.copyWith(offset: offset, limit: pageSize),
-          fields,
-          blockedSearchFields: blockedSearchFields,
-        ),
-      );
-      final List<ItemDto> batch = _parseItemsFromListResponse(json);
-      for (final ItemDto item in batch) {
-        merged[item.id] = item;
-      }
-      if (batch.length < pageSize) {
-        break;
-      }
-      offset += batch.length;
-    }
-
-    final List<ItemDto> results = merged.values.toList(growable: false);
-    return strictIdentifierSearch
-        ? _filterExactIdentifierMatches(results, search)
-        : results;
   }
 
   Future<List<ItemDto>> _fetchWebsiteExactSearchItems(
@@ -685,11 +679,7 @@ class ItemRemoteDataSource {
   }
 
   bool _shouldTryExactSearch(String search) {
-    final String normalized = search.trim();
-    if (normalized.length < 4) {
-      return false;
-    }
-    return !normalized.contains(RegExp(r'\s'));
+    return _shouldRestrictToExactIdentifierResults(search);
   }
 
   bool _shouldRestrictToExactIdentifierResults(String search) {
@@ -702,40 +692,6 @@ class ItemRemoteDataSource {
     }
     return RegExp(r'[0-9]').hasMatch(normalized) ||
         RegExp(r'[-_/]').hasMatch(normalized);
-  }
-
-  List<ItemDto> _filterExactIdentifierMatches(
-    List<ItemDto> items,
-    String search,
-  ) {
-    final String lowered = search.trim().toLowerCase();
-    final String normalizedSearch = _normalizeLooseIdentifier(search);
-    if (lowered.isEmpty) {
-      return items;
-    }
-
-    return items
-        .where((ItemDto item) {
-          final String id = item.id.trim().toLowerCase();
-          final String itemCode = (item.itemCode ?? '').trim().toLowerCase();
-          final String barcode = (item.barcode ?? '').trim().toLowerCase();
-          final String normalizedItemCode = _normalizeLooseIdentifier(
-            item.itemCode,
-          );
-          final String normalizedBarcode = _normalizeLooseIdentifier(
-            item.barcode,
-          );
-          return id == lowered ||
-              itemCode == lowered ||
-              barcode == lowered ||
-              (normalizedSearch.isNotEmpty &&
-                  normalizedItemCode.isNotEmpty &&
-                  normalizedItemCode == normalizedSearch) ||
-              (normalizedSearch.isNotEmpty &&
-                  normalizedBarcode.isNotEmpty &&
-                  normalizedBarcode == normalizedSearch);
-        })
-        .toList(growable: false);
   }
 
   List<String> _buildExactLookupVariants(String search) {

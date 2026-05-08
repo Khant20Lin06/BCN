@@ -103,6 +103,39 @@ class SystemSettingsRemoteDataSource {
     }
   }
 
+  Future<void> saveRetailPrintFooter(
+    String? footer, {
+    SessionEntity? sessionOverride,
+  }) async {
+    final String? normalizedFooter = _normalizeOptionalText(footer);
+
+    try {
+      await _apiClient.post(
+        '/api/method/frappe.client.set_single_value',
+        sessionOverride: sessionOverride,
+        data: <String, dynamic>{
+          'doctype': 'BCN Retail Mobile Settings',
+          'field': 'print_footer',
+          'value': normalizedFooter ?? '',
+        },
+      );
+    } catch (_) {
+      await _apiClient.post(
+        '/api/method/frappe.client.set_value',
+        sessionOverride: sessionOverride,
+        data: <String, dynamic>{
+          'doctype': 'BCN Retail Mobile Settings',
+          'name': 'BCN Retail Mobile Settings',
+          'fieldname': <String, dynamic>{
+            'print_footer': normalizedFooter ?? '',
+          },
+        },
+      );
+    }
+
+    _retailPrintFooterCache = _TimedCacheEntry<String?>(normalizedFooter);
+  }
+
   int _normalizeLimit(dynamic rawValue) {
     if (rawValue is int) {
       return rawValue.clamp(1, 100);

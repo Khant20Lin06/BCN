@@ -80,7 +80,7 @@ class _ItemPriceListPageState extends ConsumerState<ItemPriceListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.itemPricesLabel,
+                  l10n.itemPriceLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

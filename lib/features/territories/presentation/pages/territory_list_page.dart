@@ -78,7 +78,7 @@ class _TerritoryListPageState extends ConsumerState<TerritoryListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.territoriesLabel,
+                  l10n.territoryLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

@@ -113,7 +113,7 @@ class _CustomerListPageState extends ConsumerState<CustomerListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.customersLabel,
+                  l10n.customerLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

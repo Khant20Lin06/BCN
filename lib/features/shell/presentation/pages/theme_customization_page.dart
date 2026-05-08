@@ -125,7 +125,7 @@ class _ThemeCustomizationPageState
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      l10n.themeStudioTitleLabel,
+                      l10n.themeLabel,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),

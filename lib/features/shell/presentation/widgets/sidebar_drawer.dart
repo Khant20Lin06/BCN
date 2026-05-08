@@ -14,6 +14,7 @@ import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/app_localizations_x.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../standalone_receipt/presentation/controllers/standalone_receipt_visibility_provider.dart';
 
 final appVersionProvider = FutureProvider<String>((Ref ref) async {
   final PackageInfo info = await PackageInfo.fromPlatform();
@@ -30,8 +31,13 @@ class SidebarDrawer extends ConsumerWidget {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final Locale locale = ref.watch(appLocaleControllerProvider);
     final session = ref.watch(authControllerProvider).session;
+    final bool showStandaloneReceiptForm =
+        ref.watch(standaloneReceiptVisibilityProvider).valueOrNull ?? false;
     final List<AppNavigationItem> drawerItems = RoleNavigationPolicy
-        .visibleDrawerItems(session);
+        .visibleDrawerItems(
+          session,
+          showStandaloneReceiptForm: showStandaloneReceiptForm,
+        );
 
     return Drawer(
       child: SafeArea(

@@ -15,9 +15,13 @@ import '../../../../core/printing/usb_receipt_service.dart';
 import '../../../../core/printing/widgets/server_print_format_picker_sheet.dart';
 import '../../../../core/printing/widgets/thermal_printer_picker_sheet.dart';
 import '../../../../core/printing/widgets/usb_printer_picker_sheet.dart';
+import '../../../../core/settings/system_settings_remote_ds.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/widgets/hover_clear_suffix.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/app_localizations_x.dart';
+import '../../../sales_invoices/presentation/controllers/sales_invoices_controller.dart';
+import '../../../standalone_receipt/presentation/controllers/standalone_receipt_visibility_provider.dart';
 
 class PrinterSetupPage extends ConsumerStatefulWidget {
   const PrinterSetupPage({super.key});
@@ -35,6 +39,9 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   String? _thermalFormat;
   String? _usbFormat;
   bool _useEscPosImageFallback = true;
+  bool _showStandaloneReceiptForm = false;
+  final TextEditingController _receiptFooterController =
+      TextEditingController();
   List<ServerPrintFormatOption> _printFormats = const <ServerPrintFormatOption>[
     ServerPrintFormatOption.standard(),
   ];
@@ -50,6 +57,12 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     });
   }
 
+  @override
+  void dispose() {
+    _receiptFooterController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadState() async {
     final SecureStorageService storage = ref.read(secureStorageServiceProvider);
     final ThermalReceiptService thermalService = ref.read(
@@ -59,6 +72,10 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     final SalesInvoicePdfService pdfService = ref.read(
       salesInvoicePdfServiceProvider,
     );
+    final SystemSettingsRemoteDataSource systemSettings =
+        SystemSettingsRemoteDataSource(
+          ref.read(salesInvoicesApiClientProvider),
+        );
 
     final PrinterInterface? savedInterface = await storage
         .getPreferredPrinterInterface();
@@ -71,12 +88,18 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     final String? savedUsbFormat = await usbService.getPreferredPrintFormat();
     final bool savedEscPosImageFallback =
         await storage.getPreferredEscPosImageFallbackEnabled() ?? true;
+    final bool savedShowStandaloneReceiptForm =
+        await storage.getShowStandaloneReceiptForm() ?? false;
+    final String? savedReceiptFooter = await systemSettings
+        .fetchRetailPrintFooter();
     final List<ServerPrintFormatOption> formats = await pdfService
         .fetchServerPrintFormats();
 
     if (!mounted) {
       return;
     }
+
+    _receiptFooterController.text = savedReceiptFooter ?? '';
 
     setState(() {
       _selectedInterface =
@@ -93,6 +116,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       _thermalFormat = savedThermalFormat;
       _usbFormat = savedUsbFormat;
       _useEscPosImageFallback = savedEscPosImageFallback;
+      _showStandaloneReceiptForm = savedShowStandaloneReceiptForm;
       _printFormats = formats;
       _isLoading = false;
     });
@@ -414,16 +438,6 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
 
   Future<void> _save() async {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
-    if (_selectedInterface == PrinterInterface.bluetooth &&
-        _thermalPrinter == null) {
-      context.showAppError(l10n.chooseBluetoothPrinterFirstMessage);
-      return;
-    }
-    if (_selectedInterface == PrinterInterface.usb && _usbPrinter == null) {
-      context.showAppError(l10n.chooseUsbPrinterFirstMessage);
-      return;
-    }
-
     setState(() {
       _isSaving = true;
     });
@@ -436,6 +450,10 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
         thermalReceiptServiceProvider,
       );
       final UsbReceiptService usbService = ref.read(usbReceiptServiceProvider);
+      final SystemSettingsRemoteDataSource systemSettings =
+          SystemSettingsRemoteDataSource(
+            ref.read(salesInvoicesApiClientProvider),
+          );
 
       if (_thermalPrinter != null) {
         await thermalService.savePreferredPrinter(_thermalPrinter!);
@@ -451,10 +469,17 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       await storage.savePreferredEscPosImageFallbackEnabled(
         _useEscPosImageFallback,
       );
+      await storage.saveShowStandaloneReceiptForm(_showStandaloneReceiptForm);
+      await systemSettings.saveRetailPrintFooter(_receiptFooterController.text);
+      ref.invalidate(standaloneReceiptVisibilityProvider);
       if (!mounted) {
         return;
       }
       context.showAppSuccess(l10n.printerSetupSavedMessage);
+    } catch (error) {
+      if (mounted) {
+        context.showAppError(l10n.localizedPrinterSetupMessage(error.toString()));
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -645,6 +670,54 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                       });
                     },
                     title: Text(l10n.useMyanmarFontLabel),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          l10n.footerLabel,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n.standaloneReceiptFooterDescription,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AppHoverClearTextFormField(
+                          controller: _receiptFooterController,
+                          minLines: 2,
+                          maxLines: 5,
+                          textInputAction: TextInputAction.newline,
+                          decoration: InputDecoration(
+                            labelText: l10n.footerLinesLabel,
+                            hintText: l10n.footerLinesHint,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: SwitchListTile.adaptive(
+                    value: _showStandaloneReceiptForm,
+                    onChanged: (bool value) {
+                      setState(() {
+                        _showStandaloneReceiptForm = value;
+                      });
+                    },
+                    title: Text(l10n.receiptFormTitle),
+                    subtitle: Text(l10n.showInSidebarLabel),
                   ),
                 ),
               ],

@@ -73,6 +73,7 @@ class AppNavigationConfig {
   static const String saleOrdersRoute = '/sale-orders';
   static const String saleOrdersCreateRoute = '/sale-orders/create';
   static const String themeStudioRoute = '/theme-studio';
+  static const String reportsRoute = '/reports';
   static const String availableBatchReportRoute = '/available-batch-report';
   static const String bcnPaymentLedgerRoute = '/bcn-payment-ledger';
   static const String bcnSalesAnalysisByQtyRoute = '/bcn-sales-analysis-by-qty';
@@ -277,6 +278,21 @@ class AppNavigationConfig {
     icon: Icons.palette_outlined,
   );
 
+  static const AppNavigationItem reportsDrawerItem = AppNavigationItem(
+    routePath: reportsRoute,
+    label: 'Reports',
+    icon: Icons.assessment_outlined,
+    selectedPaths: <String>[
+      availableBatchReportRoute,
+      bcnPaymentLedgerRoute,
+      bcnSalesAnalysisByQtyRoute,
+      bcnSalesSummaryByItemRoute,
+      bcnSalesSummaryV2Route,
+      bcnStockBalanceWithPricesRoute,
+      bcnSalesTotalByCustomerWithInvoiceRoute,
+    ],
+  );
+
   static const AppNavigationItem availableBatchReportDrawerItem =
       AppNavigationItem(
         routePath: availableBatchReportRoute,
@@ -326,13 +342,7 @@ class AppNavigationConfig {
       );
 
   static const List<AppNavigationItem> reportDrawerItems = <AppNavigationItem>[
-    availableBatchReportDrawerItem,
-    bcnPaymentLedgerDrawerItem,
-    bcnSalesAnalysisByQtyDrawerItem,
-    bcnSalesSummaryByItemDrawerItem,
-    bcnSalesSummaryV2DrawerItem,
-    bcnStockBalanceWithPricesDrawerItem,
-    bcnSalesTotalByCustomerWithInvoiceDrawerItem,
+    reportsDrawerItem,
   ];
 
   static const Map<String, String> browserListRouteToDoctype = <String, String>{

@@ -4785,6 +4785,12 @@ abstract class AppLocalizations {
   /// **'Receipt Form'**
   String get receiptFormTitle;
 
+  /// No description provided for @showInSidebarLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in sidebar'**
+  String get showInSidebarLabel;
+
   /// No description provided for @printerSetupIntroMessage.
   ///
   /// In en, this message translates to:

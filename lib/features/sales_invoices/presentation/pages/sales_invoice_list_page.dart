@@ -163,7 +163,7 @@ class _SalesInvoiceListPageState extends ConsumerState<SalesInvoiceListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.salesInvoiceLabel,
+                  l10n.sellingLabel,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),

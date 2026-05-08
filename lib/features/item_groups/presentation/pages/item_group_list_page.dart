@@ -80,7 +80,7 @@ class _ItemGroupListPageState extends ConsumerState<ItemGroupListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.itemGroupsLabel,
+                  l10n.itemGroupLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

@@ -158,7 +158,7 @@ class _PurchaseInvoiceListPageState
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.purchaseInvoicesLabel,
+                  l10n.buyingLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

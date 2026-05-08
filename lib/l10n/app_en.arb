@@ -1262,6 +1262,7 @@
   "noUsbPrinterSelectedMessage": "No USB printer selected",
   "printerSetupTitle": "Printer Setup",
   "receiptFormTitle": "Receipt Form",
+  "showInSidebarLabel": "Show in sidebar",
   "printerSetupIntroMessage": "Choose the printer once here. Sales Invoice print will use this setup directly without asking again.",
   "paperSizeLabel": "Paper Size",
   "printerPaperSize58ProfileTitle": "58 mm Compact",

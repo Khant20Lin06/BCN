@@ -108,7 +108,10 @@ class RoleNavigationPolicy {
     return matchedIndex >= 0 ? matchedIndex : 0;
   }
 
-  static List<AppNavigationItem> visibleDrawerItems(SessionEntity? session) {
+  static List<AppNavigationItem> visibleDrawerItems(
+    SessionEntity? session, {
+    bool showStandaloneReceiptForm = false,
+  }) {
     final bool isCashier = AppPermissionResolver.isCashier(session);
     final List<AppNavigationItem> items = <AppNavigationItem>[
       if (canOpenPos(session) && isCashier) AppNavigationConfig.posDrawerItem,
@@ -160,7 +163,8 @@ class RoleNavigationPolicy {
           label: isCashier ? 'Expenses' : 'Expense Entries',
         ),
       AppNavigationConfig.printerSetupDrawerItem,
-      AppNavigationConfig.standaloneReceiptDrawerItem,
+      if (showStandaloneReceiptForm)
+        AppNavigationConfig.standaloneReceiptDrawerItem,
       AppNavigationConfig.themeStudioDrawerItem,
       if (_canRead(session, AppModule.reports))
         ...AppNavigationConfig.reportDrawerItems,

@@ -35,6 +35,7 @@ import '../../features/reports/domain/entities/app_report_catalog.dart';
 import '../../features/reports/presentation/pages/available_batch_report_page.dart';
 import '../../features/reports/presentation/pages/bcn_payment_ledger_report_page.dart';
 import '../../features/reports/presentation/pages/frappe_report_page.dart';
+import '../../features/reports/presentation/pages/report_catalog_page.dart';
 import '../../features/printer_setup/presentation/pages/printer_setup_page.dart';
 import '../../features/standalone_receipt/presentation/pages/standalone_receipt_form_page.dart';
 import '../../features/sales_orders/presentation/pages/sale_order_list_page.dart';
@@ -186,6 +187,21 @@ String? resolveSalesInvoiceCreateRedirect(
   return posPath;
 }
 
+Widget buildReportPageForSlug(String slug) {
+  switch (slug) {
+    case 'available-batch-report':
+      return const AvailableBatchReportPage();
+    case 'bcn-payment-ledger':
+      return const BcnPaymentLedgerReportPage();
+    default:
+      final AppReportDefinition? definition = AppReportCatalog.bySlug(slug);
+      if (definition == null) {
+        return const ReportCatalogPage();
+      }
+      return FrappeReportPage(definition: definition);
+  }
+}
+
 final routerRefreshNotifierProvider = Provider<RouterRefreshNotifier>((
   Ref ref,
 ) {
@@ -237,6 +253,7 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
       AppNavigationConfig.standaloneReceiptRoute;
   const String saleOrdersPath = AppNavigationConfig.saleOrdersRoute;
   const String themeStudioPath = AppNavigationConfig.themeStudioRoute;
+  const String reportsPath = AppNavigationConfig.reportsRoute;
   const String availableBatchReportPath =
       AppNavigationConfig.availableBatchReportRoute;
   const String bcnPaymentLedgerPath = AppNavigationConfig.bcnPaymentLedgerRoute;
@@ -924,6 +941,20 @@ final appRouterProvider = Provider<GoRouter>((Ref ref) {
             path: themeStudioPath,
             builder: (BuildContext context, GoRouterState state) =>
                 const ThemeCustomizationPage(),
+          ),
+          GoRoute(
+            path: reportsPath,
+            builder: (BuildContext context, GoRouterState state) =>
+                const ReportCatalogPage(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: ':slug',
+                builder: (BuildContext context, GoRouterState state) {
+                  final String slug = state.pathParameters['slug'] ?? '';
+                  return buildReportPageForSlug(slug);
+                },
+              ),
+            ],
           ),
           GoRoute(
             path: availableBatchReportPath,

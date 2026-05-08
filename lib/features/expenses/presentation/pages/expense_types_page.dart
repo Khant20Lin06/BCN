@@ -62,7 +62,7 @@ class _ExpenseTypesPageState extends ConsumerState<ExpenseTypesPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.expenseTypesLabel,
+                  l10n.expenseTypeLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

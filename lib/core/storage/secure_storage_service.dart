@@ -37,6 +37,12 @@ class SecureStorageService {
       'preferred_available_batch_date';
   static const String _preferredAvailableBatchFiltersKey =
       'preferred_available_batch_filters';
+  static const String _showStandaloneReceiptFormKey =
+      'show_standalone_receipt_form';
+  static const String _showStandaloneReceiptFormInitializedKey =
+      'show_standalone_receipt_form_initialized';
+  static const String _showStandaloneReceiptFormDefaultOffMigrationKey =
+      'show_standalone_receipt_form_default_off_migrated';
 
   final FlutterSecureStorage _storage;
 
@@ -363,6 +369,58 @@ class SecureStorageService {
       return null;
     }
     return _decodeJsonMap(raw, _preferredAvailableBatchFiltersKey);
+  }
+
+  Future<void> saveShowStandaloneReceiptForm(bool visible) async {
+    await _storage.write(
+      key: _showStandaloneReceiptFormKey,
+      value: visible ? 'true' : 'false',
+    );
+    await _storage.write(
+      key: _showStandaloneReceiptFormInitializedKey,
+      value: 'true',
+    );
+    await _storage.write(
+      key: _showStandaloneReceiptFormDefaultOffMigrationKey,
+      value: 'true',
+    );
+  }
+
+  Future<bool?> getShowStandaloneReceiptForm() async {
+    final String? migrated = await _readSafely(
+      _showStandaloneReceiptFormDefaultOffMigrationKey,
+    );
+    if (migrated?.trim().toLowerCase() != 'true') {
+      await saveShowStandaloneReceiptForm(false);
+      return false;
+    }
+    final String? initialized = await _readSafely(
+      _showStandaloneReceiptFormInitializedKey,
+    );
+    if (initialized?.trim().toLowerCase() != 'true') {
+      await saveShowStandaloneReceiptForm(false);
+      return false;
+    }
+    final String? raw = await _readSafely(_showStandaloneReceiptFormKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    final String normalized = raw.trim().toLowerCase();
+    if (normalized == 'true') {
+      return true;
+    }
+    if (normalized == 'false') {
+      return false;
+    }
+    return null;
+  }
+
+  Future<void> clearShowStandaloneReceiptForm() async {
+    await _storage.delete(key: _showStandaloneReceiptFormKey);
+    await _storage.delete(key: _showStandaloneReceiptFormInitializedKey);
+    await _storage.delete(
+      key: _showStandaloneReceiptFormDefaultOffMigrationKey,
+    );
   }
 
   Future<String?> _readSafely(String key) async {

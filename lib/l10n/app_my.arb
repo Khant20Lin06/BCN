@@ -1268,6 +1268,7 @@
   "noUsbPrinterSelectedMessage": "USB ပရင်တာ မရွေးရသေးပါ",
   "printerSetupTitle": "ပရင်တာ ဆက်တင်",
   "receiptFormTitle": "ပြေစာ ဖောင်",
+  "showInSidebarLabel": "sidebar တွင် ပြပါ",
   "printerSetupIntroMessage": "ဒီနေရာမှာ ပရင်တာကို တစ်ခါရွေးပါ။ Sales Invoice ကို print နှိပ်တဲ့အခါ ဒီ setup ကို တိုက်ရိုက်သုံးမည်။",
   "paperSizeLabel": "စာရွက်အရွယ်အစား",
   "printerPaperSize58ProfileTitle": "58 mm အကျစ်",

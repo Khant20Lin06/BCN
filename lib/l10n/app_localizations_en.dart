@@ -2687,6 +2687,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptFormTitle => 'Receipt Form';
 
   @override
+  String get showInSidebarLabel => 'Show in sidebar';
+
+  @override
   String get printerSetupIntroMessage =>
       'Choose the printer once here. Sales Invoice print will use this setup directly without asking again.';
 

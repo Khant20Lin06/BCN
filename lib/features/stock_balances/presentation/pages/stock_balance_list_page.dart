@@ -169,7 +169,7 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              l10n.stockBalancesLabel,
+              l10n.stockBalanceLabel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(

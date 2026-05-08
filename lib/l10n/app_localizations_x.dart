@@ -56,6 +56,8 @@ extension AppLocalizationsX on AppLocalizations {
         return receiptFormTitle;
       case AppNavigationConfig.themeStudioRoute:
         return themeLabel;
+      case AppNavigationConfig.reportsRoute:
+        return reportsLabel;
       case AppNavigationConfig.availableBatchReportRoute:
         return batchWiseStockBalanceReportLabel;
       case AppNavigationConfig.bcnPaymentLedgerRoute:

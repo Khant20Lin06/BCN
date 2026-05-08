@@ -78,7 +78,7 @@ class _WarehouseListPageState extends ConsumerState<WarehouseListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.warehousesLabel,
+                  l10n.warehouseLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

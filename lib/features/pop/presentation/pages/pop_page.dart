@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/widgets/app_retry_state.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/pages/item_scan_page.dart';
 import '../../../items/presentation/widgets/search_field.dart';
@@ -19,7 +20,7 @@ import '../widgets/pop_item_tile.dart';
 
 enum _PopCatalogLayout { list, card }
 
-enum _PopCatalogSort { nameAsc, nameDesc, codeAsc, codeDesc }
+enum _PopCatalogSort { latest, nameAsc, nameDesc, codeAsc, codeDesc }
 
 class PopPage extends ConsumerStatefulWidget {
   const PopPage({super.key});
@@ -33,7 +34,7 @@ class _PopPageState extends ConsumerState<PopPage> {
   late final ScrollController _scrollController;
   bool _showingInfoSheet = false;
   _PopCatalogLayout _catalogLayout = _PopCatalogLayout.list;
-  _PopCatalogSort _sort = _PopCatalogSort.nameAsc;
+  _PopCatalogSort _sort = _PopCatalogSort.latest;
 
   @override
   void initState() {
@@ -215,14 +216,58 @@ class _PopPageState extends ConsumerState<PopPage> {
         .fold<double>(0, (double sum, PopCartEntry entry) => sum + entry.qty);
   }
 
-  List<PopCatalogItem> _applyLocalFilters(List<PopCatalogItem> items) {
-    final List<PopCatalogItem> result = items.toList(growable: false);
-    result.sort(_compareItems);
+  List<PopCatalogItem> _applyLocalFilters(
+    List<PopCatalogItem> items,
+    String query,
+  ) {
+    final String normalizedQuery = query.trim().toLowerCase();
+    final String looseQuery = _normalizeLooseSearchValue(normalizedQuery);
+    final List<PopCatalogItem> result = items
+        .where(
+          (PopCatalogItem item) =>
+              normalizedQuery.isEmpty ||
+              _matchesLocalSearch(item, normalizedQuery, looseQuery),
+        )
+        .toList(growable: false);
+    if (_sort != _PopCatalogSort.latest) {
+      result.sort(_compareItems);
+    }
     return result;
+  }
+
+  bool _matchesLocalSearch(
+    PopCatalogItem item,
+    String normalizedQuery,
+    String looseQuery,
+  ) {
+    final List<String> values = <String>[
+      item.displayName,
+      item.label,
+      item.itemCode,
+      item.barcode ?? '',
+      item.displayItemGroup,
+    ];
+    for (final String value in values) {
+      final String lowered = value.trim().toLowerCase();
+      if (lowered.contains(normalizedQuery)) {
+        return true;
+      }
+      if (looseQuery.isNotEmpty &&
+          _normalizeLooseSearchValue(lowered).contains(looseQuery)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String _normalizeLooseSearchValue(String value) {
+    return value.replaceAll(RegExp(r'[\s\-_\/]+'), '');
   }
 
   int _compareItems(PopCatalogItem a, PopCatalogItem b) {
     switch (_sort) {
+      case _PopCatalogSort.latest:
+        return 0;
       case _PopCatalogSort.nameAsc:
         return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
       case _PopCatalogSort.nameDesc:
@@ -236,6 +281,8 @@ class _PopPageState extends ConsumerState<PopPage> {
 
   void _selectSort(_PopCatalogMenuAction action) {
     switch (action) {
+      case _PopCatalogMenuAction.latest:
+        setState(() => _sort = _PopCatalogSort.latest);
       case _PopCatalogMenuAction.nameAsc:
         setState(() => _sort = _PopCatalogSort.nameAsc);
       case _PopCatalogMenuAction.nameDesc:
@@ -251,6 +298,7 @@ class _PopPageState extends ConsumerState<PopPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
     final PopCatalogState state = ref.watch(popCatalogControllerProvider);
     final List<PopCartEntry> cartEntries = ref.watch(popCartControllerProvider);
     final session = ref.watch(authControllerProvider).session;
@@ -266,7 +314,10 @@ class _PopPageState extends ConsumerState<PopPage> {
         }
       });
     }
-    final List<PopCatalogItem> visibleItems = _applyLocalFilters(state.items);
+    final List<PopCatalogItem> visibleItems = _applyLocalFilters(
+      state.items,
+      state.query,
+    );
     if (visibleItems.isNotEmpty || state.isLoadingMore) {
       _scheduleViewportFillIfNeeded(state);
     }
@@ -274,7 +325,7 @@ class _PopPageState extends ConsumerState<PopPage> {
     return Column(
       children: <Widget>[
         PosHeader(
-          title: 'POP',
+          title: l10n.purchaseLabel,
           cartCount: cartEntries.length,
           onMenuTap: () => Scaffold.of(context).openDrawer(),
           onCartTap: () => context.push('/pop/cart'),
@@ -516,7 +567,7 @@ class _PopPageState extends ConsumerState<PopPage> {
   }
 }
 
-enum _PopCatalogMenuAction { nameAsc, nameDesc, codeAsc, codeDesc, refresh }
+enum _PopCatalogMenuAction { latest, nameAsc, nameDesc, codeAsc, codeDesc, refresh }
 
 class _PopMenuChoice {
   const _PopMenuChoice({
@@ -529,6 +580,10 @@ class _PopMenuChoice {
 }
 
 const List<_PopMenuChoice> _popCatalogMenuChoices = <_PopMenuChoice>[
+  _PopMenuChoice(
+    action: _PopCatalogMenuAction.latest,
+    label: 'Newest First',
+  ),
   _PopMenuChoice(
     action: _PopCatalogMenuAction.nameAsc,
     label: 'Item Name A-Z',

@@ -2726,6 +2726,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get receiptFormTitle => 'ပြေစာ ဖောင်';
 
   @override
+  String get showInSidebarLabel => 'sidebar တွင် ပြပါ';
+
+  @override
   String get printerSetupIntroMessage =>
       'ဒီနေရာမှာ ပရင်တာကို တစ်ခါရွေးပါ။ Sales Invoice ကို print နှိပ်တဲ့အခါ ဒီ setup ကို တိုက်ရိုက်သုံးမည်။';
 

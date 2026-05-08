@@ -74,7 +74,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     return AuthScreenShell(
       title: 'Login to BCN',
-      logoSize: MediaQuery.sizeOf(context).width < 390 ? 64 : 70,
+      logoSize: MediaQuery.sizeOf(context).width < 390 ? 56 : 62,
       child: Form(
         key: _formKey,
         child: Column(

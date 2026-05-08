@@ -33,7 +33,7 @@ class AuthScreenShell extends StatelessWidget {
                 children: <Widget>[
                   const SizedBox(height: 8),
                   BcnLogoMark(
-                    size: logoSize ?? (compact ? 64 : 70),
+                    size: logoSize ?? (compact ? 56 : 62),
                   ),
                   const SizedBox(height: 14),
                   Text(

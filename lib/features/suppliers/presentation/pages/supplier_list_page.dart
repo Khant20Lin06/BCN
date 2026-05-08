@@ -117,7 +117,7 @@ class _SupplierListPageState extends ConsumerState<SupplierListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.suppliersLabel,
+                  l10n.supplierLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

@@ -242,7 +242,7 @@ class PopCatalogController extends StateNotifier<PopCatalogState> {
       isLoadingMore: false,
       clearError: true,
     );
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+    _searchDebounce = Timer(const Duration(milliseconds: 200), () {
       unawaited(loadInitial());
     });
   }

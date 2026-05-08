@@ -387,7 +387,7 @@ class _ListPane extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            l10n.itemsLabel,
+                            l10n.itemLabel,
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
@@ -416,7 +416,7 @@ class _ListPane extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        l10n.itemsLabel,
+                        l10n.itemLabel,
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,

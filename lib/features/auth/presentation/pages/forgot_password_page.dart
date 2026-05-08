@@ -71,7 +71,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
               child: Column(
                 children: <Widget>[
-                  BcnLogoMark(size: compact ? 64 : 70),
+                  BcnLogoMark(size: compact ? 56 : 62),
                   const SizedBox(height: 16),
                   Text(
                     'Forgot Password',

@@ -81,7 +81,7 @@ class _ModeOfPaymentListPageState extends ConsumerState<ModeOfPaymentListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.modeOfPaymentsLabel,
+                  l10n.modeOfPaymentLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

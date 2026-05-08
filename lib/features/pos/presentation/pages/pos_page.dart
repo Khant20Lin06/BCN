@@ -773,6 +773,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     return Column(
       children: <Widget>[
         PosHeader(
+          title: l10n.salesLabel,
           cartCount: cartEntries.length,
           onMenuTap: () => Scaffold.of(context).openDrawer(),
           onCartTap: () => context.push('/pos/cart'),

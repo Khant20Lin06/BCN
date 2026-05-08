@@ -78,7 +78,7 @@ class _BrandListPageState extends ConsumerState<BrandListPage> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.brandsLabel,
+                  l10n.brandLabel,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),

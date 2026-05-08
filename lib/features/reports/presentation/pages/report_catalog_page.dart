@@ -44,18 +44,11 @@ class ReportCatalogPage extends StatelessWidget {
                   in AppReportCatalog.definitions) ...<Widget>[
                 _ReportCard(
                   title: l10n.reportTitleForDefinition(definition),
-                  description: l10n.reportDescriptionForDefinition(definition),
                   icon: Icons.assessment_outlined,
                   onTap: () => context.push('/reports/${definition.slug}'),
                 ),
                 const SizedBox(height: 12),
               ],
-              _ReportCard(
-                title: l10n.themeLabel,
-                description: l10n.themeStudioDescriptionLabel,
-                icon: Icons.palette_outlined,
-                onTap: () => context.push('/theme-studio'),
-              ),
             ],
           ),
         ),
@@ -67,13 +60,11 @@ class ReportCatalogPage extends StatelessWidget {
 class _ReportCard extends StatelessWidget {
   const _ReportCard({
     required this.title,
-    required this.description,
     required this.icon,
     required this.onTap,
   });
 
   final String title;
-  final String description;
   final IconData icon;
   final VoidCallback onTap;
 
@@ -87,7 +78,7 @@ class _ReportCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Container(
                 padding: const EdgeInsets.all(10),
@@ -106,14 +97,6 @@ class _ReportCard extends StatelessWidget {
                       title,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      description,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.35,
                       ),
                     ),
                   ],
