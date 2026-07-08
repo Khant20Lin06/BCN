@@ -9,7 +9,9 @@ import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
+import '../../../../core/network/frappe_document_action_service.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../items/domain/utils/item_uom_support.dart';
 import '../../domain/entities/stock_taking_entity.dart';
 import '../state/stock_takings_state.dart';
 
@@ -39,9 +41,11 @@ final stockTakingDetailProvider = FutureProvider.family<StockTakingEntity, Strin
 });
 
 class StockTakingController {
-  StockTakingController(this._apiClient);
+  StockTakingController(this._apiClient)
+      : _documentActionService = FrappeDocumentActionService(_apiClient);
 
   final FrappeApiClient _apiClient;
+  final FrappeDocumentActionService _documentActionService;
 
   Future<List<StockTakingEntity>> fetchStockTakings({String search = ''}) async {
     final Map<String, dynamic> response = await _apiClient.get(
@@ -77,6 +81,8 @@ class StockTakingController {
   Future<StockTakingSaveResult> createStockTaking({
     required String warehouse,
     required String itemCode,
+    required String uom,
+    required String groundUom,
     required double stockBalance,
     required double groundQty,
     required String transactionDate,
@@ -88,6 +94,8 @@ class StockTakingController {
         data: _payload(
           warehouse: warehouse,
           itemCode: itemCode,
+          uom: uom,
+          groundUom: groundUom,
           stockBalance: stockBalance,
           groundQty: groundQty,
           transactionDate: transactionDate,
@@ -114,6 +122,8 @@ class StockTakingController {
     required String id,
     required String warehouse,
     required String itemCode,
+    required String uom,
+    required String groundUom,
     required double stockBalance,
     required double groundQty,
     required String transactionDate,
@@ -125,6 +135,8 @@ class StockTakingController {
         data: _payload(
           warehouse: warehouse,
           itemCode: itemCode,
+          uom: uom,
+          groundUom: groundUom,
           stockBalance: stockBalance,
           groundQty: groundQty,
           transactionDate: transactionDate,
@@ -139,6 +151,75 @@ class StockTakingController {
             'ERPNext could not update Stock Taking. Please review the warehouse, item, and counted quantity.',
       );
     }
+  }
+
+  Future<Failure?> submitStockTaking(String id) async {
+    try {
+      await _documentActionService.applyDocAction(
+        resourcePath: ApiConstants.stockTakingPath,
+        id: id,
+        action: 'submit',
+        fetchDocument: _fetchStockTakingDoc,
+        enableDeskFallback: true,
+      );
+      return null;
+    } catch (error) {
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext could not submit this Stock Taking. Please review warehouse, item, and quantity setup.',
+      );
+    }
+  }
+
+  Future<Failure?> cancelStockTaking(String id) async {
+    try {
+      await _documentActionService.applyDocAction(
+        resourcePath: ApiConstants.stockTakingPath,
+        id: id,
+        action: 'cancel',
+        fetchDocument: _fetchStockTakingDoc,
+        enableDeskFallback: true,
+      );
+      return null;
+    } catch (error) {
+      return _toFailure(
+        error,
+        fallbackMessage:
+            'ERPNext could not cancel this Stock Taking. It may be linked to stock or other documents.',
+      );
+    }
+  }
+
+  Future<List<String>> fetchItemUomOptions(String itemCode) async {
+    try {
+      final Map<String, dynamic> response = await _apiClient.get(
+        '${ApiConstants.itemPath}/${Uri.encodeComponent(itemCode)}',
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>['stock_uom', 'uoms']),
+        },
+      );
+      final Map<String, dynamic> data =
+          (response['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+      final String stockUom = (data['stock_uom'] as String? ?? '').trim();
+      final rows = normalizeItemUomRows(
+        stockUom: stockUom,
+        rawRows: data['uoms'] as Iterable<dynamic>?,
+      );
+      return rows
+          .map((row) => row.uom.trim())
+          .where((uom) => uom.isNotEmpty)
+          .toList(growable: false);
+    } catch (_) {
+      return const <String>[];
+    }
+  }
+
+  Future<Map<String, dynamic>> _fetchStockTakingDoc(String id) async {
+    final Map<String, dynamic> json = await _apiClient.get(
+      '${ApiConstants.stockTakingPath}/${Uri.encodeComponent(id)}',
+    );
+    return (json['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
   }
 
   Future<Failure?> deleteStockTaking(String id) async {
@@ -159,6 +240,8 @@ class StockTakingController {
   Map<String, dynamic> _payload({
     required String warehouse,
     required String itemCode,
+    required String uom,
+    required String groundUom,
     required double stockBalance,
     required double groundQty,
     required String transactionDate,
@@ -167,6 +250,7 @@ class StockTakingController {
     return <String, dynamic>{
       'warehouse': warehouse.trim(),
       'item': itemCode.trim(),
+      'ground_uom': groundUom.trim(),
       'stock_balance': stockBalance,
       'ground_qty': groundQty,
       'transaction_date': transactionDate.trim(),
@@ -216,7 +300,11 @@ class StockTakingsListController extends StateNotifier<StockTakingsState> {
   final StockTakingController _stockTakingController;
   Timer? _searchDebounce;
 
-  Future<void> loadStockTakings() async {
+  Future<void> loadStockTakings({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     state = state.copyWith(
       status: StockTakingsStatus.loading,
       errorMessage: null,
@@ -243,14 +331,14 @@ class StockTakingsListController extends StateNotifier<StockTakingsState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadStockTakings());
+      unawaited(loadStockTakings(resetSearch: false));
     });
   }
 
   Future<void> searchNow(String value) async {
     _searchDebounce?.cancel();
     state = state.copyWith(searchQuery: value.trim());
-    await loadStockTakings();
+    await loadStockTakings(resetSearch: false);
   }
 
   @override
@@ -276,6 +364,8 @@ StockTakingEntity _mapStockTaking(Map<String, dynamic> data) {
     id: _toText(data['name']),
     warehouse: _toText(data['warehouse']),
     itemCode: _toText(data['item']),
+    uom: _toText(data['uom']),
+    groundUom: _toText(data['ground_uom']),
     stockBalance: _toDouble(data['stock_balance']),
     groundQty: _toDouble(data['ground_qty']),
     docstatus: docstatus,

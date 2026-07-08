@@ -22,9 +22,12 @@ import '../../../../core/printing/thermal_receipt_service.dart';
 import '../../../../core/printing/usb_printer_config.dart';
 import '../../../../core/printing/usb_printer_device.dart';
 import '../../../../core/printing/usb_receipt_service.dart';
+import '../../../../core/printing/wifi_printer_config.dart';
+import '../../../../core/printing/wifi_receipt_service.dart';
 import '../../../../core/printing/widgets/server_print_format_picker_sheet.dart';
 import '../../../../core/printing/widgets/thermal_printer_picker_sheet.dart';
 import '../../../../core/printing/widgets/usb_printer_picker_sheet.dart';
+import '../../../../core/printing/widgets/wifi_printer_picker_sheet.dart';
 import '../../../../core/settings/system_settings_remote_ds.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -40,6 +43,7 @@ final printActionCoordinatorProvider = Provider<PrintActionCoordinator>((
     escPosTextReceiptService: ref.read(escPosTextReceiptServiceProvider),
     thermalReceiptService: ref.read(thermalReceiptServiceProvider),
     usbReceiptService: ref.read(usbReceiptServiceProvider),
+    wifiReceiptService: ref.read(wifiReceiptServiceProvider),
     salesInvoicesController: ref.read(salesInvoicesControllerProvider.notifier),
     storageService: ref.read(secureStorageServiceProvider),
     loadRetailPrintFooter: SystemSettingsRemoteDataSource(
@@ -56,6 +60,7 @@ typedef SalesInvoicePrintOptionSelector =
       BuildContext context, {
       required bool hasSavedThermalPrinter,
       required bool hasSavedUsbPrinter,
+      bool hasSavedWifiPrinter,
     });
 
 typedef ServerPrintFormatSelector =
@@ -85,6 +90,12 @@ typedef UsbPrinterSelector =
       UsbPrinterConfig? savedPrinter,
     });
 
+typedef WifiPrinterSelector =
+    Future<WifiPrinterConfig?> Function(
+      BuildContext context, {
+      WifiPrinterConfig? savedPrinter,
+    });
+
 typedef RetailPrintFooterLoader = Future<String?> Function();
 
 class _ThermalPrinterLookupResult {
@@ -103,18 +114,29 @@ class _ConfiguredPrinterSetup {
     required this.selectedFormat,
   }) : interface = PrinterInterface.bluetooth,
        thermalPrinter = printer,
-       usbPrinter = null;
+       usbPrinter = null,
+       wifiPrinter = null;
 
   const _ConfiguredPrinterSetup.usb({
     required UsbPrinterConfig printer,
     required this.selectedFormat,
   }) : interface = PrinterInterface.usb,
        thermalPrinter = null,
-       usbPrinter = printer;
+       usbPrinter = printer,
+       wifiPrinter = null;
+
+  const _ConfiguredPrinterSetup.wifi({
+    required WifiPrinterConfig printer,
+    required this.selectedFormat,
+  }) : interface = PrinterInterface.wifi,
+       thermalPrinter = null,
+       usbPrinter = null,
+       wifiPrinter = printer;
 
   final PrinterInterface interface;
   final ThermalPrinterConfig? thermalPrinter;
   final UsbPrinterConfig? usbPrinter;
+  final WifiPrinterConfig? wifiPrinter;
   final ServerPrintFormatOption selectedFormat;
 }
 
@@ -150,6 +172,7 @@ class PrintActionCoordinator {
     EscPosTextReceiptService? escPosTextReceiptService,
     required ThermalReceiptService thermalReceiptService,
     required UsbReceiptService usbReceiptService,
+    required WifiReceiptService wifiReceiptService,
     required SalesInvoicesController salesInvoicesController,
     SecureStorageService? storageService,
     SalesInvoicePrintOptionSelector selectPrintOption =
@@ -158,6 +181,7 @@ class PrintActionCoordinator {
         showServerPrintFormatPickerSheet,
     ThermalPrinterSelector selectThermalPrinter = showThermalPrinterPickerSheet,
     UsbPrinterSelector selectUsbPrinter = showUsbPrinterPickerSheet,
+    WifiPrinterSelector selectWifiPrinter = _defaultShowWifiPrinterPickerSheet,
     RetailPrintFooterLoader? loadRetailPrintFooter,
     Talker? logger,
   }) : _printService = printService,
@@ -165,26 +189,37 @@ class PrintActionCoordinator {
            escPosTextReceiptService ?? EscPosTextReceiptService(),
        _thermalReceiptService = thermalReceiptService,
        _usbReceiptService = usbReceiptService,
+       _wifiReceiptService = wifiReceiptService,
        _salesInvoicesController = salesInvoicesController,
        _storageService = storageService,
        _selectPrintOption = selectPrintOption,
        _selectServerPrintFormat = selectServerPrintFormat,
        _selectThermalPrinter = selectThermalPrinter,
        _selectUsbPrinter = selectUsbPrinter,
+       _selectWifiPrinter = selectWifiPrinter,
        _loadRetailPrintFooter = loadRetailPrintFooter,
        _logger = logger,
        _salesInvoiceReceiptMapper = const SalesInvoiceReceiptMapper();
+
+  static Future<WifiPrinterConfig?> _defaultShowWifiPrinterPickerSheet(
+    BuildContext context, {
+    WifiPrinterConfig? savedPrinter,
+  }) {
+    return showWifiPrinterPickerSheet(context, savedPrinter: savedPrinter);
+  }
 
   final SalesInvoicePdfService _printService;
   final EscPosTextReceiptService _escPosTextReceiptService;
   final ThermalReceiptService _thermalReceiptService;
   final UsbReceiptService _usbReceiptService;
+  final WifiReceiptService _wifiReceiptService;
   final SalesInvoicesController _salesInvoicesController;
   final SecureStorageService? _storageService;
   final SalesInvoicePrintOptionSelector _selectPrintOption;
   final ServerPrintFormatSelector _selectServerPrintFormat;
   final ThermalPrinterSelector _selectThermalPrinter;
   final UsbPrinterSelector _selectUsbPrinter;
+  final WifiPrinterSelector _selectWifiPrinter;
   final RetailPrintFooterLoader? _loadRetailPrintFooter;
   final Talker? _logger;
   final SalesInvoiceReceiptMapper _salesInvoiceReceiptMapper;
@@ -331,6 +366,8 @@ class PrintActionCoordinator {
         .getSavedPrinter();
     final UsbPrinterConfig? savedUsbPrinter = await _usbReceiptService
         .getSavedPrinter();
+    final WifiPrinterConfig? savedWifiPrinter = await _wifiReceiptService
+        .getSavedPrinter();
     if (!context.mounted) {
       return;
     }
@@ -342,6 +379,7 @@ class PrintActionCoordinator {
         'invoiceId': invoice.id,
         'hasSavedThermalPrinter': savedPrinter != null,
         'hasSavedUsbPrinter': savedUsbPrinter != null,
+        'hasSavedWifiPrinter': savedWifiPrinter != null,
       },
     );
 
@@ -349,6 +387,7 @@ class PrintActionCoordinator {
       context,
       hasSavedThermalPrinter: savedPrinter != null,
       hasSavedUsbPrinter: savedUsbPrinter != null,
+      hasSavedWifiPrinter: savedWifiPrinter != null,
     );
     if (!context.mounted || selectedOption == null) {
       return;
@@ -431,10 +470,13 @@ class PrintActionCoordinator {
         .getSavedPrinter();
     final UsbPrinterConfig? usbPrinter = await _usbReceiptService
         .getSavedPrinter();
+    final WifiPrinterConfig? wifiPrinter = await _wifiReceiptService
+        .getSavedPrinter();
     final PrinterInterface? configuredInterface = _pickConfiguredInterface(
       preferredInterface: preferredInterface,
       thermalPrinter: thermalPrinter,
       usbPrinter: usbPrinter,
+      wifiPrinter: wifiPrinter,
     );
     if (configuredInterface == null) {
       return null;
@@ -448,6 +490,19 @@ class PrintActionCoordinator {
             paperSize: printer.paperSize,
           );
       return _ConfiguredPrinterSetup.bluetooth(
+        printer: printer,
+        selectedFormat: selectedFormat,
+      );
+    }
+
+    if (configuredInterface == PrinterInterface.wifi) {
+      final WifiPrinterConfig printer = wifiPrinter!;
+      final ServerPrintFormatOption selectedFormat =
+          await _resolveSavedServerPrintFormat(
+            loadPreferredFormat: _wifiReceiptService.getPreferredPrintFormat,
+            paperSize: printer.paperSize,
+          );
+      return _ConfiguredPrinterSetup.wifi(
         printer: printer,
         selectedFormat: selectedFormat,
       );
@@ -469,6 +524,7 @@ class PrintActionCoordinator {
     required PrinterInterface? preferredInterface,
     required ThermalPrinterConfig? thermalPrinter,
     required UsbPrinterConfig? usbPrinter,
+    required WifiPrinterConfig? wifiPrinter,
   }) {
     if (preferredInterface == PrinterInterface.bluetooth &&
         thermalPrinter != null) {
@@ -477,11 +533,17 @@ class PrintActionCoordinator {
     if (preferredInterface == PrinterInterface.usb && usbPrinter != null) {
       return PrinterInterface.usb;
     }
+    if (preferredInterface == PrinterInterface.wifi && wifiPrinter != null) {
+      return PrinterInterface.wifi;
+    }
     if (thermalPrinter != null) {
       return PrinterInterface.bluetooth;
     }
     if (usbPrinter != null) {
       return PrinterInterface.usb;
+    }
+    if (wifiPrinter != null) {
+      return PrinterInterface.wifi;
     }
     return null;
   }
@@ -593,6 +655,21 @@ class PrintActionCoordinator {
         context: context,
         invoice: invoice,
         printer: setup.thermalPrinter!,
+        selectedFormat: setup.selectedFormat,
+      );
+    }
+    if (setup.interface == PrinterInterface.wifi) {
+      if (_usesNativeStandardReceipt(setup.selectedFormat)) {
+        return _printWifiNativeReceipt(
+          context: context,
+          invoice: invoice,
+          printer: setup.wifiPrinter!,
+        );
+      }
+      return _printWifiServerReceipt(
+        context: context,
+        invoice: invoice,
+        printer: setup.wifiPrinter!,
         selectedFormat: setup.selectedFormat,
       );
     }
@@ -1310,6 +1387,8 @@ class PrintActionCoordinator {
           allowSilentFetch: allowSilentFetch,
         );
     final bool useImageFallback = await _loadEscPosImageFallbackEnabled();
+    final double myanmarFontScale = await _loadMyanmarFontScale();
+    final double latinFontScale = await _loadLatinFontScale();
     final List<String>? footerLines = await _loadRetailPrintFooterLines();
     final AppReceiptDocument receipt = _salesInvoiceReceiptMapper.map(
       readyInvoice,
@@ -1320,6 +1399,8 @@ class PrintActionCoordinator {
       paperSize: paperSize,
       layout: EscPosReceiptLayout.standaloneForm,
       useImageFallback: useImageFallback,
+      myanmarFontScale: myanmarFontScale,
+      latinFontScale: latinFontScale,
     );
     _cacheNativeReceiptBytes(
       invoiceId: readyInvoice.id,
@@ -1336,6 +1417,18 @@ class PrintActionCoordinator {
     }
     return await storageService.getPreferredEscPosImageFallbackEnabled() ??
         true;
+  }
+
+  Future<double> _loadMyanmarFontScale() async {
+    final SecureStorageService? storageService = _storageService;
+    if (storageService == null) return 1.0;
+    return await storageService.getMyanmarFontScale() ?? 1.0;
+  }
+
+  Future<double> _loadLatinFontScale() async {
+    final SecureStorageService? storageService = _storageService;
+    if (storageService == null) return 1.0;
+    return await storageService.getLatinFontScale() ?? 1.0;
   }
 
   Future<List<String>?> _loadRetailPrintFooterLines() async {
@@ -1721,6 +1814,175 @@ class PrintActionCoordinator {
     return null;
   }
 
+  // ── WiFi receipt handlers ─────────────────────────────────
+
+  Future<String?> _handleWifiReceiptAction(
+    BuildContext context, {
+    required SalesInvoiceEntity invoice,
+  }) async {
+    final WifiPrinterConfig? printerToUse = await _ensureWifiPrinterSelected(
+      context,
+    );
+    if (!context.mounted || printerToUse == null) {
+      return null;
+    }
+
+    final ServerPrintFormatOption? selectedFormat =
+        await _chooseServerPrintFormat(
+      context,
+      title: _localizedOrFallback(
+        context,
+        fallback: 'Choose Wi-Fi Receipt Format',
+        lookup: (AppLocalizations l10n) =>
+            l10n.salesInvoiceChooseUsbReceiptFormatTitle,
+      ),
+      description: _localizedOrFallback(
+        context,
+        fallback: 'Only server-allowed receipt formats are shown for this Wi-Fi printer.',
+        lookup: (AppLocalizations l10n) =>
+            l10n.salesInvoiceUsbReceiptFormatDescription,
+      ),
+      loadPreferredFormat: _wifiReceiptService.getPreferredPrintFormat,
+      savePreferredFormat: _wifiReceiptService.savePreferredPrintFormat,
+    );
+    if (!context.mounted || selectedFormat == null) {
+      return null;
+    }
+
+    if (_usesNativeStandardReceipt(selectedFormat)) {
+      return _printWifiNativeReceipt(
+        context: context,
+        invoice: invoice,
+        printer: printerToUse,
+      );
+    }
+    return _printWifiServerReceipt(
+      context: context,
+      invoice: invoice,
+      printer: printerToUse,
+      selectedFormat: selectedFormat,
+    );
+  }
+
+  Future<WifiPrinterConfig?> _ensureWifiPrinterSelected(
+    BuildContext context,
+  ) async {
+    final WifiPrinterConfig? saved = await _wifiReceiptService.getSavedPrinter();
+    if (saved != null) {
+      return saved;
+    }
+    if (!context.mounted) {
+      return null;
+    }
+    final AppLocalizations? l10n = _lookupLocalizations(context);
+    context.showAppError(
+      l10n?.chooseWifiPrinterFirstMessage ?? 'Choose a Wi-Fi printer first.',
+    );
+    return null;
+  }
+
+  Future<String?> _printWifiNativeReceipt({
+    required BuildContext context,
+    required SalesInvoiceEntity invoice,
+    required WifiPrinterConfig printer,
+  }) async {
+    final AppLocalizations? l10n = _lookupLocalizations(context);
+    return _runWithPrintLoadingDialog(
+      context,
+      message: l10n?.salesInvoicePreparingFastUsbReceiptMessage ??
+          'Preparing the fast receipt and sending it to the Wi-Fi printer...',
+      operation: () async {
+        try {
+          final List<int> bytes = await _buildNativeReceiptBytes(
+            invoice: invoice,
+            paperSize: printer.paperSize,
+          );
+          final String? errorMessage = await _wifiReceiptService.printRawBytes(
+            printer: printer,
+            bytes: bytes,
+          );
+          if (errorMessage == null) {
+            _releaseSuccessfulPrintBytes(invoice.id);
+            appTraceInfo(
+              _logger,
+              AppTraceDomain.print,
+              stage: 'wifi_native_receipt_print_completed',
+              details: <String, dynamic>{
+                'invoiceId': invoice.id,
+                'printer': printer.displayName,
+                'format': 'Standard',
+              },
+            );
+          }
+          return errorMessage;
+        } catch (error, stackTrace) {
+          appTraceError(
+            _logger,
+            AppTraceDomain.print,
+            stage: 'wifi_native_receipt_render_failed',
+            details: <String, dynamic>{
+              'invoiceId': invoice.id,
+              'printer': printer.displayName,
+            },
+            error: error,
+            stackTrace: stackTrace,
+          );
+          return l10n?.salesInvoiceUnableToPrepareFastUsbReceiptMessage ??
+              'Unable to prepare the fast Wi-Fi receipt.';
+        }
+      },
+    );
+  }
+
+  Future<String?> _printWifiServerReceipt({
+    required BuildContext context,
+    required SalesInvoiceEntity invoice,
+    required WifiPrinterConfig printer,
+    required ServerPrintFormatOption selectedFormat,
+  }) {
+    return _printServerReceipt(
+      context,
+      invoice: invoice,
+      printerIdentifier: printer.displayName,
+      printFormat: selectedFormat.serverValue,
+      loadingMessage: _localizedOrFallback(
+        context,
+        fallback: 'Preparing the receipt and sending it to the Wi-Fi printer...',
+        lookup: (AppLocalizations l10n) =>
+            l10n.salesInvoicePreparingUsbReceiptMessage,
+      ),
+      stagePrefix: 'wifi',
+      warmConnection: () async => null,
+      printPdfReceipt: (Uint8List pdfBytes) =>
+          _wifiReceiptService.printPdfBytes(printer: printer, pdfBytes: pdfBytes),
+    );
+  }
+
+  Future<String?> _handleChooseWifiPrinter(BuildContext context) async {
+    final WifiPrinterConfig? savedPrinter = await _wifiReceiptService
+        .getSavedPrinter();
+    if (!context.mounted) {
+      return null;
+    }
+
+    final WifiPrinterConfig? selectedPrinter = await _selectWifiPrinter(
+      context,
+      savedPrinter: savedPrinter,
+    );
+    if (!context.mounted || selectedPrinter == null) {
+      return null;
+    }
+
+    await _wifiReceiptService.savePreferredPrinter(selectedPrinter);
+    appTraceInfo(
+      _logger,
+      AppTraceDomain.print,
+      stage: 'wifi_printer_saved',
+      details: <String, dynamic>{'printer': selectedPrinter.displayName},
+    );
+    return null;
+  }
+
   Future<String?> _runSelectedOption(
     BuildContext context, {
     required SalesInvoiceEntity invoice,
@@ -1749,7 +2011,13 @@ class PrintActionCoordinator {
     if (selectedOption == SalesInvoicePrintOption.usbReceipt) {
       return _handleUsbReceiptAction(context, invoice: invoice);
     }
-    return _handleChooseUsbPrinter(context);
+    if (selectedOption == SalesInvoicePrintOption.chooseUsbPrinter) {
+      return _handleChooseUsbPrinter(context);
+    }
+    if (selectedOption == SalesInvoicePrintOption.wifiReceipt) {
+      return _handleWifiReceiptAction(context, invoice: invoice);
+    }
+    return _handleChooseWifiPrinter(context);
   }
 
   void _showRetryablePrintError(

@@ -29,7 +29,11 @@ class ItemGroupsController extends StateNotifier<ItemGroupsState> {
   final ItemGroupRemoteDataSource _remoteDataSource;
   Timer? _searchDebounce;
 
-  Future<void> loadItemGroups({bool refreshParents = false}) async {
+  Future<void> loadItemGroups({bool refreshParents = false, bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     state = state.copyWith(
       status: ItemGroupsStatus.loading,
       errorMessage: null,
@@ -73,7 +77,7 @@ class ItemGroupsController extends StateNotifier<ItemGroupsState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadItemGroups());
+      unawaited(loadItemGroups(resetSearch: false));
     });
   }
 

@@ -48,7 +48,11 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
   final ItemUomRemoteDataSource _itemUomRemoteDataSource;
   Timer? _searchDebounce;
 
-  Future<void> loadItemPrices() async {
+  Future<void> loadItemPrices({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     state = state.copyWith(
       status: ItemPricesStatus.loading,
       errorMessage: null,
@@ -89,7 +93,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadItemPrices());
+      unawaited(loadItemPrices(resetSearch: false));
     });
   }
 
@@ -328,7 +332,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
       };
 
       await _apiClient.post(ApiConstants.itemPricePath, data: payload);
-      await loadItemPrices();
+      await loadItemPrices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -358,7 +362,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
         '${ApiConstants.itemPricePath}/${Uri.encodeComponent(id)}',
         data: payload,
       );
-      await loadItemPrices();
+      await loadItemPrices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -370,7 +374,7 @@ class ItemPricesController extends StateNotifier<ItemPricesState> {
       await _apiClient.delete(
         '${ApiConstants.itemPricePath}/${Uri.encodeComponent(id)}',
       );
-      await loadItemPrices();
+      await loadItemPrices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);

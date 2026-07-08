@@ -33,6 +33,16 @@ class StockTakingDetailPage extends ConsumerWidget {
       AppModule.stockTaking,
       PermissionAction.delete,
     );
+    final bool canSubmit = AppPermissionResolver.can(
+      session,
+      AppModule.stockTaking,
+      PermissionAction.submit,
+    );
+    final bool canCancel = AppPermissionResolver.can(
+      session,
+      AppModule.stockTaking,
+      PermissionAction.cancel,
+    );
 
     final AsyncValue<StockTakingEntity> stockTakingAsync = ref.watch(
       stockTakingDetailProvider(stockTakingId),
@@ -121,6 +131,11 @@ class StockTakingDetailPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     _ReadOnlyField(
+                      label: l10n.uomLabel,
+                      value: stockTaking.uom.trim().isEmpty ? '-' : stockTaking.uom,
+                    ),
+                    const SizedBox(height: 14),
+                    _ReadOnlyField(
                       label: l10n.stockBalanceLabel,
                       value: _formatNumber(stockTaking.stockBalance),
                     ),
@@ -146,6 +161,30 @@ class StockTakingDetailPage extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 20),
+                    if (stockTaking.isDraft && canSubmit) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () =>
+                              _confirmSubmit(context, ref, stockTaking),
+                          icon: const Icon(Icons.check_circle_outline_rounded),
+                          label: Text(l10n.stockTakingSubmitActionLabel),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (stockTaking.isSubmitted && canCancel) ...<Widget>[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () =>
+                              _confirmCancel(context, ref, stockTaking),
+                          icon: const Icon(Icons.undo_rounded),
+                          label: Text(l10n.stockTakingCancelActionLabel),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     if (canDelete)
                       SizedBox(
                         width: double.infinity,
@@ -180,6 +219,92 @@ class StockTakingDetailPage extends ConsumerWidget {
       return '-';
     }
     return _numberFormat.format(value);
+  }
+
+  Future<void> _confirmSubmit(
+    BuildContext context,
+    WidgetRef ref,
+    StockTakingEntity stockTaking,
+  ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    if (!stockTaking.isDraft) return;
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(l10n.stockTakingSubmitActionLabel),
+          content: Text(l10n.stockTakingSubmitConfirmationMessage(stockTaking.id)),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: Text(l10n.cancelLabel),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: Text(l10n.submitLabel),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    final Failure? failure = await ref
+        .read(stockTakingControllerProvider)
+        .submitStockTaking(stockTaking.id);
+    if (!context.mounted) return;
+
+    if (failure == null) {
+      ref.invalidate(stockTakingDetailProvider(stockTaking.id));
+      context.showAppSuccess(l10n.stockTakingSubmittedMessage);
+    } else {
+      context.showAppFailure(failure);
+    }
+  }
+
+  Future<void> _confirmCancel(
+    BuildContext context,
+    WidgetRef ref,
+    StockTakingEntity stockTaking,
+  ) async {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    if (!stockTaking.isSubmitted) return;
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(l10n.stockTakingCancelActionLabel),
+          content: Text(l10n.stockTakingCancelConfirmationMessage(stockTaking.id)),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => context.pop(false),
+              child: Text(l10n.keepSubmittedLabel),
+            ),
+            FilledButton(
+              onPressed: () => context.pop(true),
+              child: Text(l10n.stockTakingCancelActionLabel),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    final Failure? failure = await ref
+        .read(stockTakingControllerProvider)
+        .cancelStockTaking(stockTaking.id);
+    if (!context.mounted) return;
+
+    if (failure == null) {
+      ref.invalidate(stockTakingDetailProvider(stockTaking.id));
+      context.showAppSuccess(l10n.stockTakingCancelledMessage);
+    } else {
+      context.showAppFailure(failure);
+    }
   }
 
   Future<void> _confirmDelete(

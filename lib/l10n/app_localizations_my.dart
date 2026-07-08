@@ -210,6 +210,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get groundQtyLabel => 'မြေပေါ် အရေအတွက်';
 
   @override
+  String get groundUomLabel => 'မြေပေါ် တိုင်းတာမှု';
+
+  @override
   String get transactionDateLabel => 'ငွေလွှဲရက်စွဲ';
 
   @override
@@ -608,6 +611,36 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get noOptionsAvailableLabel => 'ရွေးချယ်စရာမရှိပါ။';
+
+  @override
+  String get optionsLabel => 'ရွေးချယ်မှု';
+
+  @override
+  String nValuesSelectedLabel(int count) {
+    return '$count ခုရွေးထားသည်';
+  }
+
+  @override
+  String get selectAllLabel => 'အားလုံးရွေးရန်';
+
+  @override
+  String get selectValueLabel => 'တန်ဖိုးရွေးပါ';
+
+  @override
+  String get sellingPriceListLabel => 'ရောင်းစျေးစာရင်း';
+
+  @override
+  String get buyingPriceListLabel => 'ဝယ်စျေးစာရင်း';
+
+  @override
+  String get showItemsWithStockBalanceOnlyLabel =>
+      'လက်ကျန်ရှိသော item များသာပြရန်';
+
+  @override
+  String get includeExpiredBatchesLabel => 'သက်တမ်းကုန် batch များ ပါဝင်ပါ';
+
+  @override
+  String get showItemNameLabel => 'Item Name ပြရန်';
 
   @override
   String get requiredFilterLabel => 'လိုအပ်သော filter';
@@ -1957,6 +1990,30 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
+  String get stockTakingSubmitActionLabel => 'ကုန်စာရင်းကိုက်ညှိ တင်မည်';
+
+  @override
+  String get stockTakingCancelActionLabel => 'ကုန်စာရင်းကိုက်ညှိ ပယ်ဖျက်မည်';
+
+  @override
+  String stockTakingSubmitConfirmationMessage(String documentId) {
+    return '$documentId ကို တင်မလား?';
+  }
+
+  @override
+  String stockTakingCancelConfirmationMessage(String documentId) {
+    return '$documentId ကို ပယ်ဖျက်မလား?';
+  }
+
+  @override
+  String get stockTakingSubmittedMessage =>
+      'ကုန်စာရင်းကိုက်ညှိခြင်း တင်ပြီးပါပြီ။';
+
+  @override
+  String get stockTakingCancelledMessage =>
+      'ကုန်စာရင်းကိုက်ညှိခြင်း ပယ်ဖျက်ပြီးပါပြီ။';
+
+  @override
   String get submittedLabel => 'တင်ပြီး';
 
   @override
@@ -2767,6 +2824,12 @@ class AppLocalizationsMy extends AppLocalizations {
   String get useMyanmarFontLabel => 'မြန်မာဖောင့် သုံးမည်';
 
   @override
+  String get myanmarFontSizeLabel => 'မြန်မာ ဖောင့် အရွယ်အစား';
+
+  @override
+  String get latinFontSizeLabel => 'အင်္ဂလိပ် ဖောင့် အရွယ်အစား';
+
+  @override
   String get chooseBluetoothPrinterFirstMessage =>
       'အရင် Bluetooth ပရင်တာကို ရွေးပါ။';
 
@@ -2830,6 +2893,72 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get chooseUsbPrinterDescription =>
       'ချိတ်ထားသော USB ပရင်တာနှင့် paper size ကို ရွေး သို့မဟုတ် ပြောင်းပါ။';
+
+  @override
+  String get chooseWifiPrinterTitle => 'Wi-Fi ပရင်တာ';
+
+  @override
+  String get wifiPrinterPickerDescription =>
+      'Local network မှ ချိတ်ဆက်ရန် ပရင်တာ IP address နှင့် port ထည့်ပါ။';
+
+  @override
+  String get salesInvoicePrintWifiReceiptSavedPrinterLabel =>
+      'Wi-Fi ပရင်တာဖြင့် ပရင့်ထုတ် (သိမ်းဆည်းထားသော)';
+
+  @override
+  String get salesInvoicePrintWifiReceiptLabel => 'Wi-Fi ပရင်တာဖြင့် ပရင့်ထုတ်';
+
+  @override
+  String get salesInvoicePrintWifiReceiptDescription =>
+      'သိမ်းဆည်းထားသော Wi-Fi ပရင်တာကို သုံး၍ server print format ရွေးပါ။';
+
+  @override
+  String get chooseWifiPrinterDescription =>
+      'Wi-Fi ပရင်တာ IP address နှင့် paper size ရွေး သို့မဟုတ် ပြောင်းပါ။';
+
+  @override
+  String get chooseWifiPrinterFirstMessage => 'ဦးစွာ Wi-Fi ပရင်တာ ရွေးချယ်ပါ။';
+
+  @override
+  String get printerNameLabel => 'ပရင်တာ အမည် (ရွေးချယ်နိုင်)';
+
+  @override
+  String get printerNameHint => 'ဥပမာ Counter Printer';
+
+  @override
+  String get ipAddressLabel => 'IP Address';
+
+  @override
+  String get ipAddressHint => 'ဥပမာ 192.168.1.100';
+
+  @override
+  String get ipAddressRequiredMessage => 'IP address ထည့်ရန် လိုအပ်သည်။';
+
+  @override
+  String get ipAddressInvalidMessage =>
+      'မှန်ကန်သော IPv4 address ထည့်ပါ (ဥပမာ 192.168.1.100)။';
+
+  @override
+  String get ipAddressNotPrivateMessage =>
+      'Local network address သာ ခွင့်ပြုသည် (ဥပမာ 192.168.x.x, 10.x.x.x, 172.16–31.x.x)။';
+
+  @override
+  String get portLabel => 'Port';
+
+  @override
+  String get wifiPrinterPortHelper => 'ESC/POS မူလ port မှာ 9100 ဖြစ်သည်။';
+
+  @override
+  String get portInvalidMessage => '1 မှ 65535 အတွင်း မှန်ကန်သော port ထည့်ပါ။';
+
+  @override
+  String get testConnectionLabel => 'ချိတ်ဆက်မှု စမ်းသပ်';
+
+  @override
+  String get testingConnectionLabel => 'စမ်းသပ်နေသည်...';
+
+  @override
+  String get savePrinterLabel => 'ပရင်တာ သိမ်း';
 
   @override
   String get serverDefaultPrintFormatLabel => 'Server မူလ print format';

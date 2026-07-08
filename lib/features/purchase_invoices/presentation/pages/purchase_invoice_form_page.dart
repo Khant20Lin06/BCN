@@ -725,337 +725,27 @@ class _PurchaseInvoiceFormPageState
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-                child: IgnorePointer(
+                  child: IgnorePointer(
                     ignoring: !canSubmit || isBusy,
                     child: Form(
                       key: _formKey,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          if (_errorMessage != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Text(
-                                _errorMessage!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                                ),
-                              ),
-                          if (!canSubmit)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .surfaceContainerHighest
-                                      .withValues(alpha: 0.35),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  isReadOnlyNonDraftEdit
-                                      ? (_loadedDocStatus == 2
-                                            ? l10n.purchaseInvoiceOnlyDraftEditCancelledMessage
-                                            : l10n.purchaseInvoiceOnlyDraftEditSubmittedMessage)
-                                      : widget.isReturn &&
-                                            !_returnSourceEligible
-                                      ? l10n.purchaseInvoiceReturnNotAllowedMessage
-                                      : widget.isEdit
-                                      ? l10n.purchaseInvoiceReadOnlyPermissionMessage
-                                      : widget.isAmend
-                                      ? l10n.purchaseInvoiceNoAmendPermissionMessage
-                                      : widget.isReturn
-                                      ? l10n.purchaseInvoiceNoReturnPermissionMessage
-                                      : l10n.purchaseInvoiceNoCreatePermissionMessage,
-                                ),
-                              ),
-                            ),
-                          if ((_returnAgainstValue ?? '').trim().isNotEmpty) ...<Widget>[
-                            AppSectionTitle(title: l10n.returnDetailsLabel),
-                            _FormReadOnlyField(
-                              label: l10n.returnAgainstLabel,
-                              value: _returnAgainstValue!,
-                            ),
-                            const SizedBox(height: 14),
-                          ],
-                          _FieldLabel('${l10n.supplierLabel} *'),
-                          AppSearchableValueField(
-                            value: _selectedSupplier,
-                            hintText: l10n.searchSupplierHint,
-                            entries: _supplierOptions
-                                .map(
-                                  (PurchaseInvoiceSupplierOption option) =>
-                                      AppMenuEntry(
-                                        value: option.value,
-                                        label: option.label,
-                                      ),
-                                )
-                                .toList(growable: false),
-                            validator: (String? value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return l10n.fieldRequiredMessage(
-                                  l10n.supplierLabel,
-                                );
-                              }
-                              return null;
-                            },
-                            onSelected: (String? value) {
-                              setState(() {
-                                final String normalized =
-                                    (value ?? '').trim();
-                                _selectedSupplier = normalized.isEmpty
-                                    ? null
-                                    : normalized;
-                                _supplierController.text = normalized;
-                              });
-                            },
-                            search: _searchPurchaseSupplierEntries,
+                          ..._buildStatusBanners(
+                            l10n: l10n,
+                            canSubmit: canSubmit,
+                            isReadOnlyNonDraftEdit: isReadOnlyNonDraftEdit,
                           ),
-                          const SizedBox(height: 14),
-                          _FieldLabel('${l10n.companyLabel} *'),
-                          _stringField(
-                            keyPrefix: 'company',
-                            controller: _companyController,
-                            value: _selectedCompany,
-                            options: _companyOptions,
-                            hintText: l10n.selectCompanyHint,
-                            validatorText: l10n.fieldRequiredMessage(
-                              l10n.companyLabel,
-                            ),
-                            onChanged: (String? value) {
-                              setState(() {
-                                _selectedCompany = value;
-                                _companyController.text = (value ?? '').trim();
-                              });
-                            },
+                          ..._buildHeaderFields(l10n: l10n),
+                          ..._buildLinesSection(l10n: l10n),
+                          ..._buildPaymentSection(
+                            l10n: l10n,
+                            isBusy: isBusy,
+                            canSubmit: canSubmit,
+                            displayGrandTotal: displayGrandTotal,
+                            displayPaymentAmount: displayPaymentAmount,
                           ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: _dateField(
-                                  '${l10n.postingDateLabel} *',
-                                  _postingDateController,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _dateField(
-                                  '${l10n.dueDateLabel} *',
-                                  _dueDateController,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              _FieldLabel('${l10n.currencyLabel} *'),
-                              _stringField(
-                                keyPrefix: 'currency',
-                                controller: _currencyController,
-                                value: _selectedCurrency,
-                                options: _currencyOptions,
-                                hintText: l10n.selectCurrencyHint,
-                                validatorText: l10n.fieldRequiredMessage(
-                                  l10n.currencyLabel,
-                                ),
-                                onChanged: (String? value) {
-                                  setState(() {
-                                    _selectedCurrency = value;
-                                    _currencyController.text =
-                                        (value ?? '').trim();
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          _FieldLabel('${l10n.warehouseLabel} *'),
-                          _stringField(
-                            keyPrefix: 'warehouse',
-                            controller: _warehouseController,
-                            value: _selectedWarehouse,
-                            options: _warehouseOptions,
-                            hintText: l10n.selectWarehouseHint,
-                            validatorText: l10n.fieldRequiredMessage(
-                              l10n.warehouseLabel,
-                            ),
-                            onChanged: (String? value) {
-                              setState(() {
-                                _selectedWarehouse = value;
-                                _warehouseController.text = (value ?? '')
-                                    .trim();
-                              });
-                              unawaited(_refreshAllLineBatchOptions());
-                            },
-                          ),
-                          const SizedBox(height: 20),
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  l10n.itemsLabel,
-                                  style: Theme.of(context).textTheme.titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.w900),
-                                ),
-                              ),
-                              FilledButton.tonalIcon(
-                                onPressed: _addLine,
-                                icon: const Icon(Icons.add_rounded),
-                                label: Text(l10n.addLineLabel),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          ..._lines.map(_buildLineCard),
-                          const SizedBox(height: 20),
-                          AppSectionTitle(title: l10n.paymentSummaryLabel),
-                          _FieldLabel(l10n.grandTotalLabel),
-                          AppHoverClearTextFormField(
-                            key: ValueKey<String>(
-                              'purchase-grand-total-$displayGrandTotal',
-                            ),
-                            initialValue: displayGrandTotal,
-                            readOnly: true,
-                            decoration: const InputDecoration(),
-                          ),
-                          const SizedBox(height: 14),
-                          _InlineCheckboxField(
-                            label: l10n.isPaidLabel,
-                            value: _isPaid,
-                            onChanged: isBusy || !canSubmit
-                                ? null
-                                : (bool value) {
-                                    setState(() {
-                                      _isPaid = value;
-                                      if (value &&
-                                          _modeOfPaymentController.text
-                                              .trim()
-                                              .isEmpty &&
-                                          _modeOfPaymentOptions.isNotEmpty) {
-                                        final String first =
-                                            _modeOfPaymentOptions.first;
-                                        _selectedModeOfPayment = first;
-                                        _modeOfPaymentController.text = first;
-                                      }
-                                      if (value &&
-                                          _cashBankAccountController.text
-                                              .trim()
-                                              .isEmpty) {
-                                        _selectDefaultCashBankAccount(
-                                          paymentMode:
-                                              _modeOfPaymentController.text,
-                                        );
-                                      }
-                                      if (!value) {
-                                        _selectedModeOfPayment = null;
-                                        _modeOfPaymentController.clear();
-                                        _selectedCashBankAccount = null;
-                                        _cashBankAccountController.clear();
-                                      }
-                                    });
-                                  },
-                          ),
-                          if (_isPaid) ...<Widget>[
-                            const SizedBox(height: 14),
-                            _FieldLabel('${l10n.modeOfPaymentLabel} *'),
-                            const SizedBox(height: 8),
-                            Builder(
-                              builder: (BuildContext context) {
-                                final List<String> paymentModeChoices =
-                                    _paymentModeChoices();
-                                final String selectedValue =
-                                    _normalizedModeOfPayment();
-                                if (paymentModeChoices.isEmpty) {
-                                  return Text(
-                                    l10n.noPaymentModesAvailableMessage,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
-                                  );
-                                }
-                                return SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    children: paymentModeChoices
-                                        .map((String option) {
-                                          return Padding(
-                                            padding: const EdgeInsets.only(
-                                              right: 10,
-                                            ),
-                                            child: _ModeOfPaymentChip(
-                                              label: option,
-                                              icon: _iconForPaymentMode(option),
-                                              selected:
-                                                  selectedValue == option,
-                                              readOnly:
-                                                  isBusy || !canSubmit,
-                                              onTap: () {
-                                                setState(() {
-                                                  _selectedModeOfPayment =
-                                                      option;
-                                                  _modeOfPaymentController
-                                                      .text = option;
-                                                  if (_cashBankAccountController
-                                                      .text
-                                                      .trim()
-                                                      .isEmpty) {
-                                                    _selectDefaultCashBankAccount(
-                                                      paymentMode: option,
-                                                    );
-                                                  }
-                                                });
-                                              },
-                                            ),
-                                          );
-                                        })
-                                        .toList(growable: false),
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 14),
-                            _FieldLabel('${l10n.cashBankAccountLabel} *'),
-                            _stringField(
-                              keyPrefix: 'cash-bank-account',
-                              controller: _cashBankAccountController,
-                              value: _selectedCashBankAccount,
-                              options: _cashBankAccountOptions,
-                              hintText: l10n.searchCashBankAccountHint,
-                              validatorText: _isPaid
-                                  ? l10n.fieldRequiredMessage(
-                                      l10n.cashBankAccountLabel,
-                                    )
-                                  : null,
-                              onChanged: (String? value) {
-                                setState(() {
-                                  _selectedCashBankAccount = value;
-                                  _cashBankAccountController.text =
-                                      (value ?? '').trim();
-                                });
-                              },
-                            ),
-                            const SizedBox(height: 14),
-                            _FieldLabel(l10n.paymentAmountLabel),
-                            AppHoverClearTextFormField(
-                              key: ValueKey<String>(
-                                'purchase-payment-amount-$displayPaymentAmount',
-                              ),
-                              readOnly: true,
-                              initialValue: displayPaymentAmount,
-                              decoration: const InputDecoration(),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -1064,6 +754,307 @@ class _PurchaseInvoiceFormPageState
         ),
       ],
     );
+  }
+
+  // ── Status banners (error + read-only notice) ──────────────
+  List<Widget> _buildStatusBanners({
+    required AppLocalizations l10n,
+    required bool canSubmit,
+    required bool isReadOnlyNonDraftEdit,
+  }) {
+    return <Widget>[
+      if (_errorMessage != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            _errorMessage!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      if (!canSubmit)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest
+                  .withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              isReadOnlyNonDraftEdit
+                  ? (_loadedDocStatus == 2
+                      ? l10n.purchaseInvoiceOnlyDraftEditCancelledMessage
+                      : l10n.purchaseInvoiceOnlyDraftEditSubmittedMessage)
+                  : widget.isReturn && !_returnSourceEligible
+                  ? l10n.purchaseInvoiceReturnNotAllowedMessage
+                  : widget.isEdit
+                  ? l10n.purchaseInvoiceReadOnlyPermissionMessage
+                  : widget.isAmend
+                  ? l10n.purchaseInvoiceNoAmendPermissionMessage
+                  : widget.isReturn
+                  ? l10n.purchaseInvoiceNoReturnPermissionMessage
+                  : l10n.purchaseInvoiceNoCreatePermissionMessage,
+            ),
+          ),
+        ),
+    ];
+  }
+
+  // ── Header fields (supplier, company, dates, currency, warehouse) ──
+  List<Widget> _buildHeaderFields({required AppLocalizations l10n}) {
+    return <Widget>[
+      if ((_returnAgainstValue ?? '').trim().isNotEmpty) ...<Widget>[
+        AppSectionTitle(title: l10n.returnDetailsLabel),
+        _FormReadOnlyField(
+          label: l10n.returnAgainstLabel,
+          value: _returnAgainstValue!,
+        ),
+        const SizedBox(height: 14),
+      ],
+      _FieldLabel('${l10n.supplierLabel} *'),
+      AppSearchableValueField(
+        value: _selectedSupplier,
+        hintText: l10n.searchSupplierHint,
+        entries: _supplierOptions
+            .map(
+              (PurchaseInvoiceSupplierOption option) =>
+                  AppMenuEntry(value: option.value, label: option.label),
+            )
+            .toList(growable: false),
+        validator: (String? value) {
+          if (value == null || value.trim().isEmpty) {
+            return l10n.fieldRequiredMessage(l10n.supplierLabel);
+          }
+          return null;
+        },
+        onSelected: (String? value) {
+          setState(() {
+            final String normalized = (value ?? '').trim();
+            _selectedSupplier = normalized.isEmpty ? null : normalized;
+            _supplierController.text = normalized;
+          });
+        },
+        search: _searchPurchaseSupplierEntries,
+      ),
+      const SizedBox(height: 14),
+      _FieldLabel('${l10n.companyLabel} *'),
+      _stringField(
+        keyPrefix: 'company',
+        controller: _companyController,
+        value: _selectedCompany,
+        options: _companyOptions,
+        hintText: l10n.selectCompanyHint,
+        validatorText: l10n.fieldRequiredMessage(l10n.companyLabel),
+        onChanged: (String? value) {
+          setState(() {
+            _selectedCompany = value;
+            _companyController.text = (value ?? '').trim();
+          });
+        },
+      ),
+      const SizedBox(height: 14),
+      Row(
+        children: <Widget>[
+          Expanded(
+            child: _dateField('${l10n.postingDateLabel} *', _postingDateController),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _dateField('${l10n.dueDateLabel} *', _dueDateController),
+          ),
+        ],
+      ),
+      const SizedBox(height: 14),
+      _FieldLabel('${l10n.currencyLabel} *'),
+      _stringField(
+        keyPrefix: 'currency',
+        controller: _currencyController,
+        value: _selectedCurrency,
+        options: _currencyOptions,
+        hintText: l10n.selectCurrencyHint,
+        validatorText: l10n.fieldRequiredMessage(l10n.currencyLabel),
+        onChanged: (String? value) {
+          setState(() {
+            _selectedCurrency = value;
+            _currencyController.text = (value ?? '').trim();
+          });
+        },
+      ),
+      const SizedBox(height: 14),
+      _FieldLabel('${l10n.warehouseLabel} *'),
+      _stringField(
+        keyPrefix: 'warehouse',
+        controller: _warehouseController,
+        value: _selectedWarehouse,
+        options: _warehouseOptions,
+        hintText: l10n.selectWarehouseHint,
+        validatorText: l10n.fieldRequiredMessage(l10n.warehouseLabel),
+        onChanged: (String? value) {
+          setState(() {
+            _selectedWarehouse = value;
+            _warehouseController.text = (value ?? '').trim();
+          });
+          unawaited(_refreshAllLineBatchOptions());
+        },
+      ),
+    ];
+  }
+
+  // ── Line items section ─────────────────────────────────────
+  List<Widget> _buildLinesSection({required AppLocalizations l10n}) {
+    return <Widget>[
+      const SizedBox(height: 20),
+      Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              l10n.itemsLabel,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w900),
+            ),
+          ),
+          FilledButton.tonalIcon(
+            onPressed: _addLine,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(l10n.addLineLabel),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      ..._lines.map(_buildLineCard),
+    ];
+  }
+
+  // ── Payment summary section ────────────────────────────────
+  List<Widget> _buildPaymentSection({
+    required AppLocalizations l10n,
+    required bool isBusy,
+    required bool canSubmit,
+    required String displayGrandTotal,
+    required String displayPaymentAmount,
+  }) {
+    return <Widget>[
+      const SizedBox(height: 20),
+      AppSectionTitle(title: l10n.paymentSummaryLabel),
+      _FieldLabel(l10n.grandTotalLabel),
+      AppHoverClearTextFormField(
+        key: ValueKey<String>('purchase-grand-total-$displayGrandTotal'),
+        initialValue: displayGrandTotal,
+        readOnly: true,
+        decoration: const InputDecoration(),
+      ),
+      const SizedBox(height: 14),
+      _InlineCheckboxField(
+        label: l10n.isPaidLabel,
+        value: _isPaid,
+        onChanged: isBusy || !canSubmit
+            ? null
+            : (bool value) {
+                setState(() {
+                  _isPaid = value;
+                  if (value &&
+                      _modeOfPaymentController.text.trim().isEmpty &&
+                      _modeOfPaymentOptions.isNotEmpty) {
+                    final String first = _modeOfPaymentOptions.first;
+                    _selectedModeOfPayment = first;
+                    _modeOfPaymentController.text = first;
+                  }
+                  if (value &&
+                      _cashBankAccountController.text.trim().isEmpty) {
+                    _selectDefaultCashBankAccount(
+                      paymentMode: _modeOfPaymentController.text,
+                    );
+                  }
+                  if (!value) {
+                    _selectedModeOfPayment = null;
+                    _modeOfPaymentController.clear();
+                    _selectedCashBankAccount = null;
+                    _cashBankAccountController.clear();
+                  }
+                });
+              },
+      ),
+      if (_isPaid) ...<Widget>[
+        const SizedBox(height: 14),
+        _FieldLabel('${l10n.modeOfPaymentLabel} *'),
+        const SizedBox(height: 8),
+        Builder(
+          builder: (BuildContext context) {
+            final List<String> paymentModeChoices = _paymentModeChoices();
+            final String selectedValue = _normalizedModeOfPayment();
+            if (paymentModeChoices.isEmpty) {
+              return Text(
+                l10n.noPaymentModesAvailableMessage,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              );
+            }
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: paymentModeChoices.map((String option) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: _ModeOfPaymentChip(
+                      label: option,
+                      icon: _iconForPaymentMode(option),
+                      selected: selectedValue == option,
+                      readOnly: isBusy || !canSubmit,
+                      onTap: () {
+                        setState(() {
+                          _selectedModeOfPayment = option;
+                          _modeOfPaymentController.text = option;
+                          if (_cashBankAccountController.text.trim().isEmpty) {
+                            _selectDefaultCashBankAccount(
+                              paymentMode: option,
+                            );
+                          }
+                        });
+                      },
+                    ),
+                  );
+                }).toList(growable: false),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        _FieldLabel('${l10n.cashBankAccountLabel} *'),
+        _stringField(
+          keyPrefix: 'cash-bank-account',
+          controller: _cashBankAccountController,
+          value: _selectedCashBankAccount,
+          options: _cashBankAccountOptions,
+          hintText: l10n.searchCashBankAccountHint,
+          validatorText: _isPaid
+              ? l10n.fieldRequiredMessage(l10n.cashBankAccountLabel)
+              : null,
+          onChanged: (String? value) {
+            setState(() {
+              _selectedCashBankAccount = value;
+              _cashBankAccountController.text = (value ?? '').trim();
+            });
+          },
+        ),
+        const SizedBox(height: 14),
+        _FieldLabel(l10n.paymentAmountLabel),
+        AppHoverClearTextFormField(
+          key: ValueKey<String>(
+            'purchase-payment-amount-$displayPaymentAmount',
+          ),
+          readOnly: true,
+          initialValue: displayPaymentAmount,
+          decoration: const InputDecoration(),
+        ),
+      ],
+    ];
   }
 
   Widget _dateField(String label, TextEditingController controller) {

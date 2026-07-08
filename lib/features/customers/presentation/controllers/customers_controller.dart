@@ -29,7 +29,11 @@ class CustomersController extends StateNotifier<CustomersState> {
   static const int _pageSize = 20;
   int _nextOffset = 0;
 
-  Future<void> loadCustomers() async {
+  Future<void> loadCustomers({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     _nextOffset = 0;
     state = state.copyWith(
       status: CustomersStatus.loading,
@@ -110,7 +114,7 @@ class CustomersController extends StateNotifier<CustomersState> {
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       final String normalized = value.trim();
       state = state.copyWith(searchQuery: normalized);
-      unawaited(loadCustomers());
+      unawaited(loadCustomers(resetSearch: false));
     });
   }
 
@@ -151,7 +155,7 @@ class CustomersController extends StateNotifier<CustomersState> {
         email: email,
         phoneNumber: phoneNumber,
       );
-      await loadCustomers();
+      await loadCustomers(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -179,7 +183,7 @@ class CustomersController extends StateNotifier<CustomersState> {
         email: email,
         phoneNumber: phoneNumber,
       );
-      await loadCustomers();
+      await loadCustomers(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -189,7 +193,7 @@ class CustomersController extends StateNotifier<CustomersState> {
   Future<Failure?> deleteCustomer(String id) async {
     try {
       await _remoteDataSource.deleteCustomer(id);
-      await loadCustomers();
+      await loadCustomers(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);

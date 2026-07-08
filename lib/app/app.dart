@@ -30,13 +30,17 @@ class FrappeMobileApp extends ConsumerWidget {
       themeMode: ThemeMode.system,
       routerConfig: router,
       builder: (BuildContext context, Widget? child) {
-        return AppAuthFeedbackListener(
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              child ?? const SizedBox.shrink(),
-              const AppMessageOverlay(),
-            ],
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: AppAuthFeedbackListener(
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                child ?? const SizedBox.shrink(),
+                const AppMessageOverlay(),
+              ],
+            ),
           ),
         );
       },

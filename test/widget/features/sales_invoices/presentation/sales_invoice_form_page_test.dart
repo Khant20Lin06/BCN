@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -346,6 +347,8 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Stack(
               children: <Widget>[
@@ -395,7 +398,7 @@ void main() {
       await tester.tap(saveButton());
       await tester.pumpAndSettle();
 
-      expect(find.text('Customer is required'), findsOneWidget);
+      expect(find.text('Customer is required.'), findsOneWidget);
       expect(controller.updateCalls, 0);
       expect(controller.stockValidationCalls, 0);
     });
@@ -498,7 +501,7 @@ void main() {
 
       await pumpForm(tester, salesController: controller);
 
-      expect(find.text('Line Total 3,500.00'), findsOneWidget);
+      expect(find.text('Total 3,500.00'), findsOneWidget);
 
       final Finder incrementButton = find.byKey(
         const ValueKey<String>('sales-invoice-line-0-qty-increment'),
@@ -510,7 +513,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Line Total 7,000.00'), findsOneWidget);
+      expect(find.text('Total 7,000.00'), findsOneWidget);
 
       final Finder decrementButton = find.byKey(
         const ValueKey<String>('sales-invoice-line-0-qty-decrement'),
@@ -522,7 +525,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Line Total 3,500.00'), findsOneWidget);
+      expect(find.text('Total 3,500.00'), findsOneWidget);
     });
 
     testWidgets('changing UOM uses an explicit item price for that UOM', (
@@ -555,7 +558,7 @@ void main() {
         nextUom: 'Box',
       );
 
-      expect(find.text('Line Total 40,000.00'), findsOneWidget);
+      expect(find.text('Total 40,000.00'), findsOneWidget);
     });
 
     testWidgets(
@@ -585,7 +588,7 @@ void main() {
           nextUom: 'Box',
         );
 
-        expect(find.text('Line Total 42,000.00'), findsOneWidget);
+        expect(find.text('Total 42,000.00'), findsOneWidget);
       },
     );
   });

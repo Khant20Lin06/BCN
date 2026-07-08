@@ -55,6 +55,12 @@ void main() {
     when(
       () => storageService.getPreferredEscPosImageFallbackEnabled(),
     ).thenAnswer((_) async => true);
+    when(
+      () => storageService.getMyanmarFontScale(),
+    ).thenAnswer((_) async => null);
+    when(
+      () => storageService.getLatinFontScale(),
+    ).thenAnswer((_) async => null);
     service = StandaloneReceiptPrintService(
       storageService: storageService,
       escPosTextReceiptService: escPosTextReceiptService,
@@ -86,6 +92,8 @@ void main() {
             paperSize: printer.paperSize,
             layout: EscPosReceiptLayout.standaloneForm,
             useImageFallback: true,
+            myanmarFontScale: 1.0,
+            latinFontScale: 1.0,
           ),
         ).thenAnswer((_) async => bytes);
         when(
@@ -110,6 +118,8 @@ void main() {
             paperSize: printer.paperSize,
             layout: EscPosReceiptLayout.standaloneForm,
             useImageFallback: true,
+            myanmarFontScale: 1.0,
+            latinFontScale: 1.0,
           ),
         ).called(1);
         verify(

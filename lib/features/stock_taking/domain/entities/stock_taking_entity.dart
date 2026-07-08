@@ -7,6 +7,8 @@ class StockTakingEntity {
     required this.groundQty,
     required this.docstatus,
     required this.status,
+    this.uom = '',
+    this.groundUom = '',
     this.transactionDate,
     this.transactionTime,
     this.creation,
@@ -20,6 +22,8 @@ class StockTakingEntity {
   final double? groundQty;
   final int docstatus;
   final String status;
+  final String uom;
+  final String groundUom;
   final DateTime? transactionDate;
   final String? transactionTime;
   final DateTime? creation;

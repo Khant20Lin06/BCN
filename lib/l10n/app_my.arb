@@ -213,6 +213,20 @@
   "unableToExportReportToPdfMessage": "ဤအစီရင်ခံစာကို PDF သို့ ထုတ်ယူ၍ မရပါ။",
   "searchDefaultHintLabel": "code၊ name၊ brand ဖြင့် ရှာမည်...",
   "noOptionsAvailableLabel": "ရွေးချယ်စရာမရှိပါ။",
+  "optionsLabel": "ရွေးချယ်မှု",
+  "nValuesSelectedLabel": "{count} ခုရွေးထားသည်",
+  "@nValuesSelectedLabel": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "selectAllLabel": "အားလုံးရွေးရန်",
+  "selectValueLabel": "တန်ဖိုးရွေးပါ",
+  "sellingPriceListLabel": "ရောင်းစျေးစာရင်း",
+  "buyingPriceListLabel": "ဝယ်စျေးစာရင်း",
+  "showItemsWithStockBalanceOnlyLabel": "လက်ကျန်ရှိသော item များသာပြရန်",
+  "includeExpiredBatchesLabel": "သက်တမ်းကုန် batch များ ပါဝင်ပါ",
+  "showItemNameLabel": "Item Name ပြရန်",
   "requiredFilterLabel": "လိုအပ်သော filter",
   "noReportDataAvailableYetLabel": "အစီရင်ခံစာဒေတာ မရှိသေးပါ။",
   "noDataFoundLabel": "ဒေတာမတွေ့ပါ။",
@@ -1281,6 +1295,8 @@
   "chooseDefaultPrintFormatTitle": "မူလ Print Format ကို ရွေးပါ",
   "chooseDefaultPrintFormatDescription": "Sales Invoice မှာ Print နှိပ်တဲ့အခါ ဒီ format ကို သုံးမည်။",
   "useMyanmarFontLabel": "မြန်မာဖောင့် သုံးမည်",
+  "myanmarFontSizeLabel": "မြန်မာ ဖောင့် အရွယ်အစား",
+  "latinFontSizeLabel": "အင်္ဂလိပ် ဖောင့် အရွယ်အစား",
   "chooseBluetoothPrinterFirstMessage": "အရင် Bluetooth ပရင်တာကို ရွေးပါ။",
   "chooseUsbPrinterFirstMessage": "အရင် USB ပရင်တာကို ရွေးပါ။",
   "printerSetupSavedMessage": "ပရင်တာ setup ကို သိမ်းပြီးပါပြီ။",
@@ -1300,6 +1316,26 @@
   "salesInvoicePrintUsbReceiptLabel": "USB ပြေစာ ပရင့်ထုတ်မည်",
   "salesInvoicePrintUsbReceiptDescription": "သိမ်းထားသော USB ပရင်တာကို သုံးပြီး receipt အတွက် server print format ကို ရွေးပါ။",
   "chooseUsbPrinterDescription": "ချိတ်ထားသော USB ပရင်တာနှင့် paper size ကို ရွေး သို့မဟုတ် ပြောင်းပါ။",
+  "chooseWifiPrinterTitle": "Wi-Fi ပရင်တာ",
+  "wifiPrinterPickerDescription": "Local network မှ ချိတ်ဆက်ရန် ပရင်တာ IP address နှင့် port ထည့်ပါ။",
+  "salesInvoicePrintWifiReceiptSavedPrinterLabel": "Wi-Fi ပရင်တာဖြင့် ပရင့်ထုတ် (သိမ်းဆည်းထားသော)",
+  "salesInvoicePrintWifiReceiptLabel": "Wi-Fi ပရင်တာဖြင့် ပရင့်ထုတ်",
+  "salesInvoicePrintWifiReceiptDescription": "သိမ်းဆည်းထားသော Wi-Fi ပရင်တာကို သုံး၍ server print format ရွေးပါ။",
+  "chooseWifiPrinterDescription": "Wi-Fi ပရင်တာ IP address နှင့် paper size ရွေး သို့မဟုတ် ပြောင်းပါ။",
+  "chooseWifiPrinterFirstMessage": "ဦးစွာ Wi-Fi ပရင်တာ ရွေးချယ်ပါ။",
+  "printerNameLabel": "ပရင်တာ အမည် (ရွေးချယ်နိုင်)",
+  "printerNameHint": "ဥပမာ Counter Printer",
+  "ipAddressLabel": "IP Address",
+  "ipAddressHint": "ဥပမာ 192.168.1.100",
+  "ipAddressRequiredMessage": "IP address ထည့်ရန် လိုအပ်သည်။",
+  "ipAddressInvalidMessage": "မှန်ကန်သော IPv4 address ထည့်ပါ (ဥပမာ 192.168.1.100)။",
+  "ipAddressNotPrivateMessage": "Local network address သာ ခွင့်ပြုသည် (ဥပမာ 192.168.x.x, 10.x.x.x, 172.16–31.x.x)။",
+  "portLabel": "Port",
+  "wifiPrinterPortHelper": "ESC/POS မူလ port မှာ 9100 ဖြစ်သည်။",
+  "portInvalidMessage": "1 မှ 65535 အတွင်း မှန်ကန်သော port ထည့်ပါ။",
+  "testConnectionLabel": "ချိတ်ဆက်မှု စမ်းသပ်",
+  "testingConnectionLabel": "စမ်းသပ်နေသည်...",
+  "savePrinterLabel": "ပရင်တာ သိမ်း",
   "serverDefaultPrintFormatLabel": "Server မူလ print format",
   "serverPrintFormatLabel": "Server print format",
   "printingLabel": "ပရင့်ထုတ်နေသည်...",
@@ -1438,6 +1474,7 @@
 ,
   "stockTakingTitle": "ကုန်စာရင်းကိုက်ညှိခြင်း",
   "groundQtyLabel": "မြေပေါ် အရေအတွက်",
+  "groundUomLabel": "မြေပေါ် တိုင်းတာမှု",
   "stockTakingSearchHint": "ကုန်ပစ္စည်းကုဒ်ကို scan လုပ်ပါ သို့မဟုတ် ရိုက်ထည့်ပါ",
   "stockTakingLookupHint": "ကုန်လှောင်ရုံကို အရင်ရွေးပြီးနောက် ကုန်ပစ္စည်းကုဒ်ကို scan လုပ်ပါ သို့မဟုတ် ရိုက်ထည့်ပြီး လက်ရှိကုန်လက်ကျန်ကို တင်ပါ။",
   "loadItemLabel": "ကုန်ပစ္စည်းတင်မည်",
@@ -1479,6 +1516,26 @@
     }
   },
   "deleteStockTakingConfirmationMessage": "{documentId} ကို ဖျက်မလား။",
+  "stockTakingSubmitActionLabel": "ကုန်စာရင်းကိုက်ညှိ တင်မည်",
+  "stockTakingCancelActionLabel": "ကုန်စာရင်းကိုက်ညှိ ပယ်ဖျက်မည်",
+  "@stockTakingSubmitConfirmationMessage": {
+    "placeholders": {
+      "documentId": {
+        "type": "String"
+      }
+    }
+  },
+  "stockTakingSubmitConfirmationMessage": "{documentId} ကို တင်မလား?",
+  "@stockTakingCancelConfirmationMessage": {
+    "placeholders": {
+      "documentId": {
+        "type": "String"
+      }
+    }
+  },
+  "stockTakingCancelConfirmationMessage": "{documentId} ကို ပယ်ဖျက်မလား?",
+  "stockTakingSubmittedMessage": "ကုန်စာရင်းကိုက်ညှိခြင်း တင်ပြီးပါပြီ။",
+  "stockTakingCancelledMessage": "ကုန်စာရင်းကိုက်ညှိခြင်း ပယ်ဖျက်ပြီးပါပြီ။",
   "submittedLabel": "တင်ပြီး",
   "cancelledLabel": "ပယ်ဖျက်ပြီး",
   "stockTakingSavedMessage": "ကုန်စာရင်းကိုက်ညှိခြင်းကို {documentId} အဖြစ် သိမ်းပြီးပါပြီ။"

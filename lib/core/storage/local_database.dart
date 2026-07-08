@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'local_database.g.dart';
 
+@TableIndex(name: 'idx_cached_items_code',   columns: {#itemCode})
+@TableIndex(name: 'idx_cached_items_group',  columns: {#itemGroup})
+@TableIndex(name: 'idx_cached_items_disabled', columns: {#disabled})
 class CachedItems extends Table {
   TextColumn get id => text()();
 
@@ -31,6 +34,7 @@ class CachedItems extends Table {
   Set<Column<Object>> get primaryKey => <Column<Object>>{id};
 }
 
+@TableIndex(name: 'idx_pos_carts_user', columns: {#userId})
 class PosCarts extends Table {
   TextColumn get id => text()();
 
@@ -189,6 +193,8 @@ class PopCartLines extends Table {
   Set<Column<Object>> get primaryKey => <Column<Object>>{id};
 }
 
+@TableIndex(name: 'idx_catalog_cache_key',          columns: {#cacheKey})
+@TableIndex(name: 'idx_catalog_cache_key_sort', columns: {#cacheKey, #sortOrder})
 class PosCatalogCacheEntries extends Table {
   TextColumn get id => text()();
 
@@ -259,7 +265,7 @@ class LocalDatabase extends _$LocalDatabase {
     : super(executor ?? driftDatabase(name: 'frappe_mobile_item_app_db'));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -299,6 +305,34 @@ class LocalDatabase extends _$LocalDatabase {
       if (from < 7) {
         await migrator.createTable(popCarts);
         await migrator.createTable(popCartLines);
+      }
+      if (from < 8) {
+        // Add indexes for query-hot columns.  SQLite CREATE INDEX IF NOT EXISTS
+        // is idempotent so this is safe to run on any device reaching v8.
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_cached_items_code '
+          'ON cached_items(item_code)',
+        );
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_cached_items_group '
+          'ON cached_items(item_group)',
+        );
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_cached_items_disabled '
+          'ON cached_items(disabled)',
+        );
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_pos_carts_user '
+          'ON pos_carts(user_id)',
+        );
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_catalog_cache_key '
+          'ON pos_catalog_cache_entries(cache_key)',
+        );
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_catalog_cache_key_sort '
+          'ON pos_catalog_cache_entries(cache_key, sort_order)',
+        );
       }
     },
   );

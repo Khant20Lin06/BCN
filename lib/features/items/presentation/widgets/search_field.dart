@@ -22,7 +22,7 @@ class SearchField extends StatefulWidget {
 class _SearchFieldState extends State<SearchField> {
   @override
   Widget build(BuildContext context) {
-    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final AppLocalizations? l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final InputDecorationThemeData base = theme.inputDecorationTheme;
     return SizedBox(
@@ -31,7 +31,7 @@ class _SearchFieldState extends State<SearchField> {
         controller: widget.controller,
         onChanged: widget.onChanged,
         decoration: InputDecoration(
-          hintText: widget.hintText ?? l10n.searchDefaultHintLabel,
+          hintText: widget.hintText ?? l10n?.searchDefaultHintLabel,
           prefixIcon: const Icon(Icons.search_rounded),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),

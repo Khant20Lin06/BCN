@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ import 'package:frappe_mobile_item_app/core/permissions/permission_flags.dart';
 import 'package:frappe_mobile_item_app/core/printing/sales_invoice_pdf_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
+import 'package:frappe_mobile_item_app/core/printing/wifi_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/realtime/frappe_realtime_service.dart';
 import 'package:frappe_mobile_item_app/core/utils/either.dart';
 import 'package:frappe_mobile_item_app/features/auth/domain/entities/login_input.dart';
@@ -38,6 +40,8 @@ class _MockSalesInvoicePdfService extends Mock implements SalesInvoicePdfService
 class _MockThermalReceiptService extends Mock implements ThermalReceiptService {}
 
 class _MockUsbReceiptService extends Mock implements UsbReceiptService {}
+
+class _MockWifiReceiptService extends Mock implements WifiReceiptService {}
 
 class _FakeAuthRepository implements AuthRepository {
   const _FakeAuthRepository(this.session);
@@ -143,7 +147,7 @@ class _TestSalesInvoicesController extends SalesInvoicesController {
   }
 
   @override
-  Future<void> loadSalesInvoices() async {
+  Future<void> loadSalesInvoices({bool resetSearch = true}) async {
     loadSalesInvoicesCalls += 1;
   }
 
@@ -246,6 +250,7 @@ class _TestPrintActionCoordinator extends PrintActionCoordinator {
         printService: _MockSalesInvoicePdfService(),
         thermalReceiptService: _MockThermalReceiptService(),
         usbReceiptService: _MockUsbReceiptService(),
+        wifiReceiptService: _MockWifiReceiptService(),
         salesInvoicesController: salesController,
       );
 
@@ -382,7 +387,11 @@ void main() {
             (Ref ref) => _FakeFrappeRealtimeService(),
           ),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
       ),
     );
 
@@ -560,7 +569,7 @@ void main() {
       await tester.tap(find.text('Payment'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Process To Payment'), findsOneWidget);
+      expect(find.text('Proceed to Payment'), findsOneWidget);
       expect(find.text('Sales Invoice'), findsOneWidget);
     });
   });

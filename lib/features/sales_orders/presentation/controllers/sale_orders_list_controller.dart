@@ -23,7 +23,11 @@ class SaleOrdersListController extends StateNotifier<SaleOrdersState> {
   Timer? _searchDebounce;
   int _nextOffset = 0;
 
-  Future<void> loadSaleOrders() async {
+  Future<void> loadSaleOrders({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     _nextOffset = 0;
     state = state.copyWith(
       status: SaleOrdersStatus.loading,
@@ -100,7 +104,7 @@ class SaleOrdersListController extends StateNotifier<SaleOrdersState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadSaleOrders());
+      unawaited(loadSaleOrders(resetSearch: false));
     });
   }
 

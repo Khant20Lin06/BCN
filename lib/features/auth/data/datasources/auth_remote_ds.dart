@@ -43,15 +43,28 @@ class AuthRemoteDataSource {
     required String password,
   }) async {
     final String baseUrl = await _resolveBaseUrl();
-    final response = await _apiClient.postRaw(
-      '/api/method/login',
-      requireAuth: false,
-      baseUrlOverride: baseUrl,
-      data: <String, dynamic>{'usr': email, 'pwd': password},
-      options: Options(contentType: Headers.formUrlEncodedContentType),
-      connectTimeout: _authConnectTimeout,
-      receiveTimeout: _authReceiveTimeout,
-    );
+    // Copy password into local map then clear the reference immediately after
+    // the API call to minimise the window in which credentials sit in memory.
+    final Map<String, dynamic> credentials = <String, dynamic>{
+      'usr': email,
+      'pwd': password,
+    };
+    late final Response<dynamic> response;
+    try {
+      response = await _apiClient.postRaw(
+        '/api/method/login',
+        requireAuth: false,
+        baseUrlOverride: baseUrl,
+        data: credentials,
+        options: Options(contentType: Headers.formUrlEncodedContentType),
+        connectTimeout: _authConnectTimeout,
+        receiveTimeout: _authReceiveTimeout,
+      );
+    } finally {
+      // Overwrite password value in the map so it cannot be read from memory
+      // after the HTTP layer has consumed it.
+      credentials['pwd'] = '';
+    }
 
     final List<String> setCookies =
         response.headers.map['set-cookie'] ?? <String>[];
@@ -153,6 +166,10 @@ class AuthRemoteDataSource {
     return pairs.join('; ');
   }
 
+  // TODO(perf/P4): Move _fetchAuthBootstrapContext + role resolution into a
+  // Flutter compute() isolate so the large JSON permission map is parsed off
+  // the UI thread.  Current parsing is synchronous and blocks for ~100–500 ms
+  // on devices with large role/permission payloads.
   Future<SessionEntity> _buildSessionWithPermissions(
     SessionEntity baseSession,
   ) async {

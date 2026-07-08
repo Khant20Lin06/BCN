@@ -29,7 +29,11 @@ class TerritoriesController extends StateNotifier<TerritoriesState> {
   final TerritoryRemoteDataSource _remoteDataSource;
   Timer? _searchDebounce;
 
-  Future<void> loadTerritories() async {
+  Future<void> loadTerritories({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     state = state.copyWith(
       status: TerritoriesStatus.loading,
       errorMessage: null,
@@ -58,7 +62,7 @@ class TerritoriesController extends StateNotifier<TerritoriesState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadTerritories());
+      unawaited(loadTerritories(resetSearch: false));
     });
   }
 
@@ -81,7 +85,7 @@ class TerritoriesController extends StateNotifier<TerritoriesState> {
         parentTerritory: parentTerritory,
         isGroup: isGroup,
       );
-      await loadTerritories();
+      await loadTerritories(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -101,7 +105,7 @@ class TerritoriesController extends StateNotifier<TerritoriesState> {
         parentTerritory: parentTerritory,
         isGroup: isGroup,
       );
-      await loadTerritories();
+      await loadTerritories(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -111,7 +115,7 @@ class TerritoriesController extends StateNotifier<TerritoriesState> {
   Future<Failure?> deleteTerritory(String id) async {
     try {
       await _remoteDataSource.deleteTerritory(id);
-      await loadTerritories();
+      await loadTerritories(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);

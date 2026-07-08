@@ -35,12 +35,19 @@ class EscPosTextReceiptService {
 
   final EscPosLineImageRenderer? _lineImageRenderer;
 
+  double _myanmarFontScale = 1.0;
+  double _latinFontScale = 1.0;
+
   Future<List<int>> buildReceiptBytes({
     required AppReceiptDocument receipt,
     required ThermalPrinterPaperSize paperSize,
     EscPosReceiptLayout layout = EscPosReceiptLayout.standard,
     bool useImageFallback = true,
+    double myanmarFontScale = 1.0,
+    double latinFontScale = 1.0,
   }) async {
+    _myanmarFontScale = myanmarFontScale;
+    _latinFontScale = latinFontScale;
     final CapabilityProfile profile = await (_cachedCapabilityProfile ??=
         CapabilityProfile.load());
     final Generator generator = Generator(
@@ -715,8 +722,8 @@ class EscPosTextReceiptService {
           style: fp.TextStyle(
             color: const ui.Color(0xFF000000),
             fontSize: containsMyanmar
-                ? fontSize * profile.myanmarScale
-                : fontSize * profile.latinScale,
+                ? fontSize * profile.myanmarScale * _myanmarFontScale
+                : fontSize * profile.latinScale * _latinFontScale,
             height: containsMyanmar ? 1.26 : 1.12,
             fontFamily: containsMyanmar ? 'NotoSansMyanmar' : null,
             fontWeight: cell.bold || bold
@@ -1023,8 +1030,8 @@ class EscPosTextReceiptService {
         ? 560
         : 380;
     final double effectiveFontSize = containsMyanmar
-        ? imageStyle.fontSize * 1.42
-        : imageStyle.fontSize;
+        ? imageStyle.fontSize * 1.42 * _myanmarFontScale
+        : imageStyle.fontSize * _latinFontScale;
     final double effectiveLineHeight = containsMyanmar ? 1.3 : 1.18;
 
     final fp.TextPainter textPainter = fp.TextPainter(
@@ -1299,6 +1306,9 @@ class EscPosTextReceiptService {
   }
 
   bool _requiresImageFallback(String text) {
+    if (_latinFontScale != 1.0 && _hasText(text)) {
+      return true;
+    }
     for (final int rune in text.runes) {
       if (rune > 0x7f) {
         return true;

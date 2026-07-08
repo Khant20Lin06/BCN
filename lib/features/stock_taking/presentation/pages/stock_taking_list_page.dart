@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/permissions/app_permission_resolver.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/presentation/pages/item_scan_page.dart';
@@ -23,8 +23,6 @@ class StockTakingListPage extends ConsumerStatefulWidget {
 }
 
 class _StockTakingListPageState extends ConsumerState<StockTakingListPage> {
-  static final NumberFormat _numberFormat = NumberFormat('#,##0.##');
-
   late final TextEditingController _searchController;
 
   @override
@@ -225,8 +223,6 @@ class _StockTakingListPageState extends ConsumerState<StockTakingListPage> {
                     children: <Widget>[
                       _StockTakingListRow(
                         stockTaking: stockTaking,
-                        stockBalanceText: _formatNumber(stockTaking.stockBalance),
-                        groundQtyText: _formatNumber(stockTaking.groundQty),
                         statusLabel: _statusLabel(context, stockTaking),
                         canRead: canRead,
                         canWrite: canWrite,
@@ -260,13 +256,6 @@ class _StockTakingListPageState extends ConsumerState<StockTakingListPage> {
         ],
       ),
     );
-  }
-
-  String _formatNumber(double? value) {
-    if (value == null) {
-      return '-';
-    }
-    return _numberFormat.format(value);
   }
 
   String _statusLabel(BuildContext context, StockTakingEntity entity) {
@@ -407,23 +396,11 @@ class _StockTakingTableHeader extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Expanded(flex: 3, child: Text(l10n.itemCodeLabel, style: headerStyle)),
-          Expanded(flex: 3, child: Text(l10n.warehouseLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.idLabel, style: headerStyle)),
+          Expanded(flex: 3, child: Text(l10n.statusLabel, style: headerStyle)),
           Expanded(
-            flex: 2,
-            child: Text(
-              l10n.groundQtyLabel,
-              textAlign: TextAlign.right,
-              style: headerStyle,
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Text(
-              l10n.stockBalanceLabel,
-              textAlign: TextAlign.right,
-              style: headerStyle,
-            ),
+            flex: 3,
+            child: Text(l10n.transactionDateLabel, style: headerStyle),
           ),
           const SizedBox(width: 32),
         ],
@@ -435,8 +412,6 @@ class _StockTakingTableHeader extends StatelessWidget {
 class _StockTakingListRow extends StatelessWidget {
   const _StockTakingListRow({
     required this.stockTaking,
-    required this.stockBalanceText,
-    required this.groundQtyText,
     required this.statusLabel,
     required this.canRead,
     required this.canWrite,
@@ -446,8 +421,6 @@ class _StockTakingListRow extends StatelessWidget {
   });
 
   final StockTakingEntity stockTaking;
-  final String stockBalanceText;
-  final String groundQtyText;
   final String statusLabel;
   final bool canRead;
   final bool canWrite;
@@ -462,85 +435,44 @@ class _StockTakingListRow extends StatelessWidget {
       fontWeight: FontWeight.w800,
       height: 1.1,
     );
-    final TextStyle subtitleStyle = theme.textTheme.labelSmall!.copyWith(
-      fontWeight: FontWeight.w700,
-      color: theme.colorScheme.onSurfaceVariant,
-      letterSpacing: 0.2,
-    );
     final TextStyle valueStyle = theme.textTheme.labelMedium!.copyWith(
       fontWeight: FontWeight.w700,
       color: theme.colorScheme.onSurface,
     );
+
+    final String dateText = stockTaking.transactionDate != null
+        ? AppDateFormat.formatDisplayDate(stockTaking.transactionDate!)
+        : '-';
 
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             Expanded(
               flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    stockTaking.itemCode.trim().isEmpty
-                        ? '-'
-                        : stockTaking.itemCode.trim(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: titleStyle,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    statusLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: subtitleStyle,
-                  ),
-                ],
+              child: Text(
+                stockTaking.id.trim().isEmpty ? '-' : stockTaking.id.trim(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: titleStyle,
               ),
             ),
             Expanded(
               flex: 3,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      stockTaking.warehouse.trim().isEmpty
-                          ? '-'
-                          : stockTaking.warehouse.trim(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: valueStyle,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      stockTaking.id,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: subtitleStyle,
-                    ),
-                  ],
-                ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _StockTakingStatusChip(status: statusLabel),
               ),
             ),
             Expanded(
-              flex: 2,
+              flex: 3,
               child: Text(
-                groundQtyText,
-                textAlign: TextAlign.right,
-                style: valueStyle,
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(
-                stockBalanceText,
-                textAlign: TextAlign.right,
+                dateText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: valueStyle,
               ),
             ),
@@ -607,4 +539,60 @@ class _StockTakingActionButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StockTakingStatusChip extends StatelessWidget {
+  const _StockTakingStatusChip({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final _StatusTone tone = _resolveStatusTone(status);
+    final String label = status.trim().isEmpty ? l10n.draftLabel : status.trim();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: tone.foreground,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  _StatusTone _resolveStatusTone(String status) {
+    final String normalized = status.trim().toLowerCase();
+    if (normalized.contains('submit')) {
+      return const _StatusTone(
+        background: Color(0xFFDFF6E8),
+        foreground: Color(0xFF136C3E),
+      );
+    }
+    if (normalized.contains('cancel')) {
+      return const _StatusTone(
+        background: Color(0xFFFBE4E2),
+        foreground: Color(0xFFB03A2E),
+      );
+    }
+    return const _StatusTone(
+      background: Color(0xFFFFF0D9),
+      foreground: Color(0xFF9A5A00),
+    );
+  }
+}
+
+class _StatusTone {
+  const _StatusTone({required this.background, required this.foreground});
+
+  final Color background;
+  final Color foreground;
 }

@@ -5964,6 +5964,30 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
   late final $PopCartLinesTable popCartLines = $PopCartLinesTable(this);
   late final $PosCatalogCacheEntriesTable posCatalogCacheEntries =
       $PosCatalogCacheEntriesTable(this);
+  late final Index idxCachedItemsCode = Index(
+    'idx_cached_items_code',
+    'CREATE INDEX idx_cached_items_code ON cached_items (item_code)',
+  );
+  late final Index idxCachedItemsGroup = Index(
+    'idx_cached_items_group',
+    'CREATE INDEX idx_cached_items_group ON cached_items (item_group)',
+  );
+  late final Index idxCachedItemsDisabled = Index(
+    'idx_cached_items_disabled',
+    'CREATE INDEX idx_cached_items_disabled ON cached_items (disabled)',
+  );
+  late final Index idxPosCartsUser = Index(
+    'idx_pos_carts_user',
+    'CREATE INDEX idx_pos_carts_user ON pos_carts (user_id)',
+  );
+  late final Index idxCatalogCacheKey = Index(
+    'idx_catalog_cache_key',
+    'CREATE INDEX idx_catalog_cache_key ON pos_catalog_cache_entries (cache_key)',
+  );
+  late final Index idxCatalogCacheKeySort = Index(
+    'idx_catalog_cache_key_sort',
+    'CREATE INDEX idx_catalog_cache_key_sort ON pos_catalog_cache_entries (cache_key, sort_order)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5975,6 +5999,12 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
     popCarts,
     popCartLines,
     posCatalogCacheEntries,
+    idxCachedItemsCode,
+    idxCachedItemsGroup,
+    idxCachedItemsDisabled,
+    idxPosCartsUser,
+    idxCatalogCacheKey,
+    idxCatalogCacheKeySort,
   ];
 }
 

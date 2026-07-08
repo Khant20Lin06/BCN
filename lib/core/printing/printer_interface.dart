@@ -1,6 +1,7 @@
 enum PrinterInterface {
   bluetooth,
-  usb;
+  usb,
+  wifi;
 
   String get label {
     switch (this) {
@@ -8,6 +9,8 @@ enum PrinterInterface {
         return 'Bluetooth';
       case PrinterInterface.usb:
         return 'USB';
+      case PrinterInterface.wifi:
+        return 'Wi-Fi';
     }
   }
 
@@ -15,6 +18,9 @@ enum PrinterInterface {
     final String normalized = (value is String ? value : '').trim().toLowerCase();
     if (normalized == PrinterInterface.usb.name) {
       return PrinterInterface.usb;
+    }
+    if (normalized == PrinterInterface.wifi.name) {
+      return PrinterInterface.wifi;
     }
     return PrinterInterface.bluetooth;
   }

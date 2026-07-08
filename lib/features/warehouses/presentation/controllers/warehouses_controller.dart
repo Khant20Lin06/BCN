@@ -41,7 +41,11 @@ class WarehousesController extends StateNotifier<WarehousesState> {
   final FrappeApiClient _apiClient;
   Timer? _searchDebounce;
 
-  Future<void> loadWarehouses() async {
+  Future<void> loadWarehouses({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     state = state.copyWith(
       status: WarehousesStatus.loading,
       errorMessage: null,
@@ -93,7 +97,7 @@ class WarehousesController extends StateNotifier<WarehousesState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadWarehouses());
+      unawaited(loadWarehouses(resetSearch: false));
     });
   }
 
@@ -139,7 +143,7 @@ class WarehousesController extends StateNotifier<WarehousesState> {
         if (normalizedParent.isNotEmpty) 'parent_warehouse': normalizedParent,
       };
       await _apiClient.post(ApiConstants.warehousePath, data: payload);
-      await loadWarehouses();
+      await loadWarehouses(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -165,7 +169,7 @@ class WarehousesController extends StateNotifier<WarehousesState> {
         '${ApiConstants.warehousePath}/${Uri.encodeComponent(id)}',
         data: payload,
       );
-      await loadWarehouses();
+      await loadWarehouses(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -177,7 +181,7 @@ class WarehousesController extends StateNotifier<WarehousesState> {
       await _apiClient.delete(
         '${ApiConstants.warehousePath}/${Uri.encodeComponent(id)}',
       );
-      await loadWarehouses();
+      await loadWarehouses(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);

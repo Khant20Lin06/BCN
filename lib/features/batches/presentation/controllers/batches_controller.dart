@@ -42,7 +42,11 @@ class BatchesController extends StateNotifier<BatchesState> {
   final FrappeApiClient _apiClient;
   Timer? _searchDebounce;
 
-  Future<void> loadBatches() async {
+  Future<void> loadBatches({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     state = state.copyWith(status: BatchesStatus.loading, errorMessage: null);
 
     try {
@@ -78,7 +82,7 @@ class BatchesController extends StateNotifier<BatchesState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadBatches());
+      unawaited(loadBatches(resetSearch: false));
     });
   }
 
@@ -278,7 +282,7 @@ class BatchesController extends StateNotifier<BatchesState> {
           if (expiryDate.trim().isNotEmpty) 'expiry_date': expiryDate.trim(),
         },
       );
-      await loadBatches();
+      await loadBatches(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -304,7 +308,7 @@ class BatchesController extends StateNotifier<BatchesState> {
               : normalizedExpiryDate,
         },
       );
-      await loadBatches();
+      await loadBatches(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -316,7 +320,7 @@ class BatchesController extends StateNotifier<BatchesState> {
       await _apiClient.delete(
         '${ApiConstants.batchPath}/${Uri.encodeComponent(id)}',
       );
-      await loadBatches();
+      await loadBatches(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);

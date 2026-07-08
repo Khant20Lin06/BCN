@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,6 +22,16 @@ void main() {
           ),
         ),
       );
+
+      expect(find.byTooltip('Clear'), findsNothing);
+
+      final TestGesture mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.byType(TextField)));
+      await tester.pumpAndSettle();
 
       expect(find.byTooltip('Clear'), findsOneWidget);
 

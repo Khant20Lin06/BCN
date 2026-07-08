@@ -500,6 +500,12 @@ abstract class AppLocalizations {
   /// **'Ground Qty'**
   String get groundQtyLabel;
 
+  /// No description provided for @groundUomLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ground UOM'**
+  String get groundUomLabel;
+
   /// No description provided for @transactionDateLabel.
   ///
   /// In en, this message translates to:
@@ -1225,6 +1231,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No options available.'**
   String get noOptionsAvailableLabel;
+
+  /// No description provided for @optionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Options'**
+  String get optionsLabel;
+
+  /// No description provided for @nValuesSelectedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String nValuesSelectedLabel(int count);
+
+  /// No description provided for @selectAllLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get selectAllLabel;
+
+  /// No description provided for @selectValueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Value'**
+  String get selectValueLabel;
+
+  /// No description provided for @sellingPriceListLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Selling Price List'**
+  String get sellingPriceListLabel;
+
+  /// No description provided for @buyingPriceListLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Buying Price List'**
+  String get buyingPriceListLabel;
+
+  /// No description provided for @showItemsWithStockBalanceOnlyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Items with Stock Balance Only'**
+  String get showItemsWithStockBalanceOnlyLabel;
+
+  /// No description provided for @includeExpiredBatchesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Expired Batches'**
+  String get includeExpiredBatchesLabel;
+
+  /// No description provided for @showItemNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Item Name'**
+  String get showItemNameLabel;
 
   /// No description provided for @requiredFilterLabel.
   ///
@@ -3447,6 +3507,42 @@ abstract class AppLocalizations {
   /// **'Delete {documentId}?'**
   String deleteStockTakingConfirmationMessage(String documentId);
 
+  /// No description provided for @stockTakingSubmitActionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Ground Stock'**
+  String get stockTakingSubmitActionLabel;
+
+  /// No description provided for @stockTakingCancelActionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Ground Stock'**
+  String get stockTakingCancelActionLabel;
+
+  /// No description provided for @stockTakingSubmitConfirmationMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit {documentId}?'**
+  String stockTakingSubmitConfirmationMessage(String documentId);
+
+  /// No description provided for @stockTakingCancelConfirmationMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel {documentId}?'**
+  String stockTakingCancelConfirmationMessage(String documentId);
+
+  /// No description provided for @stockTakingSubmittedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Ground stock submitted.'**
+  String get stockTakingSubmittedMessage;
+
+  /// No description provided for @stockTakingCancelledMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Ground stock cancelled.'**
+  String get stockTakingCancelledMessage;
+
   /// No description provided for @submittedLabel.
   ///
   /// In en, this message translates to:
@@ -4863,6 +4959,18 @@ abstract class AppLocalizations {
   /// **'Use Myanmar Font'**
   String get useMyanmarFontLabel;
 
+  /// No description provided for @myanmarFontSizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Myanmar Font Size'**
+  String get myanmarFontSizeLabel;
+
+  /// No description provided for @latinFontSizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'English Font Size'**
+  String get latinFontSizeLabel;
+
   /// No description provided for @chooseBluetoothPrinterFirstMessage.
   ///
   /// In en, this message translates to:
@@ -4976,6 +5084,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick or change the connected USB printer and paper size.'**
   String get chooseUsbPrinterDescription;
+
+  /// No description provided for @chooseWifiPrinterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi Printer'**
+  String get chooseWifiPrinterTitle;
+
+  /// No description provided for @wifiPrinterPickerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the printer IP address and port to connect over the local network.'**
+  String get wifiPrinterPickerDescription;
+
+  /// No description provided for @salesInvoicePrintWifiReceiptSavedPrinterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Print Wi-Fi Receipt (Saved Printer)'**
+  String get salesInvoicePrintWifiReceiptSavedPrinterLabel;
+
+  /// No description provided for @salesInvoicePrintWifiReceiptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Print Wi-Fi Receipt'**
+  String get salesInvoicePrintWifiReceiptLabel;
+
+  /// No description provided for @salesInvoicePrintWifiReceiptDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the saved Wi-Fi printer, then choose a server print format for the receipt.'**
+  String get salesInvoicePrintWifiReceiptDescription;
+
+  /// No description provided for @chooseWifiPrinterDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick or change the Wi-Fi printer IP address and paper size.'**
+  String get chooseWifiPrinterDescription;
+
+  /// No description provided for @chooseWifiPrinterFirstMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a Wi-Fi printer first.'**
+  String get chooseWifiPrinterFirstMessage;
+
+  /// No description provided for @printerNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer name (optional)'**
+  String get printerNameLabel;
+
+  /// No description provided for @printerNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Counter Printer'**
+  String get printerNameHint;
+
+  /// No description provided for @ipAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'IP Address'**
+  String get ipAddressLabel;
+
+  /// No description provided for @ipAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 192.168.1.100'**
+  String get ipAddressHint;
+
+  /// No description provided for @ipAddressRequiredMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'IP address is required.'**
+  String get ipAddressRequiredMessage;
+
+  /// No description provided for @ipAddressInvalidMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid IPv4 address (e.g. 192.168.1.100).'**
+  String get ipAddressInvalidMessage;
+
+  /// No description provided for @ipAddressNotPrivateMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Only local network addresses are allowed (e.g. 192.168.x.x, 10.x.x.x, 172.16–31.x.x).'**
+  String get ipAddressNotPrivateMessage;
+
+  /// No description provided for @portLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get portLabel;
+
+  /// No description provided for @wifiPrinterPortHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Default ESC/POS port is 9100.'**
+  String get wifiPrinterPortHelper;
+
+  /// No description provided for @portInvalidMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid port between 1 and 65535.'**
+  String get portInvalidMessage;
+
+  /// No description provided for @testConnectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Connection'**
+  String get testConnectionLabel;
+
+  /// No description provided for @testingConnectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing...'**
+  String get testingConnectionLabel;
+
+  /// No description provided for @savePrinterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Printer'**
+  String get savePrinterLabel;
 
   /// No description provided for @serverDefaultPrintFormatLabel.
   ///

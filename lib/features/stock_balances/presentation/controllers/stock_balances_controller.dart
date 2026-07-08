@@ -48,7 +48,11 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
       '/api/method/frappe.desk.search.search_link';
   int _nextOffset = 0;
 
-  Future<void> loadStockBalances() async {
+  Future<void> loadStockBalances({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     _nextOffset = 0;
     state = state.copyWith(
       status: StockBalancesStatus.loading,
@@ -89,7 +93,7 @@ class StockBalancesController extends StateNotifier<StockBalancesState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadStockBalances());
+      unawaited(loadStockBalances(resetSearch: false));
     });
   }
 

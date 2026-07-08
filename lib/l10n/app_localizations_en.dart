@@ -210,6 +210,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get groundQtyLabel => 'Ground Qty';
 
   @override
+  String get groundUomLabel => 'Ground UOM';
+
+  @override
   String get transactionDateLabel => 'Transaction Date';
 
   @override
@@ -603,6 +606,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noOptionsAvailableLabel => 'No options available.';
+
+  @override
+  String get optionsLabel => 'Options';
+
+  @override
+  String nValuesSelectedLabel(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get selectAllLabel => 'Select All';
+
+  @override
+  String get selectValueLabel => 'Select Value';
+
+  @override
+  String get sellingPriceListLabel => 'Selling Price List';
+
+  @override
+  String get buyingPriceListLabel => 'Buying Price List';
+
+  @override
+  String get showItemsWithStockBalanceOnlyLabel =>
+      'Show Items with Stock Balance Only';
+
+  @override
+  String get includeExpiredBatchesLabel => 'Include Expired Batches';
+
+  @override
+  String get showItemNameLabel => 'Show Item Name';
 
   @override
   String get requiredFilterLabel => 'required filter';
@@ -1932,6 +1965,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get stockTakingSubmitActionLabel => 'Submit Ground Stock';
+
+  @override
+  String get stockTakingCancelActionLabel => 'Cancel Ground Stock';
+
+  @override
+  String stockTakingSubmitConfirmationMessage(String documentId) {
+    return 'Submit $documentId?';
+  }
+
+  @override
+  String stockTakingCancelConfirmationMessage(String documentId) {
+    return 'Cancel $documentId?';
+  }
+
+  @override
+  String get stockTakingSubmittedMessage => 'Ground stock submitted.';
+
+  @override
+  String get stockTakingCancelledMessage => 'Ground stock cancelled.';
+
+  @override
   String get submittedLabel => 'Submitted';
 
   @override
@@ -2728,6 +2783,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get useMyanmarFontLabel => 'Use Myanmar Font';
 
   @override
+  String get myanmarFontSizeLabel => 'Myanmar Font Size';
+
+  @override
+  String get latinFontSizeLabel => 'English Font Size';
+
+  @override
   String get chooseBluetoothPrinterFirstMessage =>
       'Choose a Bluetooth printer first.';
 
@@ -2791,6 +2852,72 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chooseUsbPrinterDescription =>
       'Pick or change the connected USB printer and paper size.';
+
+  @override
+  String get chooseWifiPrinterTitle => 'Wi-Fi Printer';
+
+  @override
+  String get wifiPrinterPickerDescription =>
+      'Enter the printer IP address and port to connect over the local network.';
+
+  @override
+  String get salesInvoicePrintWifiReceiptSavedPrinterLabel =>
+      'Print Wi-Fi Receipt (Saved Printer)';
+
+  @override
+  String get salesInvoicePrintWifiReceiptLabel => 'Print Wi-Fi Receipt';
+
+  @override
+  String get salesInvoicePrintWifiReceiptDescription =>
+      'Use the saved Wi-Fi printer, then choose a server print format for the receipt.';
+
+  @override
+  String get chooseWifiPrinterDescription =>
+      'Pick or change the Wi-Fi printer IP address and paper size.';
+
+  @override
+  String get chooseWifiPrinterFirstMessage => 'Choose a Wi-Fi printer first.';
+
+  @override
+  String get printerNameLabel => 'Printer name (optional)';
+
+  @override
+  String get printerNameHint => 'e.g. Counter Printer';
+
+  @override
+  String get ipAddressLabel => 'IP Address';
+
+  @override
+  String get ipAddressHint => 'e.g. 192.168.1.100';
+
+  @override
+  String get ipAddressRequiredMessage => 'IP address is required.';
+
+  @override
+  String get ipAddressInvalidMessage =>
+      'Enter a valid IPv4 address (e.g. 192.168.1.100).';
+
+  @override
+  String get ipAddressNotPrivateMessage =>
+      'Only local network addresses are allowed (e.g. 192.168.x.x, 10.x.x.x, 172.16–31.x.x).';
+
+  @override
+  String get portLabel => 'Port';
+
+  @override
+  String get wifiPrinterPortHelper => 'Default ESC/POS port is 9100.';
+
+  @override
+  String get portInvalidMessage => 'Enter a valid port between 1 and 65535.';
+
+  @override
+  String get testConnectionLabel => 'Test Connection';
+
+  @override
+  String get testingConnectionLabel => 'Testing...';
+
+  @override
+  String get savePrinterLabel => 'Save Printer';
 
   @override
   String get serverDefaultPrintFormatLabel => 'Server default print format';

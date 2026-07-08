@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -133,7 +134,7 @@ class _TestSalesInvoicesListController extends SalesInvoicesController {
   int loadCalls = 0;
 
   @override
-  Future<void> loadSalesInvoices() async {
+  Future<void> loadSalesInvoices({bool resetSearch = true}) async {
     loadCalls += 1;
     state = SalesInvoicesState(
       status: SalesInvoicesStatus.success,
@@ -264,7 +265,11 @@ void main() {
             (Ref ref) => _FakeFrappeRealtimeService(),
           ),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
       ),
     );
 
@@ -323,7 +328,9 @@ void main() {
             (Ref ref) => _FakeFrappeRealtimeService(),
           ),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Stack(
               children: <Widget>[
@@ -392,7 +399,9 @@ void main() {
             (Ref ref) => _FakeFrappeRealtimeService(),
           ),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Stack(
               children: <Widget>[

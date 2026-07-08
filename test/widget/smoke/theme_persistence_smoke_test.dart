@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,7 +46,9 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: firstContainer,
-        child: const MaterialApp(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Stack(
               children: <Widget>[
@@ -58,7 +61,7 @@ void main() {
       ),
     );
 
-    await _pumpUntilVisible(tester, find.text('Theme Studio'));
+    await _pumpUntilVisible(tester, find.text('Theme'));
 
     await firstContainer
         .read(themeCustomizationControllerProvider.notifier)
@@ -84,7 +87,9 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: secondContainer,
-        child: const MaterialApp(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Stack(
               children: <Widget>[
@@ -97,7 +102,7 @@ void main() {
       ),
     );
 
-    await _pumpUntilVisible(tester, find.text('Theme Studio'));
+    await _pumpUntilVisible(tester, find.text('Theme'));
     await tester.pumpAndSettle();
 
     expect(

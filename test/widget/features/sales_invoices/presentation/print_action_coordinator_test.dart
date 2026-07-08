@@ -1,6 +1,8 @@
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -15,6 +17,8 @@ import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dar
 import 'package:frappe_mobile_item_app/core/printing/usb_printer_config.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_printer_device.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
+import 'package:frappe_mobile_item_app/core/printing/wifi_printer_config.dart';
+import 'package:frappe_mobile_item_app/core/printing/wifi_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/widgets/thermal_printer_picker_sheet.dart';
 import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/domain/entities/sales_invoice_entity.dart';
@@ -31,6 +35,8 @@ class _MockThermalReceiptService extends Mock
     implements ThermalReceiptService {}
 
 class _MockUsbReceiptService extends Mock implements UsbReceiptService {}
+
+class _MockWifiReceiptService extends Mock implements WifiReceiptService {}
 
 class _MockSalesInvoicesController extends Mock
     implements SalesInvoicesController {}
@@ -52,6 +58,7 @@ void main() {
   late _MockEscPosTextReceiptService escPosTextReceiptService;
   late _MockThermalReceiptService thermalReceiptService;
   late _MockUsbReceiptService usbReceiptService;
+  late _MockWifiReceiptService wifiReceiptService;
   late _MockSalesInvoicesController salesInvoicesController;
   late _MockSecureStorageService storageService;
 
@@ -70,22 +77,36 @@ void main() {
     escPosTextReceiptService = _MockEscPosTextReceiptService();
     thermalReceiptService = _MockThermalReceiptService();
     usbReceiptService = _MockUsbReceiptService();
+    wifiReceiptService = _MockWifiReceiptService();
     salesInvoicesController = _MockSalesInvoicesController();
     storageService = _MockSecureStorageService();
     when(
+      () => wifiReceiptService.getSavedPrinter(),
+    ).thenAnswer((_) async => null);
+    when(
       () => storageService.getPreferredEscPosImageFallbackEnabled(),
     ).thenAnswer((_) async => true);
+    when(
+      () => storageService.getMyanmarFontScale(),
+    ).thenAnswer((_) async => 1.0);
+    when(
+      () => storageService.getLatinFontScale(),
+    ).thenAnswer((_) async => 1.0);
   });
 
   Future<BuildContext> pumpHost(WidgetTester tester) async {
     late BuildContext context;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (BuildContext innerContext) {
-            context = innerContext;
-            return const Scaffold(body: SizedBox.expand());
-          },
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (BuildContext innerContext) {
+              context = innerContext;
+              return const Scaffold(body: SizedBox.expand());
+            },
+          ),
         ),
       ),
     );
@@ -162,12 +183,14 @@ void main() {
           printService: printService,
           thermalReceiptService: thermalReceiptService,
           usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
           salesInvoicesController: salesInvoicesController,
           selectPrintOption:
               (
                 BuildContext _, {
                 required bool hasSavedThermalPrinter,
                 required bool hasSavedUsbPrinter,
+                bool hasSavedWifiPrinter = false,
               }) async {
                 capturedHasSavedThermalPrinter = hasSavedThermalPrinter;
                 capturedHasSavedUsbPrinter = hasSavedUsbPrinter;
@@ -260,12 +283,14 @@ void main() {
           printService: printService,
           thermalReceiptService: thermalReceiptService,
           usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
           salesInvoicesController: salesInvoicesController,
           selectPrintOption:
               (
                 BuildContext _, {
                 required bool hasSavedThermalPrinter,
                 required bool hasSavedUsbPrinter,
+                bool hasSavedWifiPrinter = false,
               }) async => SalesInvoicePrintOption.thermalReceipt,
           selectThermalPrinter:
               (
@@ -370,6 +395,7 @@ void main() {
           escPosTextReceiptService: escPosTextReceiptService,
           thermalReceiptService: thermalReceiptService,
           usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
           salesInvoicesController: salesInvoicesController,
           loadRetailPrintFooter: () async => 'Thank you\nVisit again',
           selectPrintOption:
@@ -377,6 +403,7 @@ void main() {
                 BuildContext _, {
                 required bool hasSavedThermalPrinter,
                 required bool hasSavedUsbPrinter,
+                bool hasSavedWifiPrinter = false,
               }) async => SalesInvoicePrintOption.thermalReceipt,
           selectServerPrintFormat:
               (
@@ -448,12 +475,14 @@ void main() {
         printService: printService,
         thermalReceiptService: thermalReceiptService,
         usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
         salesInvoicesController: salesInvoicesController,
         selectPrintOption:
             (
               BuildContext _, {
               required bool hasSavedThermalPrinter,
               required bool hasSavedUsbPrinter,
+                bool hasSavedWifiPrinter = false,
             }) async => SalesInvoicePrintOption.chooseThermalPrinter,
         selectThermalPrinter:
             (
@@ -554,12 +583,14 @@ void main() {
           printService: printService,
           thermalReceiptService: thermalReceiptService,
           usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
           salesInvoicesController: salesInvoicesController,
           selectPrintOption:
               (
                 BuildContext _, {
                 required bool hasSavedThermalPrinter,
                 required bool hasSavedUsbPrinter,
+                bool hasSavedWifiPrinter = false,
               }) async => SalesInvoicePrintOption.usbReceipt,
           selectUsbPrinter:
               (
@@ -644,12 +675,14 @@ void main() {
           printService: printService,
           thermalReceiptService: thermalReceiptService,
           usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
           salesInvoicesController: salesInvoicesController,
           selectPrintOption:
               (
                 BuildContext _, {
                 required bool hasSavedThermalPrinter,
                 required bool hasSavedUsbPrinter,
+                bool hasSavedWifiPrinter = false,
               }) async => SalesInvoicePrintOption.sharePdf,
           selectServerPrintFormat:
               (
@@ -744,6 +777,7 @@ void main() {
           printService: printService,
           thermalReceiptService: thermalReceiptService,
           usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
           salesInvoicesController: salesInvoicesController,
           storageService: storageService,
         );
@@ -817,6 +851,7 @@ void main() {
           escPosTextReceiptService: escPosTextReceiptService,
           thermalReceiptService: thermalReceiptService,
           usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
           salesInvoicesController: salesInvoicesController,
           storageService: storageService,
         );
@@ -896,6 +931,7 @@ void main() {
           printService: printService,
           thermalReceiptService: thermalReceiptService,
           usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
           salesInvoicesController: salesInvoicesController,
           storageService: storageService,
         );
@@ -958,6 +994,7 @@ void main() {
           escPosTextReceiptService: escPosTextReceiptService,
           thermalReceiptService: thermalReceiptService,
           usbReceiptService: usbReceiptService,
+          wifiReceiptService: wifiReceiptService,
           salesInvoicesController: salesInvoicesController,
           storageService: storageService,
         );

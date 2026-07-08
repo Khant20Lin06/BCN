@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
 import 'package:frappe_mobile_item_app/app/app.dart';
+import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
 import 'package:frappe_mobile_item_app/core/error/failure.dart';
 import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
 import 'package:frappe_mobile_item_app/core/permissions/app_permission_resolver.dart';
@@ -16,6 +17,7 @@ import 'package:frappe_mobile_item_app/core/permissions/permission_flags.dart';
 import 'package:frappe_mobile_item_app/core/printing/sales_invoice_pdf_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
+import 'package:frappe_mobile_item_app/core/printing/wifi_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/realtime/frappe_realtime_service.dart';
 import 'package:frappe_mobile_item_app/core/storage/local_database.dart';
 import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
@@ -621,6 +623,7 @@ class _TestPrintActionCoordinator extends PrintActionCoordinator {
         printService: _ThrowingPrintService(),
         thermalReceiptService: _ThrowingThermalReceiptService(),
         usbReceiptService: _ThrowingUsbReceiptService(),
+        wifiReceiptService: _ThrowingWifiReceiptService(),
         salesInvoicesController: salesController,
       );
 
@@ -643,6 +646,8 @@ class _ThrowingThermalReceiptService extends Mock
     implements ThermalReceiptService {}
 
 class _ThrowingUsbReceiptService extends Mock implements UsbReceiptService {}
+
+class _ThrowingWifiReceiptService extends Mock implements WifiReceiptService {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -854,26 +859,26 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
     await tester.pump();
 
-    await _pumpUntilVisible(tester, find.text('POS'));
+    await _pumpUntilVisible(tester, find.text('Sales'));
 
-    GoRouter.of(tester.element(find.text('POS').first)).push('/pos/cart');
+    GoRouter.of(tester.element(find.text('Sales').first)).push('/pos/cart');
     await tester.pumpAndSettle();
     await _pumpUntilVisible(tester, find.text('Cart'));
 
     _invokeButton(tester, _findButtonByLabel('Check Out'));
-    await tester.pumpAndSettle();
-    await _pumpUntilVisible(tester, find.text('Process To Payment'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await _pumpUntilVisible(tester, find.text('Proceed to Payment'));
 
     _invokeButton(tester, _findButtonByLabel('Confirm Payment'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await _pumpUntilVisible(tester, find.text('Do you want to print it now?'));
     _invokeButton(tester, _findButtonByLabel('Yes'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(printCoordinator.showByIdCalls, 1);
     expect(printCoordinator.lastInvoiceId, 'ACC-SINV-2026-0900');
-    await _pumpUntilVisible(tester, find.text('POS'));
+    await _pumpUntilVisible(tester, find.text('Sales'));
   });
 
   testWidgets('POS shows live refresh banner and applies refreshed catalog items', (
@@ -1154,7 +1159,7 @@ void main() {
       customersController: customersController,
     );
 
-    GoRouter.of(tester.element(find.text('POS').first)).push('/pos/cart');
+    GoRouter.of(tester.element(find.text('Sales').first)).push('/pos/cart');
     await tester.pumpAndSettle();
 
     await _pumpUntilVisible(tester, find.text('Cart'));
@@ -1216,7 +1221,11 @@ void main() {
             (Ref ref) => salesInvoicesController,
           ),
         ],
-        child: const MaterialApp(home: _PosRevisitHarness()),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const _PosRevisitHarness(),
+        ),
       ),
     );
 
@@ -1251,7 +1260,7 @@ void main() {
 
     final Finder posTabLabel = find.descendant(
       of: find.byType(BottomNavigationBar),
-      matching: find.text('POS'),
+      matching: find.text('Sales'),
     );
     expect(posTabLabel, findsOneWidget);
 
@@ -1422,13 +1431,13 @@ void main() {
       customersController: customersController,
     );
 
-    GoRouter.of(tester.element(find.text('POS').first)).push('/pos/cart');
-    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.text('Sales').first)).push('/pos/cart');
+    await tester.pump(const Duration(milliseconds: 500));
     await _pumpUntilVisible(tester, find.text('Cart'));
 
     _invokeButton(tester, _findButtonByLabel('Check Out'));
-    await tester.pumpAndSettle();
-    await _pumpUntilVisible(tester, find.text('Process To Payment'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await _pumpUntilVisible(tester, find.text('Proceed to Payment'));
 
     expect(find.text('walkin@example.com'), findsOneWidget);
     expect(find.text('09123456789'), findsOneWidget);
@@ -1460,13 +1469,13 @@ void main() {
       customersController: customersController,
     );
 
-    GoRouter.of(tester.element(find.text('POS').first)).push('/pos/cart');
-    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.text('Sales').first)).push('/pos/cart');
+    await tester.pump(const Duration(milliseconds: 500));
     await _pumpUntilVisible(tester, find.text('Cart'));
 
     _invokeButton(tester, _findButtonByLabel('Check Out'));
-    await tester.pumpAndSettle();
-    await _pumpUntilVisible(tester, find.text('Process To Payment'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await _pumpUntilVisible(tester, find.text('Proceed to Payment'));
 
     expect(find.text('walkin@example.com'), findsNothing);
     expect(find.text('09123456789'), findsNothing);
@@ -1531,7 +1540,7 @@ Future<void> _pumpAuthedPosApp(
     ProviderScope(overrides: overrides, child: const FrappeMobileApp()),
   );
   await tester.pump();
-  await _pumpUntilVisible(tester, find.text('POS'));
+  await _pumpUntilVisible(tester, find.text('Sales'));
 }
 
 Finder _findTextFormFieldByHint(String hintText) {

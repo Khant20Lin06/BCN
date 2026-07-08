@@ -7,6 +7,6 @@ const AppReportDefinition bcnSalesAnalysisByQtyReportDefinition =
       title: 'BCN Sales Analysis by Qty',
       description:
           'Review item-wise sales quantities for a date range and company.',
-      dataMode: AppReportDataMode.salesSummaryByItemList,
+      dataMode: AppReportDataMode.salesAnalysisByQtyList,
       searchHintText: 'Search in BCN Sales Analysis by Qty',
     );

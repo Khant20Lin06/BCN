@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:frappe_mobile_item_app/core/printing/sales_invoice_pdf_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
+import 'package:frappe_mobile_item_app/core/printing/wifi_receipt_service.dart';
 import 'package:frappe_mobile_item_app/features/pos/presentation/utils/pos_checkout_success.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/print_action_coordinator.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
@@ -17,6 +19,8 @@ class _MockThermalReceiptService extends Mock implements ThermalReceiptService {
 
 class _MockUsbReceiptService extends Mock implements UsbReceiptService {}
 
+class _MockWifiReceiptService extends Mock implements WifiReceiptService {}
+
 class _MockSalesInvoicesController extends Mock implements SalesInvoicesController {}
 
 class _TestPrintActionCoordinator extends PrintActionCoordinator {
@@ -25,6 +29,7 @@ class _TestPrintActionCoordinator extends PrintActionCoordinator {
         printService: _MockPrintService(),
         thermalReceiptService: _MockThermalReceiptService(),
         usbReceiptService: _MockUsbReceiptService(),
+        wifiReceiptService: _MockWifiReceiptService(),
         salesInvoicesController: _MockSalesInvoicesController(),
       );
 
@@ -98,7 +103,11 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(MaterialApp.router(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      routerConfig: router,
+    ));
     await tester.tap(find.text('Open Success'));
     await tester.pumpAndSettle();
 

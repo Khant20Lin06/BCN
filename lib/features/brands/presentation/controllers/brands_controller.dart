@@ -26,7 +26,11 @@ class BrandsController extends StateNotifier<BrandsState> {
   final BrandRemoteDataSource _remoteDataSource;
   Timer? _searchDebounce;
 
-  Future<void> loadBrands() async {
+  Future<void> loadBrands({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     state = state.copyWith(status: BrandsStatus.loading, errorMessage: null);
 
     try {
@@ -51,7 +55,7 @@ class BrandsController extends StateNotifier<BrandsState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadBrands());
+      unawaited(loadBrands(resetSearch: false));
     });
   }
 
@@ -68,7 +72,7 @@ class BrandsController extends StateNotifier<BrandsState> {
         brandName: brandName,
         description: description,
       );
-      await loadBrands();
+      await loadBrands(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -86,7 +90,7 @@ class BrandsController extends StateNotifier<BrandsState> {
         brandName: brandName,
         description: description,
       );
-      await loadBrands();
+      await loadBrands(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -96,7 +100,7 @@ class BrandsController extends StateNotifier<BrandsState> {
   Future<Failure?> deleteBrand(String id) async {
     try {
       await _remoteDataSource.deleteBrand(id);
-      await loadBrands();
+      await loadBrands(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);

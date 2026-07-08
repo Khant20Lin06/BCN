@@ -12,9 +12,12 @@ import '../../../../core/printing/thermal_receipt_service.dart';
 import '../../../../core/printing/usb_printer_config.dart';
 import '../../../../core/printing/usb_printer_device.dart';
 import '../../../../core/printing/usb_receipt_service.dart';
+import '../../../../core/printing/wifi_printer_config.dart';
+import '../../../../core/printing/wifi_receipt_service.dart';
 import '../../../../core/printing/widgets/server_print_format_picker_sheet.dart';
 import '../../../../core/printing/widgets/thermal_printer_picker_sheet.dart';
 import '../../../../core/printing/widgets/usb_printer_picker_sheet.dart';
+import '../../../../core/printing/widgets/wifi_printer_picker_sheet.dart';
 import '../../../../core/settings/system_settings_remote_ds.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/widgets/hover_clear_suffix.dart';
@@ -34,11 +37,16 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   PrinterInterface _selectedInterface = PrinterInterface.bluetooth;
   ThermalPrinterConfig? _thermalPrinter;
   UsbPrinterConfig? _usbPrinter;
+  WifiPrinterConfig? _wifiPrinter;
   ThermalPrinterPaperSize _thermalPaperSize = ThermalPrinterPaperSize.mm58;
   ThermalPrinterPaperSize _usbPaperSize = ThermalPrinterPaperSize.mm58;
+  ThermalPrinterPaperSize _wifiPaperSize = ThermalPrinterPaperSize.mm80;
   String? _thermalFormat;
   String? _usbFormat;
+  String? _wifiFormat;
   bool _useEscPosImageFallback = true;
+  double _myanmarFontScale = 1.0;
+  double _latinFontScale = 1.0;
   bool _showStandaloneReceiptForm = false;
   final TextEditingController _receiptFooterController =
       TextEditingController();
@@ -77,17 +85,26 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
           ref.read(salesInvoicesApiClientProvider),
         );
 
+    final WifiReceiptService wifiService = ref.read(wifiReceiptServiceProvider);
+
     final PrinterInterface? savedInterface = await storage
         .getPreferredPrinterInterface();
     final ThermalPrinterConfig? savedThermalPrinter = await thermalService
         .getSavedPrinter();
     final UsbPrinterConfig? savedUsbPrinter = await usbService
         .getSavedPrinter();
+    final WifiPrinterConfig? savedWifiPrinter = await wifiService
+        .getSavedPrinter();
     final String? savedThermalFormat = await thermalService
         .getPreferredPrintFormat();
     final String? savedUsbFormat = await usbService.getPreferredPrintFormat();
+    final String? savedWifiFormat = await wifiService.getPreferredPrintFormat();
     final bool savedEscPosImageFallback =
         await storage.getPreferredEscPosImageFallbackEnabled() ?? true;
+    final double savedMyanmarFontScale =
+        await storage.getMyanmarFontScale() ?? 1.0;
+    final double savedLatinFontScale =
+        await storage.getLatinFontScale() ?? 1.0;
     final bool savedShowStandaloneReceiptForm =
         await storage.getShowStandaloneReceiptForm() ?? false;
     final String? savedReceiptFooter = await systemSettings
@@ -104,39 +121,61 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     setState(() {
       _selectedInterface =
           savedInterface ??
-          (savedUsbPrinter != null
+          (savedWifiPrinter != null
+              ? PrinterInterface.wifi
+              : savedUsbPrinter != null
               ? PrinterInterface.usb
               : PrinterInterface.bluetooth);
       _thermalPrinter = savedThermalPrinter;
       _usbPrinter = savedUsbPrinter;
+      _wifiPrinter = savedWifiPrinter;
       _thermalPaperSize =
           savedThermalPrinter?.paperSize ?? ThermalPrinterPaperSize.mm58;
       _usbPaperSize =
           savedUsbPrinter?.paperSize ?? ThermalPrinterPaperSize.mm58;
+      _wifiPaperSize =
+          savedWifiPrinter?.paperSize ?? ThermalPrinterPaperSize.mm80;
       _thermalFormat = savedThermalFormat;
       _usbFormat = savedUsbFormat;
+      _wifiFormat = savedWifiFormat;
       _useEscPosImageFallback = savedEscPosImageFallback;
+      _myanmarFontScale = savedMyanmarFontScale;
+      _latinFontScale = savedLatinFontScale;
       _showStandaloneReceiptForm = savedShowStandaloneReceiptForm;
       _printFormats = formats;
       _isLoading = false;
     });
 
-    _triggerPermissionPreflight(
-      initialLoad: true,
-      savedUsbPrinter: savedUsbPrinter,
+    _requestAllPrinterPermissionsOnEntry(savedUsbPrinter: savedUsbPrinter);
+  }
+
+  /// Called once on page entry: requests Bluetooth + USB permissions
+  /// immediately (parallel) regardless of which interface is currently selected,
+  /// so the OS dialogs appear as soon as the user opens the setup page.
+  void _requestAllPrinterPermissionsOnEntry({UsbPrinterConfig? savedUsbPrinter}) {
+    if (_didRunInitialPermissionPreflight) {
+      return;
+    }
+    _didRunInitialPermissionPreflight = true;
+
+    // 1. Bluetooth — triggers bluetoothConnect + bluetoothScan OS dialog.
+    unawaited(
+      ref.read(thermalReceiptServiceProvider).ensureBluetoothReady(
+        forDiscovery: true,
+      ),
+    );
+
+    // 2. USB — discoverUsbPrinters() calls flutter_thermal_printer getPrinters()
+    //    which is what actually surfaces the USB device-access OS dialog.
+    //    We discard the result; the only goal here is the permission prompt.
+    unawaited(
+      ref.read(usbReceiptServiceProvider).discoverUsbPrinters(),
     );
   }
 
   void _triggerPermissionPreflight({
-    bool initialLoad = false,
     UsbPrinterConfig? savedUsbPrinter,
   }) {
-    if (initialLoad && _didRunInitialPermissionPreflight) {
-      return;
-    }
-    if (initialLoad) {
-      _didRunInitialPermissionPreflight = true;
-    }
     unawaited(_runPermissionPreflight(savedUsbPrinter: savedUsbPrinter));
   }
 
@@ -147,11 +186,18 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       return;
     }
 
+    // Always request Bluetooth permissions when Bluetooth is selected.
     if (_selectedInterface == PrinterInterface.bluetooth) {
       final ThermalReceiptService thermalService = ref.read(
         thermalReceiptServiceProvider,
       );
       await thermalService.ensureBluetoothReady(forDiscovery: true);
+      return;
+    }
+
+    // Wi-Fi needs no special OS permission — TCP sockets use the normal
+    // INTERNET permission which is declared in the manifest at build time.
+    if (_selectedInterface == PrinterInterface.wifi) {
       return;
     }
 
@@ -167,11 +213,15 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   ThermalPrinterPaperSize get _selectedPaperSize =>
       _selectedInterface == PrinterInterface.bluetooth
       ? _thermalPaperSize
+      : _selectedInterface == PrinterInterface.wifi
+      ? _wifiPaperSize
       : _usbPaperSize;
 
   String? get _selectedFormatValue =>
       _selectedInterface == PrinterInterface.bluetooth
       ? _thermalFormat
+      : _selectedInterface == PrinterInterface.wifi
+      ? _wifiFormat
       : _usbFormat;
 
   String _selectedFormatLabel(AppLocalizations l10n) {
@@ -189,18 +239,12 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
 
   String _selectedPrinterLabel(AppLocalizations l10n) {
     if (_selectedInterface == PrinterInterface.bluetooth) {
-      final ThermalPrinterConfig? printer = _thermalPrinter;
-      if (printer == null) {
-        return l10n.noBluetoothPrinterSelectedMessage;
-      }
-      return printer.displayName;
+      return _thermalPrinter?.displayName ?? l10n.noBluetoothPrinterSelectedMessage;
     }
-
-    final UsbPrinterConfig? printer = _usbPrinter;
-    if (printer == null) {
-      return l10n.noUsbPrinterSelectedMessage;
+    if (_selectedInterface == PrinterInterface.wifi) {
+      return _wifiPrinter?.displayName ?? l10n.chooseWifiPrinterFirstMessage;
     }
-    return printer.displayName;
+    return _usbPrinter?.displayName ?? l10n.noUsbPrinterSelectedMessage;
   }
 
   String _printerInterfaceLabel(
@@ -210,6 +254,7 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     return switch (value) {
       PrinterInterface.bluetooth => l10n.bluetoothLabel,
       PrinterInterface.usb => l10n.usbLabel,
+      PrinterInterface.wifi => 'Wi-Fi',
     };
   }
 
@@ -217,23 +262,34 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     setState(() {
       if (_selectedInterface == PrinterInterface.bluetooth) {
         _thermalPaperSize = paperSize;
-        final ThermalPrinterConfig? printer = _thermalPrinter;
-        if (printer != null) {
+        final ThermalPrinterConfig? p = _thermalPrinter;
+        if (p != null) {
           _thermalPrinter = ThermalPrinterConfig(
-            name: printer.name,
-            macAddress: printer.macAddress,
+            name: p.name,
+            macAddress: p.macAddress,
+            paperSize: paperSize,
+          );
+        }
+      } else if (_selectedInterface == PrinterInterface.wifi) {
+        _wifiPaperSize = paperSize;
+        final WifiPrinterConfig? p = _wifiPrinter;
+        if (p != null) {
+          _wifiPrinter = WifiPrinterConfig(
+            name: p.name,
+            ipAddress: p.ipAddress,
+            port: p.port,
             paperSize: paperSize,
           );
         }
       } else {
         _usbPaperSize = paperSize;
-        final UsbPrinterConfig? printer = _usbPrinter;
-        if (printer != null) {
+        final UsbPrinterConfig? p = _usbPrinter;
+        if (p != null) {
           _usbPrinter = UsbPrinterConfig(
-            name: printer.name,
-            vendorId: printer.vendorId,
-            productId: printer.productId,
-            address: printer.address,
+            name: p.name,
+            vendorId: p.vendorId,
+            productId: p.productId,
+            address: p.address,
             paperSize: paperSize,
           );
         }
@@ -341,9 +397,27 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   Future<void> _choosePrinter() async {
     if (_selectedInterface == PrinterInterface.bluetooth) {
       await _chooseBluetoothPrinter();
+    } else if (_selectedInterface == PrinterInterface.wifi) {
+      await _chooseWifiPrinter();
+    } else {
+      await _chooseUsbPrinter();
+    }
+  }
+
+  Future<void> _chooseWifiPrinter() async {
+    final WifiPrinterConfig? selected = await showWifiPrinterPickerSheet(
+      context,
+      savedPrinter: _wifiPrinter,
+      initialPaperSize: _wifiPaperSize,
+      wifiReceiptService: ref.read(wifiReceiptServiceProvider),
+    );
+    if (!mounted || selected == null) {
       return;
     }
-    await _chooseUsbPrinter();
+    setState(() {
+      _wifiPrinter = selected;
+      _wifiPaperSize = selected.paperSize;
+    });
   }
 
   Future<void> _chooseBluetoothPrinter() async {
@@ -430,6 +504,8 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
     setState(() {
       if (_selectedInterface == PrinterInterface.bluetooth) {
         _thermalFormat = selectedFormat.serverValue;
+      } else if (_selectedInterface == PrinterInterface.wifi) {
+        _wifiFormat = selectedFormat.serverValue;
       } else {
         _usbFormat = selectedFormat.serverValue;
       }
@@ -450,6 +526,9 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
         thermalReceiptServiceProvider,
       );
       final UsbReceiptService usbService = ref.read(usbReceiptServiceProvider);
+      final WifiReceiptService wifiService = ref.read(
+        wifiReceiptServiceProvider,
+      );
       final SystemSettingsRemoteDataSource systemSettings =
           SystemSettingsRemoteDataSource(
             ref.read(salesInvoicesApiClientProvider),
@@ -465,10 +544,17 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       }
       await usbService.savePreferredPrintFormat(_usbFormat);
 
+      if (_wifiPrinter != null) {
+        await wifiService.savePreferredPrinter(_wifiPrinter!);
+      }
+      await wifiService.savePreferredPrintFormat(_wifiFormat);
+
       await storage.savePreferredPrinterInterface(_selectedInterface);
       await storage.savePreferredEscPosImageFallbackEnabled(
         _useEscPosImageFallback,
       );
+      await storage.saveMyanmarFontScale(_myanmarFontScale);
+      await storage.saveLatinFontScale(_latinFontScale);
       await storage.saveShowStandaloneReceiptForm(_showStandaloneReceiptForm);
       await systemSettings.saveRetailPrintFooter(_receiptFooterController.text);
       ref.invalidate(standaloneReceiptVisibilityProvider);
@@ -642,9 +728,15 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                             icon: Icon(
                               _selectedInterface == PrinterInterface.bluetooth
                                   ? Icons.bluetooth_searching_rounded
+                                  : _selectedInterface == PrinterInterface.wifi
+                                  ? Icons.wifi_find_rounded
                                   : Icons.usb_rounded,
                             ),
-                            label: Text(l10n.searchLabel),
+                            label: Text(
+                              _selectedInterface == PrinterInterface.wifi
+                                  ? l10n.chooseWifiPrinterTitle
+                                  : l10n.searchLabel,
+                            ),
                           ),
                         ),
                       ],
@@ -670,6 +762,50 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                       });
                     },
                     title: Text(l10n.useMyanmarFontLabel),
+                  ),
+                ),
+                if (_useEscPosImageFallback) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Card(
+                    child: ListTile(
+                      title: Text(l10n.myanmarFontSizeLabel),
+                      trailing: Text(
+                        '${_myanmarFontScale.toStringAsFixed(1)}×',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Slider(
+                        value: _myanmarFontScale,
+                        min: 0.8,
+                        max: 1.6,
+                        divisions: 8,
+                        label: '${_myanmarFontScale.toStringAsFixed(1)}×',
+                        onChanged: (double v) =>
+                            setState(() => _myanmarFontScale = v),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    title: Text(l10n.latinFontSizeLabel),
+                    trailing: Text(
+                      '${_latinFontScale.toStringAsFixed(1)}×',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Slider(
+                      value: _latinFontScale,
+                      min: 0.8,
+                      max: 1.6,
+                      divisions: 8,
+                      label: '${_latinFontScale.toStringAsFixed(1)}×',
+                      onChanged: (double v) =>
+                          setState(() => _latinFontScale = v),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

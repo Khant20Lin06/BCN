@@ -184,6 +184,11 @@ class FrappeRealtimeService {
           'Cookie': session.cookieHeader,
         });
 
+    // TODO(security/P4): Add TLS certificate pinning for the Socket.IO
+    // connection.  The socket_io_client package delegates to the platform HTTP
+    // stack, so pinning requires a custom HttpClient with a SecurityContext
+    // loaded from bundled certificates.  Until pinning is implemented the
+    // connection relies solely on the OS certificate store.
     final io.Socket socket = io.io(namespaceUrl, optionBuilder.build());
     _socket = socket;
 

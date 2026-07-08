@@ -167,11 +167,17 @@ class StandaloneReceiptPrintService {
     final receipt = _mapper.map(input);
     final bool useImageFallback =
         await _storageService.getPreferredEscPosImageFallbackEnabled() ?? true;
+    final double myanmarFontScale =
+        await _storageService.getMyanmarFontScale() ?? 1.0;
+    final double latinFontScale =
+        await _storageService.getLatinFontScale() ?? 1.0;
     return _escPosTextReceiptService.buildReceiptBytes(
       receipt: receipt,
       paperSize: paperSize,
       layout: EscPosReceiptLayout.standaloneForm,
       useImageFallback: useImageFallback,
+      myanmarFontScale: myanmarFontScale,
+      latinFontScale: latinFontScale,
     );
   }
 }

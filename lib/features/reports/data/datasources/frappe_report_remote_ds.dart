@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -46,6 +46,10 @@ class FrappeReportRemoteDataSource {
   static const String _searchLinkPath =
       '/api/method/frappe.desk.search.search_link';
 
+  // Caches are keyed by "{username}::{reportName}::..." so that switching
+  // users on the same device never leaks one user's data to another.
+  // Each map is capped at _kMaxCacheEntries to prevent unbounded growth.
+  static const int _kMaxCacheEntries = 60;
   static final Map<String, _CachedReportMetadataValue> _metadataCache =
       <String, _CachedReportMetadataValue>{};
   static final Map<String, _CachedReportResultValue> _reportCache =
@@ -57,6 +61,8 @@ class FrappeReportRemoteDataSource {
     'BCN Sales Analysis by Qty',
     'BCN Sales Summary by Item',
     'BCN Sales Summary V2',
+    'BCN Stock Balance with Prices',
+    'BCN Sales Total by Customer with Invoice',
   };
 
   final FrappeApiClient _apiClient;
@@ -76,14 +82,25 @@ class FrappeReportRemoteDataSource {
           overrideFilters: overrideFilters,
         );
       case AppReportDataMode.salesSummaryByItemList:
+      case AppReportDataMode.salesAnalysisByQtyList:
         return _fetchBcnSalesSummaryByItemReport(
           definition,
           forceRefresh: forceRefresh,
           overrideFilters: overrideFilters,
         );
-      case AppReportDataMode.paymentLedgerList:
       case AppReportDataMode.stockBalanceWithPricesList:
+        return _fetchStockBalanceWithPricesReport(
+          definition,
+          forceRefresh: forceRefresh,
+          overrideFilters: overrideFilters,
+        );
       case AppReportDataMode.salesTotalByCustomerWithInvoiceList:
+        return _fetchSalesTotalByCustomerReport(
+          definition,
+          forceRefresh: forceRefresh,
+          overrideFilters: overrideFilters,
+        );
+      case AppReportDataMode.paymentLedgerList:
         break;
     }
 
@@ -114,7 +131,7 @@ class FrappeReportRemoteDataSource {
     );
     _ensureRequiredFiltersResolved(definition, metadata, resolvedFilters);
 
-    final String cacheKey = _buildCacheKey(
+    final String cacheKey = await _buildCacheKeyAsync(
       definition.reportName,
       resolvedFilters,
     );
@@ -134,6 +151,7 @@ class FrappeReportRemoteDataSource {
       filters: resolvedFilters,
     );
     _reportCache[cacheKey] = _CachedReportResultValue(result);
+    _evictIfNeeded(_reportCache);
     return result;
   }
 
@@ -145,9 +163,13 @@ class FrappeReportRemoteDataSource {
         return _buildAvailableBatchFilterSeed(definition.reportName);
       case AppReportDataMode.salesSummaryByItemList:
         return _buildBcnSalesSummaryByItemFilterSeed(definition.reportName);
-      case AppReportDataMode.paymentLedgerList:
+      case AppReportDataMode.salesAnalysisByQtyList:
+        return _buildSalesAnalysisByQtyFilterSeed(definition.reportName);
       case AppReportDataMode.stockBalanceWithPricesList:
+        return _buildStockBalanceWithPricesFilterSeed(definition.reportName);
       case AppReportDataMode.salesTotalByCustomerWithInvoiceList:
+        return _buildSalesTotalByCustomerFilterSeed(definition.reportName);
+      case AppReportDataMode.paymentLedgerList:
         break;
     }
 
@@ -240,24 +262,92 @@ class FrappeReportRemoteDataSource {
     String reportName,
   ) async {
     final bool isSalesSummaryV2 = reportName.trim() == 'BCN Sales Summary V2';
-    final _ReportRuntimeDefaults defaults = await _fetchRuntimeDefaults(
-      reportName: reportName,
-    );
-    final List<String> companyOptions = await _fetchCompanyOptions(
-      reportName: reportName,
-    );
-    final List<String> warehouseOptions = await _fetchWarehouseOptions(
-      reportName: reportName,
-    );
-    final List<String> itemGroupOptions = await _fetchItemGroupOptions(
-      reportName: reportName,
-    );
+    final results = await Future.wait(<Future<dynamic>>[
+      _fetchRuntimeDefaults(reportName: reportName),
+      _fetchCompanyOptions(reportName: reportName),
+      _fetchItemGroupOptions(reportName: reportName),
+      _fetchItemOptions(reportName: reportName),
+      if (isSalesSummaryV2) _fetchBrandOptions(reportName: reportName),
+      if (isSalesSummaryV2) _fetchCustomerGroupOptions(reportName: reportName),
+      if (isSalesSummaryV2) _fetchCustomerOptions(reportName: reportName),
+    ]);
+    final _ReportRuntimeDefaults defaults =
+        results[0] as _ReportRuntimeDefaults;
+    final List<String> companyOptions = results[1] as List<String>;
+    final List<String> itemGroupOptions = results[2] as List<String>;
+    final List<String> itemCodeOptions = results[3] as List<String>;
+    final List<String> brandOptions = isSalesSummaryV2
+        ? results[4] as List<String>
+        : const <String>[];
+    final List<String> customerGroupOptions = isSalesSummaryV2
+        ? results[5] as List<String>
+        : const <String>[];
+    final List<String> customerOptions = isSalesSummaryV2
+        ? results[6] as List<String>
+        : const <String>[];
     final Set<String> mergedCompanies = <String>{
       ...companyOptions.where((String value) => value.trim().isNotEmpty),
       if ((defaults.company ?? '').trim().isNotEmpty) defaults.company!.trim(),
     };
+    final DateTime today = DateTime.now();
+    return FrappeReportFilterSeed(
+      companyOptions: mergedCompanies.toList(growable: false),
+      itemGroupOptions: itemGroupOptions,
+      itemCodeOptions: isSalesSummaryV2 ? const <String>[] : itemCodeOptions,
+      filterFieldOptions: isSalesSummaryV2
+          ? const <String>[
+              'Item Code',
+              'Item Group',
+              'Brand',
+              'Customer',
+              'Customer Group',
+            ]
+          : const <String>[],
+      filterValueOptionsByField: isSalesSummaryV2
+          ? <String, List<String>>{
+              'Item Code': itemCodeOptions,
+              'Item Group': itemGroupOptions,
+              'Brand': brandOptions,
+              'Customer': customerOptions,
+              'Customer Group': customerGroupOptions,
+            }
+          : const <String, List<String>>{},
+      defaultCompany: (defaults.company ?? '').trim().isNotEmpty
+          ? defaults.company!.trim()
+          : null,
+      defaultFilterField: isSalesSummaryV2 ? 'Item Code' : null,
+      defaultFromDate: today,
+      defaultToDate: today,
+      showCompany: true,
+      showItemGroup: !isSalesSummaryV2,
+      showItemCode: !isSalesSummaryV2,
+      showOptions: true,
+      showFieldValueSelector: isSalesSummaryV2,
+      showFromDate: true,
+      showToDate: true,
+    );
+  }
+
+  Future<FrappeReportFilterSeed> _buildSalesAnalysisByQtyFilterSeed(
+    String reportName,
+  ) async {
+    final List<dynamic> results = await Future.wait(<Future<dynamic>>[
+      _fetchRuntimeDefaults(reportName: reportName),
+      _fetchCompanyOptions(reportName: reportName),
+      _fetchWarehouseOptions(reportName: reportName),
+      _fetchItemGroupOptions(reportName: reportName),
+    ]);
+    final _ReportRuntimeDefaults defaults =
+        results[0] as _ReportRuntimeDefaults;
+    final List<String> companyOptions = results[1] as List<String>;
+    final List<String> warehouseOptions = results[2] as List<String>;
+    final List<String> itemGroupOptions = results[3] as List<String>;
+    final Set<String> mergedCompanies = <String>{
+      ...companyOptions.where((String v) => v.trim().isNotEmpty),
+      if ((defaults.company ?? '').trim().isNotEmpty) defaults.company!.trim(),
+    };
     final Set<String> mergedWarehouses = <String>{
-      ...warehouseOptions.where((String value) => value.trim().isNotEmpty),
+      ...warehouseOptions.where((String v) => v.trim().isNotEmpty),
       if ((defaults.warehouse ?? '').trim().isNotEmpty)
         defaults.warehouse!.trim(),
     };
@@ -269,18 +359,236 @@ class FrappeReportRemoteDataSource {
       defaultCompany: (defaults.company ?? '').trim().isNotEmpty
           ? defaults.company!.trim()
           : null,
-      defaultWarehouse:
-          !isSalesSummaryV2 && (defaults.warehouse ?? '').trim().isNotEmpty
-          ? defaults.warehouse!.trim()
-          : null,
       defaultFromDate: today,
       defaultToDate: today,
       showCompany: true,
-      showWarehouse: !isSalesSummaryV2,
+      showWarehouse: true,
+      warehouseMultiSelect: true,
       showItemGroup: true,
       showFromDate: true,
       showToDate: true,
     );
+  }
+
+  Future<FrappeReportFilterSeed> _buildSalesTotalByCustomerFilterSeed(
+    String reportName,
+  ) async {
+    final List<dynamic> results = await Future.wait(<Future<dynamic>>[
+      _fetchRuntimeDefaults(reportName: reportName),
+      _fetchCompanyOptions(reportName: reportName),
+      _fetchCustomerGroupOptions(reportName: reportName),
+      _fetchCustomerOptions(reportName: reportName),
+    ]);
+    final _ReportRuntimeDefaults defaults =
+        results[0] as _ReportRuntimeDefaults;
+    final List<String> companyOptions = results[1] as List<String>;
+    final List<String> customerGroupOptions = results[2] as List<String>;
+    final List<String> customerOptions = results[3] as List<String>;
+    final Set<String> mergedCompanies = <String>{
+      ...companyOptions.where((String v) => v.trim().isNotEmpty),
+      if ((defaults.company ?? '').trim().isNotEmpty) defaults.company!.trim(),
+    };
+    final DateTime today = DateTime.now();
+    final DateTime fromDate = DateTime(today.year, today.month - 1, today.day);
+    return FrappeReportFilterSeed(
+      companyOptions: mergedCompanies.toList(growable: false),
+      customerGroupOptions: customerGroupOptions,
+      customerOptions: customerOptions,
+      defaultCompany: (defaults.company ?? '').trim().isNotEmpty
+          ? defaults.company!.trim()
+          : null,
+      defaultFromDate: fromDate,
+      defaultToDate: today,
+      showCompany: true,
+      showCustomerGroup: true,
+      showCustomer: true,
+      showFromDate: true,
+      showToDate: true,
+    );
+  }
+
+  Future<FrappeReportResult> _fetchSalesTotalByCustomerReport(
+    AppReportDefinition definition, {
+    bool forceRefresh = false,
+    Map<String, dynamic>? overrideFilters,
+  }) async {
+    final FrappeReportMetadata metadata = await _fetchReportMetadata(
+      definition.reportName,
+    );
+    final _ReportRuntimeDefaults defaults = await _fetchRuntimeDefaults(
+      reportName: definition.reportName,
+    );
+    final List<String> companies = await _fetchCompanyOptions(
+      reportName: definition.reportName,
+    );
+    final DateTime now = DateTime.now();
+    final String today = _formatDate(now);
+    final String oneMonthAgo = _formatDate(
+      DateTime(now.year, now.month - 1, now.day),
+    );
+    final Map<String, dynamic> baseFilters = <String, dynamic>{
+      'company': _firstNonEmpty(<String?>[
+        overrideFilters?['company']?.toString(),
+        defaults.company,
+        companies.isNotEmpty ? companies.first : null,
+      ]),
+      'from_date': _firstNonEmpty(<String?>[
+        overrideFilters?['from_date']?.toString(),
+        oneMonthAgo,
+      ]),
+      'to_date': _firstNonEmpty(<String?>[
+        overrideFilters?['to_date']?.toString(),
+        today,
+      ]),
+      if (_hasFilterValue(overrideFilters?['customer_group']))
+        'customer_group': overrideFilters!['customer_group'],
+      if (_hasFilterValue(overrideFilters?['customer']))
+        'customer': overrideFilters!['customer'],
+    };
+    final Map<String, dynamic> filters = await _resolveHiddenFilters(
+      definition,
+      metadata,
+      overrideFilters: baseFilters,
+    );
+    _ensureRequiredFiltersResolved(definition, metadata, filters);
+
+    await _traceReportEvent(
+      definition.reportName,
+      stage: 'dedicated_sales_total_by_customer_filters',
+      extra: <String, dynamic>{'filters': filters},
+    );
+
+    final String cacheKey = await _buildCacheKeyAsync(definition.reportName, filters);
+    final _CachedReportResultValue? cached = _reportCache[cacheKey];
+    if (!forceRefresh && cached != null && !cached.isExpired(_reportCacheTtl)) {
+      return cached.result;
+    }
+
+    final FrappeReportResult result = await _runReport(
+      definition.reportName,
+      metadata: metadata,
+      filters: filters,
+    );
+    _reportCache[cacheKey] = _CachedReportResultValue(result);
+    _evictIfNeeded(_reportCache);
+    return result;
+  }
+
+  Future<FrappeReportFilterSeed> _buildStockBalanceWithPricesFilterSeed(
+    String reportName,
+  ) async {
+    final List<dynamic> results = await Future.wait(<Future<dynamic>>[
+      _fetchRuntimeDefaults(reportName: reportName),
+      _fetchCompanyOptions(reportName: reportName),
+      _fetchWarehouseOptions(reportName: reportName),
+      _fetchItemGroupOptions(reportName: reportName),
+      _fetchItemOptions(reportName: reportName),
+      _fetchPriceListOptions(reportName: reportName, selling: true),
+      _fetchPriceListOptions(reportName: reportName, selling: false),
+    ]);
+    final _ReportRuntimeDefaults defaults =
+        results[0] as _ReportRuntimeDefaults;
+    final List<String> companyOptions = results[1] as List<String>;
+    final List<String> warehouseOptions = results[2] as List<String>;
+    final List<String> itemGroupOptions = results[3] as List<String>;
+    final List<String> itemCodeOptions = results[4] as List<String>;
+    final List<String> sellingPriceListOptions = results[5] as List<String>;
+    final List<String> buyingPriceListOptions = results[6] as List<String>;
+    final Set<String> mergedCompanies = <String>{
+      ...companyOptions.where((String v) => v.trim().isNotEmpty),
+      if ((defaults.company ?? '').trim().isNotEmpty) defaults.company!.trim(),
+    };
+    final Set<String> mergedWarehouses = <String>{
+      ...warehouseOptions.where((String v) => v.trim().isNotEmpty),
+      if ((defaults.warehouse ?? '').trim().isNotEmpty)
+        defaults.warehouse!.trim(),
+    };
+    return FrappeReportFilterSeed(
+      companyOptions: mergedCompanies.toList(growable: false),
+      warehouseOptions: mergedWarehouses.toList(growable: false),
+      itemGroupOptions: itemGroupOptions,
+      itemCodeOptions: itemCodeOptions,
+      sellingPriceListOptions: sellingPriceListOptions,
+      buyingPriceListOptions: buyingPriceListOptions,
+      defaultCompany: (defaults.company ?? '').trim().isNotEmpty
+          ? defaults.company!.trim()
+          : null,
+      showCompany: true,
+      showWarehouse: true,
+      warehouseMultiSelect: true,
+      showItemGroup: true,
+      showItemCode: true,
+      showSellingPriceList: true,
+      showBuyingPriceList: true,
+      showShowItemsWithStockBalanceOnly: true,
+    );
+  }
+
+  Future<FrappeReportResult> _fetchStockBalanceWithPricesReport(
+    AppReportDefinition definition, {
+    bool forceRefresh = false,
+    Map<String, dynamic>? overrideFilters,
+  }) async {
+    final FrappeReportMetadata metadata = await _fetchReportMetadata(
+      definition.reportName,
+    );
+    final _ReportRuntimeDefaults defaults = await _fetchRuntimeDefaults(
+      reportName: definition.reportName,
+    );
+    final List<String> companies = await _fetchCompanyOptions(
+      reportName: definition.reportName,
+    );
+    final Map<String, dynamic> baseFilters = <String, dynamic>{
+      'company': _firstNonEmpty(<String?>[
+        overrideFilters?['company']?.toString(),
+        defaults.company,
+        companies.isNotEmpty ? companies.first : null,
+      ]),
+      if (_hasFilterValue(overrideFilters?['warehouse']))
+        'warehouse': overrideFilters!['warehouse'],
+      if (_hasFilterValue(overrideFilters?['item_group']))
+        'item_group': overrideFilters!['item_group'],
+      if (_hasFilterValue(overrideFilters?['item_code']))
+        'item_code': overrideFilters!['item_code'],
+      if (_hasFilterValue(overrideFilters?['selling_price_list']))
+        'selling_price_list': overrideFilters!['selling_price_list']
+            .toString()
+            .trim(),
+      if (_hasFilterValue(overrideFilters?['buying_price_list']))
+        'buying_price_list': overrideFilters!['buying_price_list']
+            .toString()
+            .trim(),
+      if (overrideFilters?['show_all'] == true ||
+          overrideFilters?['show_all'] == 1)
+        'show_all': 1,
+    };
+    final Map<String, dynamic> filters = await _resolveHiddenFilters(
+      definition,
+      metadata,
+      overrideFilters: baseFilters,
+    );
+    _ensureRequiredFiltersResolved(definition, metadata, filters);
+
+    await _traceReportEvent(
+      definition.reportName,
+      stage: 'dedicated_stock_balance_with_prices_filters',
+      extra: <String, dynamic>{'filters': filters},
+    );
+
+    final String cacheKey = await _buildCacheKeyAsync(definition.reportName, filters);
+    final _CachedReportResultValue? cached = _reportCache[cacheKey];
+    if (!forceRefresh && cached != null && !cached.isExpired(_reportCacheTtl)) {
+      return cached.result;
+    }
+
+    final FrappeReportResult result = await _runReport(
+      definition.reportName,
+      metadata: metadata,
+      filters: filters,
+    );
+    _reportCache[cacheKey] = _CachedReportResultValue(result);
+    _evictIfNeeded(_reportCache);
+    return result;
   }
 
   Future<FrappeReportMetadata> _fetchReportMetadata(String reportName) async {
@@ -415,7 +723,7 @@ class FrappeReportRemoteDataSource {
       extra: <String, dynamic>{'filters': filters},
     );
 
-    final String cacheKey = _buildCacheKey(definition.reportName, filters);
+    final String cacheKey = await _buildCacheKeyAsync(definition.reportName, filters);
     final _CachedReportResultValue? cached = _reportCache[cacheKey];
     if (!forceRefresh && cached != null && !cached.isExpired(_reportCacheTtl)) {
       return cached.result;
@@ -466,6 +774,7 @@ class FrappeReportRemoteDataSource {
           summary: <FrappeReportSummaryItem>[],
         );
     _reportCache[cacheKey] = _CachedReportResultValue(result);
+    _evictIfNeeded(_reportCache);
     return result;
   }
 
@@ -500,17 +809,12 @@ class FrappeReportRemoteDataSource {
         overrideFilters?['to_date']?.toString(),
         today,
       ]),
-      if (!isSalesSummaryV2)
-        'warehouse': _firstNonEmpty(<String?>[
-          overrideFilters?['warehouse']?.toString(),
-          defaults.warehouse,
-        ]),
       if (_hasFilterValue(overrideFilters?['item_code']))
-        'item_code': overrideFilters!['item_code'].toString().trim(),
+        'item_code': overrideFilters!['item_code'],
       if (_hasFilterValue(overrideFilters?['item']))
         'item': overrideFilters!['item'].toString().trim(),
       if (_hasFilterValue(overrideFilters?['item_group']))
-        'item_group': overrideFilters!['item_group'].toString().trim(),
+        'item_group': overrideFilters!['item_group'],
       if (_hasFilterValue(overrideFilters?['brand']))
         'brand': overrideFilters!['brand'].toString().trim(),
       if (isSalesSummaryV2)
@@ -520,13 +824,12 @@ class FrappeReportRemoteDataSource {
               'Item Code',
             ]) ??
             'Item Code',
-      if (isSalesSummaryV2)
-        'options':
-            _firstNonEmpty(<String?>[
-              overrideFilters?['options']?.toString(),
-              'All',
-            ]) ??
+      'options':
+          _firstNonEmpty(<String?>[
+            overrideFilters?['options']?.toString(),
             'All',
+          ]) ??
+          'All',
       if (_hasFilterValue(overrideFilters?['report_type']))
         'report_type': overrideFilters!['report_type'].toString().trim(),
       if (_hasFilterValue(overrideFilters?['group_by']))
@@ -545,7 +848,7 @@ class FrappeReportRemoteDataSource {
       extra: <String, dynamic>{'filters': filters},
     );
 
-    final String cacheKey = _buildCacheKey(definition.reportName, filters);
+    final String cacheKey = await _buildCacheKeyAsync(definition.reportName, filters);
     final _CachedReportResultValue? cached = _reportCache[cacheKey];
     if (!forceRefresh && cached != null && !cached.isExpired(_reportCacheTtl)) {
       return cached.result;
@@ -599,6 +902,7 @@ class FrappeReportRemoteDataSource {
           summary: <FrappeReportSummaryItem>[],
         );
     _reportCache[cacheKey] = _CachedReportResultValue(result);
+    _evictIfNeeded(_reportCache);
     return result;
   }
 
@@ -837,6 +1141,7 @@ class FrappeReportRemoteDataSource {
       final Response<dynamic> response = await _apiClient.getRaw(
         ApiConstants.queryReportRunPath,
         queryParameters: args,
+        receiveTimeout: const Duration(seconds: 90),
       );
       final Map<String, dynamic> json =
           _asStringDynamicMap(response.data) ?? <String, dynamic>{};
@@ -872,6 +1177,7 @@ class FrappeReportRemoteDataSource {
         final Response<dynamic> response = await _apiClient.postRaw(
           ApiConstants.queryReportRunPath,
           data: args,
+          receiveTimeout: const Duration(seconds: 90),
         );
         final Map<String, dynamic> json =
             _asStringDynamicMap(response.data) ?? <String, dynamic>{};
@@ -1491,6 +1797,232 @@ class FrappeReportRemoteDataSource {
     }
   }
 
+  Future<List<String>> _fetchItemOptions({
+    required String reportName,
+  }) async {
+    try {
+      await _traceReportRequest(
+        reportName,
+        stage: 'item_lookup',
+        method: 'GET',
+        path: ApiConstants.itemPath,
+        queryParameters: const <String, dynamic>{
+          'filters': '[["Item","disabled","=",0]]',
+          'order_by': 'name asc',
+          'limit_page_length': 500,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.itemPath,
+            fields: const <String>['name'],
+            queryParameters: const <String, dynamic>{
+              'filters': '[["Item","disabled","=",0]]',
+              'order_by': 'name asc',
+              'limit_page_length': 500,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceReportEvent(
+        reportName,
+        stage: 'item_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchBrandOptions({
+    required String reportName,
+  }) async {
+    try {
+      await _traceReportRequest(
+        reportName,
+        stage: 'brand_lookup',
+        method: 'GET',
+        path: ApiConstants.brandPath,
+        queryParameters: const <String, dynamic>{
+          'order_by': 'name asc',
+          'limit_page_length': 500,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.brandPath,
+            fields: const <String>['name'],
+            queryParameters: const <String, dynamic>{
+              'order_by': 'name asc',
+              'limit_page_length': 500,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceReportEvent(
+        reportName,
+        stage: 'brand_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchCustomerGroupOptions({
+    required String reportName,
+  }) async {
+    try {
+      await _traceReportRequest(
+        reportName,
+        stage: 'customer_group_lookup',
+        method: 'GET',
+        path: ApiConstants.customerGroupPath,
+        queryParameters: <String, dynamic>{
+          'filters': jsonEncode(<List<dynamic>>[
+            <dynamic>['Customer Group', 'is_group', '=', 0],
+          ]),
+          'order_by': 'name asc',
+          'limit_page_length': 500,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.customerGroupPath,
+            fields: const <String>['name'],
+            queryParameters: <String, dynamic>{
+              'filters': jsonEncode(<List<dynamic>>[
+                <dynamic>['Customer Group', 'is_group', '=', 0],
+              ]),
+              'order_by': 'name asc',
+              'limit_page_length': 500,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceReportEvent(
+        reportName,
+        stage: 'customer_group_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchCustomerOptions({
+    required String reportName,
+  }) async {
+    try {
+      await _traceReportRequest(
+        reportName,
+        stage: 'customer_lookup',
+        method: 'GET',
+        path: ApiConstants.customerPath,
+        queryParameters: const <String, dynamic>{
+          'filters': '[["Customer","disabled","=",0]]',
+          'order_by': 'name asc',
+          'limit_page_length': 1000,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.customerPath,
+            fields: const <String>['name'],
+            queryParameters: const <String, dynamic>{
+              'filters': '[["Customer","disabled","=",0]]',
+              'order_by': 'name asc',
+              'limit_page_length': 1000,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceReportEvent(
+        reportName,
+        stage: 'customer_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchPriceListOptions({
+    required String reportName,
+    required bool selling,
+  }) async {
+    final String stage = selling
+        ? 'selling_price_list_lookup'
+        : 'buying_price_list_lookup';
+    final String failStage = selling
+        ? 'selling_price_list_lookup_failed'
+        : 'buying_price_list_lookup_failed';
+    final String filterField = selling ? 'selling' : 'buying';
+    try {
+      await _traceReportRequest(
+        reportName,
+        stage: stage,
+        method: 'GET',
+        path: ApiConstants.priceListPath,
+        queryParameters: <String, dynamic>{
+          'filters': jsonEncode(<List<dynamic>>[
+            <dynamic>['Price List', filterField, '=', 1],
+            <dynamic>['Price List', 'enabled', '=', 1],
+          ]),
+          'order_by': 'name asc',
+          'limit_page_length': 200,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.priceListPath,
+            fields: const <String>['name'],
+            queryParameters: <String, dynamic>{
+              'filters': jsonEncode(<List<dynamic>>[
+                <dynamic>['Price List', filterField, '=', 1],
+                <dynamic>['Price List', 'enabled', '=', 1],
+              ]),
+              'order_by': 'name asc',
+              'limit_page_length': 200,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceReportEvent(
+        reportName,
+        stage: failStage,
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
   Future<List<String>> _fetchItemGroupOptions({
     required String reportName,
   }) async {
@@ -1913,8 +2445,20 @@ class FrappeReportRemoteDataSource {
     return summary;
   }
 
-  String _buildCacheKey(String reportName, Map<String, dynamic> filters) {
-    return '$reportName::${jsonEncode(filters)}';
+  Future<String> _buildCacheKeyAsync(
+    String reportName,
+    Map<String, dynamic> filters,
+  ) async {
+    final String username =
+        (await _storageService.getSession())?.username.trim() ?? '__anon__';
+    return '$username::$reportName::${jsonEncode(filters)}';
+  }
+
+  // Evict oldest entries when a cache exceeds the size cap.
+  static void _evictIfNeeded<V>(Map<String, V> cache) {
+    while (cache.length > _kMaxCacheEntries) {
+      cache.remove(cache.keys.first);
+    }
   }
 
   Future<List<Map<String, dynamic>>> _getResourceListWithFieldFallback({

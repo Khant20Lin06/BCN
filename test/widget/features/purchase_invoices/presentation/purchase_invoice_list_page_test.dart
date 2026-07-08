@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -126,7 +127,7 @@ class _TestPurchaseInvoicesListController extends PurchaseInvoicesController {
   final List<PurchaseInvoiceEntity> _seededInvoices;
 
   @override
-  Future<void> loadPurchaseInvoices() async {
+  Future<void> loadPurchaseInvoices({bool resetSearch = true}) async {
     state = PurchaseInvoicesState(
       status: PurchaseInvoicesStatus.success,
       purchaseInvoices: _seededInvoices,
@@ -195,7 +196,9 @@ void main() {
             (Ref ref) => _FakeFrappeRealtimeService(),
           ),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: PurchaseInvoiceListPage(),
           ),

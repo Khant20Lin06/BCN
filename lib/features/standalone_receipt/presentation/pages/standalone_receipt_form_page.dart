@@ -229,6 +229,7 @@ class _StandaloneReceiptFormPageState
     return switch (interface) {
       PrinterInterface.bluetooth => l10n.bluetoothLabel,
       PrinterInterface.usb => l10n.usbLabel,
+      PrinterInterface.wifi => 'Wi-Fi',
     };
   }
 

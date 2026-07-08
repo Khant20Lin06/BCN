@@ -331,6 +331,9 @@ class ItemRemoteDataSource {
     String? warehouse,
     Set<String> blockedSearchFields = const <String>{},
   }) async {
+    final bool strictIdentifier = _shouldRestrictToExactIdentifierResults(
+      search,
+    );
     if (_shouldTryExactSearch(search)) {
       final List<ItemDto> exactMatches = await _fetchWebsiteExactSearchItems(
         query,
@@ -345,6 +348,27 @@ class ItemRemoteDataSource {
           warehouse: warehouse,
         );
         return _paginateVisibleItems(visibleItems, query);
+      }
+      if (strictIdentifier) {
+        final List<ItemDto> strictMatches = await _fetchStrictIdentifierItems(
+          query,
+          search,
+          fields,
+        );
+        if (strictMatches.isNotEmpty) {
+          final List<ItemDto> visibleItems = await _buildVisibleItems(
+            strictMatches,
+            query,
+            priceList: priceList,
+            warehouse: warehouse,
+          );
+          return _paginateVisibleItems(visibleItems, query);
+        }
+        return ItemRemotePageResult(
+          items: const <ItemDto>[],
+          hasMore: false,
+          nextOffset: query.offset,
+        );
       }
     }
 
@@ -450,6 +474,42 @@ class ItemRemoteDataSource {
       hasMore: items.length > query.offset + pageItems.length,
       nextOffset: query.offset + pageItems.length,
     );
+  }
+
+  Future<List<ItemDto>> _fetchStrictIdentifierItems(
+    ItemQuery query,
+    String search,
+    List<String> fields,
+  ) async {
+    final String trimmed = search.trim();
+    if (trimmed.isEmpty) {
+      return const <ItemDto>[];
+    }
+    final List<List<dynamic>> orFilters = <List<dynamic>>[
+      <dynamic>['Item', 'name', '=', trimmed],
+      <dynamic>['Item', 'item_code', '=', trimmed],
+      <dynamic>['Item', 'barcode', '=', trimmed],
+    ];
+    final Map<String, dynamic> params = <String, dynamic>{
+      'fields': jsonEncode(fields),
+      'limit_start': 0,
+      'limit_page_length': query.limit,
+      'order_by': query.orderBy,
+      'or_filters': jsonEncode(orFilters),
+    };
+    final List<List<dynamic>> baseFilters = _buildBaseFilters(query);
+    if (baseFilters.isNotEmpty) {
+      params['filters'] = jsonEncode(baseFilters);
+    }
+    try {
+      final Map<String, dynamic> json = await _apiClient.get(
+        ApiConstants.itemPath,
+        queryParameters: params,
+      );
+      return _parseItemsFromListResponse(json);
+    } on DioException {
+      return const <ItemDto>[];
+    }
   }
 
   Future<List<ItemDto>> _fetchWebsiteExactSearchItems(

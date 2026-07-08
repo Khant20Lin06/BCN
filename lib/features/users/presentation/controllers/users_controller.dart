@@ -62,7 +62,11 @@ class UsersController extends StateNotifier<UsersState> {
   Timer? _searchDebounce;
   String _baseUrl = '';
 
-  Future<void> loadUsers() async {
+  Future<void> loadUsers({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     state = state.copyWith(status: UsersStatus.loading, errorMessage: null);
 
     try {
@@ -110,7 +114,7 @@ class UsersController extends StateNotifier<UsersState> {
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       final String normalized = value.trim();
       state = state.copyWith(searchQuery: normalized);
-      unawaited(loadUsers());
+      unawaited(loadUsers(resetSearch: false));
     });
   }
 
@@ -155,7 +159,7 @@ class UsersController extends StateNotifier<UsersState> {
       payload.removeWhere((String key, dynamic value) => value == null);
 
       await _apiClient.post(ApiConstants.userPath, data: payload);
-      await loadUsers();
+      await loadUsers(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -188,7 +192,7 @@ class UsersController extends StateNotifier<UsersState> {
         '${ApiConstants.userPath}/${Uri.encodeComponent(id)}',
         data: payload,
       );
-      await loadUsers();
+      await loadUsers(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -200,7 +204,7 @@ class UsersController extends StateNotifier<UsersState> {
       await _apiClient.delete(
         '${ApiConstants.userPath}/${Uri.encodeComponent(id)}',
       );
-      await loadUsers();
+      await loadUsers(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);

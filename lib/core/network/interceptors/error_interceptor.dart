@@ -212,16 +212,52 @@ class ErrorInterceptor extends Interceptor {
     return '';
   }
 
+  // Map known Frappe/Python exception class names to safe, user-facing strings
+  // so internal implementation details are never shown in the UI.
+  static const Map<String, String> _technicalErrorMap = <String, String>{
+    'IntegrityError':       'A duplicate or constraint violation occurred.',
+    'PermissionError':      'You do not have permission to perform this action.',
+    'ValidationError':      'Validation failed. Please review the form.',
+    'LinkExistsError':      'This record is linked and cannot be removed.',
+    'DoesNotExistError':    'The requested record does not exist.',
+    'TimestampMismatchError': 'The record was modified by someone else. Please reload.',
+    'MandatoryError':       'One or more required fields are missing.',
+    'CharacterLengthExceededError': 'A field value is too long.',
+    'InvalidStatusError':   'This action is not allowed in the current status.',
+    'AuthenticationError':  'Authentication failed. Please log in again.',
+    'CSRFTokenError':       'Session expired. Please log in again.',
+  };
+
   String _sanitizeMessage(String value) {
     String text = value.trim();
     if (text.isEmpty) {
       return '';
     }
 
+    // Replace known technical exception class names before any other processing.
+    for (final MapEntry<String, String> entry in _technicalErrorMap.entries) {
+      if (text.contains(entry.key)) {
+        return entry.value;
+      }
+    }
+
+    // Check for HTML responses (login redirect, 404 pages) before any regex
+    // processing — the regexes below would mangle raw HTML content.
     final String? websiteMessage = _extractWebsiteResponseMessage(text);
     if (websiteMessage != null) {
       return websiteMessage;
     }
+
+    // Strip server-side file system paths that may reveal directory structure.
+    // Only applied after confirming the text is not an HTML document.
+    // e.g. "/home/frappe/apps/erpnext/foo.py, line 42"
+    text = text.replaceAll(
+      RegExp(
+        r'(?<!\w)(?:\/[\w\-.]+){2,}(?:\.py)?(?:,\s*line\s*\d+)?',
+        caseSensitive: false,
+      ),
+      '',
+    );
 
     text = text.replaceAllMapped(
       RegExp(r'<a\b[^>]*>(.*?)</a>', caseSensitive: false, dotAll: true),

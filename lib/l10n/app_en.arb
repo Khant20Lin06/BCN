@@ -67,6 +67,7 @@
   "amountLabel": "Amount",
   "qtyLabel": "Qty",
   "groundQtyLabel": "Ground Qty",
+  "groundUomLabel": "Ground UOM",
   "transactionDateLabel": "Transaction Date",
   "transactionTimeLabel": "Transaction Time",
   "priceLabel": "Price",
@@ -226,6 +227,20 @@
   "unableToExportReportToPdfMessage": "Unable to export this report to PDF.",
   "searchDefaultHintLabel": "Search by Code, Name, Brand...",
   "noOptionsAvailableLabel": "No options available.",
+  "optionsLabel": "Options",
+  "nValuesSelectedLabel": "{count} selected",
+  "@nValuesSelectedLabel": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "selectAllLabel": "Select All",
+  "selectValueLabel": "Select Value",
+  "sellingPriceListLabel": "Selling Price List",
+  "buyingPriceListLabel": "Buying Price List",
+  "showItemsWithStockBalanceOnlyLabel": "Show Items with Stock Balance Only",
+  "includeExpiredBatchesLabel": "Include Expired Batches",
+  "showItemNameLabel": "Show Item Name",
   "requiredFilterLabel": "required filter",
   "noReportDataAvailableYetLabel": "No report data available yet.",
   "noDataFoundLabel": "No data found.",
@@ -976,6 +991,26 @@
     }
   },
   "deleteStockTakingConfirmationMessage": "Delete {documentId}?",
+  "stockTakingSubmitActionLabel": "Submit Ground Stock",
+  "stockTakingCancelActionLabel": "Cancel Ground Stock",
+  "@stockTakingSubmitConfirmationMessage": {
+    "placeholders": {
+      "documentId": {
+        "type": "String"
+      }
+    }
+  },
+  "stockTakingSubmitConfirmationMessage": "Submit {documentId}?",
+  "@stockTakingCancelConfirmationMessage": {
+    "placeholders": {
+      "documentId": {
+        "type": "String"
+      }
+    }
+  },
+  "stockTakingCancelConfirmationMessage": "Cancel {documentId}?",
+  "stockTakingSubmittedMessage": "Ground stock submitted.",
+  "stockTakingCancelledMessage": "Ground stock cancelled.",
   "submittedLabel": "Submitted",
   "cancelledLabel": "Cancelled",
   "@noStockItemFoundForBarcodeMessage": {
@@ -1275,6 +1310,8 @@
   "chooseDefaultPrintFormatTitle": "Choose Default Print Format",
   "chooseDefaultPrintFormatDescription": "This format will be used when you tap Print from Sales Invoice.",
   "useMyanmarFontLabel": "Use Myanmar Font",
+  "myanmarFontSizeLabel": "Myanmar Font Size",
+  "latinFontSizeLabel": "English Font Size",
   "chooseBluetoothPrinterFirstMessage": "Choose a Bluetooth printer first.",
   "chooseUsbPrinterFirstMessage": "Choose a USB printer first.",
   "printerSetupSavedMessage": "Printer setup saved.",
@@ -1294,6 +1331,26 @@
   "salesInvoicePrintUsbReceiptLabel": "Print USB Receipt",
   "salesInvoicePrintUsbReceiptDescription": "Use the saved USB printer, then choose a server print format for the receipt.",
   "chooseUsbPrinterDescription": "Pick or change the connected USB printer and paper size.",
+  "chooseWifiPrinterTitle": "Wi-Fi Printer",
+  "wifiPrinterPickerDescription": "Enter the printer IP address and port to connect over the local network.",
+  "salesInvoicePrintWifiReceiptSavedPrinterLabel": "Print Wi-Fi Receipt (Saved Printer)",
+  "salesInvoicePrintWifiReceiptLabel": "Print Wi-Fi Receipt",
+  "salesInvoicePrintWifiReceiptDescription": "Use the saved Wi-Fi printer, then choose a server print format for the receipt.",
+  "chooseWifiPrinterDescription": "Pick or change the Wi-Fi printer IP address and paper size.",
+  "chooseWifiPrinterFirstMessage": "Choose a Wi-Fi printer first.",
+  "printerNameLabel": "Printer name (optional)",
+  "printerNameHint": "e.g. Counter Printer",
+  "ipAddressLabel": "IP Address",
+  "ipAddressHint": "e.g. 192.168.1.100",
+  "ipAddressRequiredMessage": "IP address is required.",
+  "ipAddressInvalidMessage": "Enter a valid IPv4 address (e.g. 192.168.1.100).",
+  "ipAddressNotPrivateMessage": "Only local network addresses are allowed (e.g. 192.168.x.x, 10.x.x.x, 172.16–31.x.x).",
+  "portLabel": "Port",
+  "wifiPrinterPortHelper": "Default ESC/POS port is 9100.",
+  "portInvalidMessage": "Enter a valid port between 1 and 65535.",
+  "testConnectionLabel": "Test Connection",
+  "testingConnectionLabel": "Testing...",
+  "savePrinterLabel": "Save Printer",
   "serverDefaultPrintFormatLabel": "Server default print format",
   "serverPrintFormatLabel": "Server print format",
   "printingLabel": "Printing...",

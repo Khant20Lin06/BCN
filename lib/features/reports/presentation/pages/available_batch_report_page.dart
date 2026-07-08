@@ -40,15 +40,23 @@ class _AvailableBatchReportPageState
   late final TextEditingController _searchController;
   late final TextEditingController _companyController;
   late final TextEditingController _warehouseController;
-  late final TextEditingController _itemGroupController;
+  late final TextEditingController _itemController;
+  late final TextEditingController _warehouseTypeController;
+  late final TextEditingController _batchNoController;
   late final TextEditingController _dateController;
   late final ScrollController _rowsScrollController;
   bool _filtersLoading = true;
   bool _isLoadingMoreRows = false;
   bool _exporting = false;
+  bool _includeExpiredBatches = false;
+  bool _showItemName = false;
   int _visibleRowCount = _pageSize;
   int _currentRowCount = 0;
   List<String> _companyOptions = const <String>[];
+  List<String> _itemOptions = const <String>[];
+  List<String> _warehouseOptions = const <String>[];
+  List<String> _warehouseTypeOptions = const <String>[];
+  List<String> _batchNoOptions = const <String>[];
   final List<DoctypeLiveRefreshBinding> _liveRefreshBindings =
       <DoctypeLiveRefreshBinding>[];
 
@@ -58,7 +66,9 @@ class _AvailableBatchReportPageState
     _searchController = TextEditingController();
     _companyController = TextEditingController();
     _warehouseController = TextEditingController();
-    _itemGroupController = TextEditingController();
+    _itemController = TextEditingController();
+    _warehouseTypeController = TextEditingController();
+    _batchNoController = TextEditingController();
     _dateController = TextEditingController();
     _rowsScrollController = ScrollController()..addListener(_handleRowsScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -76,7 +86,9 @@ class _AvailableBatchReportPageState
     _searchController.dispose();
     _companyController.dispose();
     _warehouseController.dispose();
-    _itemGroupController.dispose();
+    _itemController.dispose();
+    _warehouseTypeController.dispose();
+    _batchNoController.dispose();
     _dateController.dispose();
     super.dispose();
   }
@@ -91,7 +103,17 @@ class _AvailableBatchReportPageState
         return;
       }
       _companyOptions = seed.companyOptions;
+      _itemOptions = seed.itemOptions;
+      _warehouseOptions = seed.warehouseOptions;
+      _warehouseTypeOptions = seed.warehouseTypeOptions;
+      _batchNoOptions = seed.batchNoOptions;
       _companyController.text = seed.defaultCompany ?? '';
+      _itemController.text = seed.defaultItem ?? '';
+      _warehouseController.text = seed.defaultWarehouse ?? '';
+      _warehouseTypeController.text = seed.defaultWarehouseType ?? '';
+      _batchNoController.text = seed.defaultBatchNo ?? '';
+      _includeExpiredBatches = seed.defaultIncludeExpiredBatches;
+      _showItemName = seed.defaultShowItemName;
       _dateController.text = AppDateFormat.formatDisplayDate(seed.defaultDate);
       setState(() => _filtersLoading = false);
       await _loadReport();
@@ -123,6 +145,16 @@ class _AvailableBatchReportPageState
         'company': _companyController.text.trim(),
       if (_dateController.text.trim().isNotEmpty)
         'date': _dateController.text.trim(),
+      if (_itemController.text.trim().isNotEmpty)
+        'item_code': _itemController.text.trim(),
+      if (_warehouseController.text.trim().isNotEmpty)
+        'warehouse': _warehouseController.text.trim(),
+      if (_warehouseTypeController.text.trim().isNotEmpty)
+        'warehouse_type': _warehouseTypeController.text.trim(),
+      if (_batchNoController.text.trim().isNotEmpty)
+        'batch_no': _batchNoController.text.trim(),
+      'include_expired_batches': _includeExpiredBatches ? 1 : 0,
+      'show_item_name': _showItemName ? 1 : 0,
     };
   }
 
@@ -135,6 +167,16 @@ class _AvailableBatchReportPageState
           _dateController.text.trim(),
           fallback: _dateController.text.trim(),
         ),
+      if (_itemController.text.trim().isNotEmpty)
+        'item_code': _itemController.text.trim(),
+      if (_warehouseController.text.trim().isNotEmpty)
+        'warehouse': _warehouseController.text.trim(),
+      if (_warehouseTypeController.text.trim().isNotEmpty)
+        'warehouse_type': _warehouseTypeController.text.trim(),
+      if (_batchNoController.text.trim().isNotEmpty)
+        'batch_no': _batchNoController.text.trim(),
+      'include_expired_batches': _includeExpiredBatches ? 1 : 0,
+      'show_item_name': _showItemName ? 1 : 0,
     };
   }
 
@@ -395,21 +437,42 @@ class _AvailableBatchReportPageState
   Widget _buildVisibleFilters() {
     return ReportFilterPanel(
       showCompany: true,
-      showWarehouse: false,
+      showWarehouse: true,
       showItemGroup: false,
+      showItem: true,
+      showWarehouseType: true,
+      showBatchNo: true,
+      showIncludeExpiredBatches: true,
+      includeExpiredBatches: _includeExpiredBatches,
+      showShowItemName: true,
+      showItemNameValue: _showItemName,
       showDate: true,
       showFromDate: false,
       showToDate: false,
       companyController: _companyController,
       companyOptions: _companyOptions,
       warehouseController: _warehouseController,
-      warehouseOptions: const <String>[],
-      itemGroupController: _itemGroupController,
-      itemGroupOptions: const <String>[],
+      warehouseOptions: _warehouseOptions,
+      itemController: _itemController,
+      itemOptions: _itemOptions,
+      warehouseTypeController: _warehouseTypeController,
+      warehouseTypeOptions: _warehouseTypeOptions,
+      batchNoController: _batchNoController,
+      batchNoOptions: _batchNoOptions,
       dateController: _dateController,
       onCompanySelected: (_) => _loadReport(forceRefresh: true),
-      onWarehouseSelected: (_) {},
-      onItemGroupSelected: (_) {},
+      onWarehouseSelected: (_) => _loadReport(forceRefresh: true),
+      onItemSelected: (_) => _loadReport(forceRefresh: true),
+      onWarehouseTypeSelected: (_) => _loadReport(forceRefresh: true),
+      onBatchNoSelected: (_) => _loadReport(forceRefresh: true),
+      onIncludeExpiredBatchesChanged: (bool value) {
+        setState(() => _includeExpiredBatches = value);
+        _loadReport(forceRefresh: true);
+      },
+      onShowItemNameChanged: (bool value) {
+        setState(() => _showItemName = value);
+        _loadReport(forceRefresh: true);
+      },
       onDateTap: _pickDate,
     );
   }

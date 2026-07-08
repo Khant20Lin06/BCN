@@ -37,6 +37,8 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _itemCodeController = TextEditingController();
+  final TextEditingController _uomController = TextEditingController();
+  final TextEditingController _groundUomController = TextEditingController();
   final TextEditingController _stockBalanceController = TextEditingController();
   final TextEditingController _groundQtyController = TextEditingController();
   final TextEditingController _transactionDateController =
@@ -45,6 +47,7 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
       TextEditingController();
 
   List<String> _warehouseOptions = const <String>[];
+  List<String> _groundUomOptions = const <String>[];
   List<AppMenuEntry> _itemEntries = const <AppMenuEntry>[];
   Map<String, StockBalanceEntity> _searchedStocksByCode =
       <String, StockBalanceEntity>{};
@@ -69,6 +72,8 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
   @override
   void dispose() {
     _itemCodeController.dispose();
+    _uomController.dispose();
+    _groundUomController.dispose();
     _stockBalanceController.dispose();
     _groundQtyController.dispose();
     _transactionDateController.dispose();
@@ -147,6 +152,11 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
     final DateTime effectiveTransactionDate =
         entity.transactionDate ?? entity.creation ?? DateTime.now();
     _itemCodeController.text = entity.itemCode;
+    _uomController.text = entity.uom;
+    _groundUomController.text = entity.groundUom;
+    _groundUomOptions = entity.groundUom.trim().isNotEmpty
+        ? <String>[entity.groundUom.trim()]
+        : const <String>[];
     _stockBalanceController.text = NumberDisplay.decimal(entity.stockBalance);
     _groundQtyController.text = NumberDisplay.decimal(entity.groundQty);
     _transactionDateController.text =
@@ -161,7 +171,7 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
       itemName: entity.itemCode,
       warehouse: entity.warehouse,
       actualQty: entity.stockBalance,
-      uom: '',
+      uom: entity.uom,
       valuationRate: null,
       creation: entity.creation,
       modified: entity.modified,
@@ -279,8 +289,30 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
           .toList(growable: false);
       _itemEntries = <AppMenuEntry>[selectedEntry, ...remainingEntries];
       _itemCodeController.text = stock.itemCode;
+      _uomController.text = stock.uom;
+      _groundUomController.clear();
+      _groundUomOptions = const <String>[];
       _stockBalanceController.text = NumberDisplay.decimal(stock.actualQty);
       _groundQtyController.clear();
+    });
+    unawaited(_fetchAndApplyUomOptions(stock.itemCode, stock.uom));
+  }
+
+  Future<void> _fetchAndApplyUomOptions(
+    String itemCode,
+    String stockUom,
+  ) async {
+    final List<String> options = await ref
+        .read(stockTakingControllerProvider)
+        .fetchItemUomOptions(itemCode);
+    if (!mounted) return;
+    final List<String> resolved =
+        options.isNotEmpty ? options : (stockUom.trim().isNotEmpty ? <String>[stockUom.trim()] : const <String>[]);
+    setState(() {
+      _groundUomOptions = resolved;
+      if (_groundUomController.text.trim().isEmpty && resolved.isNotEmpty) {
+        _groundUomController.text = resolved.first;
+      }
     });
   }
 
@@ -361,6 +393,12 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
       return;
     }
 
+    final String groundUom = _groundUomController.text.trim();
+    if (groundUom.isEmpty) {
+      context.showAppError(l10n.fieldRequiredMessage(l10n.groundUomLabel));
+      return;
+    }
+
     final double? groundQty = double.tryParse(_groundQtyController.text.trim());
     if (groundQty == null) {
       context.showAppError(l10n.fieldValidNumberMessage(l10n.groundQtyLabel));
@@ -393,6 +431,8 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
             id: widget.stockTakingId!,
             warehouse: (_selectedWarehouse ?? '').trim(),
             itemCode: resolvedStock.itemCode,
+            uom: resolvedStock.uom,
+            groundUom: groundUom,
             stockBalance: resolvedStock.actualQty ?? 0,
             groundQty: groundQty,
             transactionDate: transactionDate,
@@ -401,6 +441,8 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
         : (await controller.createStockTaking(
             warehouse: (_selectedWarehouse ?? '').trim(),
             itemCode: resolvedStock.itemCode,
+            uom: resolvedStock.uom,
+            groundUom: groundUom,
             stockBalance: resolvedStock.actualQty ?? 0,
             groundQty: groundQty,
             transactionDate: transactionDate,
@@ -442,6 +484,9 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
       if (clearItemCode) {
         _itemCodeController.clear();
       }
+      _uomController.clear();
+      _groundUomController.clear();
+      _groundUomOptions = const <String>[];
       _stockBalanceController.clear();
       _groundQtyController.clear();
     });
@@ -731,11 +776,52 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
             ),
           ),
         const SizedBox(height: 18),
-        AppFieldLabel(label: l10n.stockBalanceLabel),
+        AppFieldLabel(label: '${l10n.groundUomLabel} *'),
+        AppSearchableValueField(
+          key: ValueKey<String>(
+            'stock-taking-ground-uom-${_resolvedStock?.itemCode ?? ''}-${_groundUomOptions.length}',
+          ),
+          value: _groundUomController.text.trim().isEmpty
+              ? null
+              : _groundUomController.text.trim(),
+          hintText: l10n.groundUomLabel,
+          entries: _groundUomOptions
+              .map((String u) => AppMenuEntry(value: u, label: u))
+              .toList(growable: false),
+          enabled: !_busy && _groundUomOptions.isNotEmpty,
+          onSelected: _busy
+              ? null
+              : (String? value) {
+                  setState(() {
+                    _groundUomController.text = (value ?? '').trim();
+                  });
+                },
+          validator: (String? value) {
+            if ((value ?? '').trim().isEmpty) {
+              return l10n.fieldRequiredMessage(l10n.groundUomLabel);
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 18),
+        AppFieldLabel(label: '${l10n.groundQtyLabel} *'),
         AppHoverClearTextFormField(
-          controller: _stockBalanceController,
-          readOnly: true,
-          decoration: InputDecoration(hintText: l10n.stockBalanceLabel),
+          controller: _groundQtyController,
+          keyboardType: const TextInputType.numberWithOptions(
+            decimal: true,
+            signed: true,
+          ),
+          decoration: InputDecoration(hintText: l10n.groundQtyLabel),
+          validator: (String? value) {
+            final String text = (value ?? '').trim();
+            if (text.isEmpty) {
+              return l10n.fieldRequiredMessage(l10n.groundQtyLabel);
+            }
+            if (double.tryParse(text) == null) {
+              return l10n.fieldValidNumberMessage(l10n.groundQtyLabel);
+            }
+            return null;
+          },
         ),
       ],
     );
@@ -790,26 +876,6 @@ class _StockTakingFormPageState extends ConsumerState<StockTakingFormPage> {
         Text(
           _timezoneName,
           style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 18),
-        AppFieldLabel(label: '${l10n.groundQtyLabel} *'),
-        AppHoverClearTextFormField(
-          controller: _groundQtyController,
-          keyboardType: const TextInputType.numberWithOptions(
-            decimal: true,
-            signed: true,
-          ),
-          decoration: InputDecoration(hintText: l10n.groundQtyLabel),
-          validator: (String? value) {
-            final String text = (value ?? '').trim();
-            if (text.isEmpty) {
-              return l10n.fieldRequiredMessage(l10n.groundQtyLabel);
-            }
-            if (double.tryParse(text) == null) {
-              return l10n.fieldValidNumberMessage(l10n.groundQtyLabel);
-            }
-            return null;
-          },
         ),
       ],
     );

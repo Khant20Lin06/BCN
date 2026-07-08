@@ -60,6 +60,8 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
   String _effectivePostingDate = '';
   String _effectivePriceList = '';
 
+  bool _bootstrapped = false;
+
   @override
   void initState() {
     super.initState();
@@ -73,7 +75,15 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
     _qtyController.addListener(_handleQtyChanged);
     _priceController.addListener(_handlePriceChanged);
     _updateTotal();
-    unawaited(_bootstrap());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_bootstrapped) {
+      _bootstrapped = true;
+      unawaited(_bootstrap());
+    }
   }
 
   @override

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
@@ -85,7 +84,11 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     ItemBatchRemoteDataSource.clearRuntimeCache();
   }
 
-  Future<void> loadPurchaseInvoices() async {
+  Future<void> loadPurchaseInvoices({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     _nextOffset = 0;
     state = state.copyWith(
       status: PurchaseInvoicesStatus.loading,
@@ -238,7 +241,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadPurchaseInvoices());
+      unawaited(loadPurchaseInvoices(resetSearch: false));
     });
   }
 
@@ -1022,7 +1025,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         data: payload,
       );
       final String invoiceId = _extractDocumentName(created);
-      await loadPurchaseInvoices();
+      await loadPurchaseInvoices(resetSearch: false);
       return PurchaseInvoiceCreateResult(invoiceId: invoiceId);
     } catch (error) {
       try {
@@ -1030,7 +1033,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
           payload: payload,
           isCreate: true,
         );
-        await loadPurchaseInvoices();
+        await loadPurchaseInvoices(resetSearch: false);
         return PurchaseInvoiceCreateResult(invoiceId: invoiceId);
       } catch (_) {
         // Surface the original resource failure when both flows fail.
@@ -1093,7 +1096,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         '${ApiConstants.purchaseInvoicePath}/${Uri.encodeComponent(id)}',
         data: payload,
       );
-      await loadPurchaseInvoices();
+      await loadPurchaseInvoices(resetSearch: false);
       return null;
     } catch (error) {
       try {
@@ -1102,7 +1105,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
           id: id,
           isCreate: false,
         );
-        await loadPurchaseInvoices();
+        await loadPurchaseInvoices(resetSearch: false);
         return null;
       } catch (_) {
         // Surface the original resource failure when both flows fail.
@@ -1123,7 +1126,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         action: 'submit',
         fetchDocument: _fetchPurchaseInvoiceDoc,
       );
-      await loadPurchaseInvoices();
+      await loadPurchaseInvoices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(
@@ -1142,7 +1145,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         action: 'cancel',
         fetchDocument: _fetchPurchaseInvoiceDoc,
       );
-      await loadPurchaseInvoices();
+      await loadPurchaseInvoices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(
@@ -1192,38 +1195,12 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     }
 
     try {
-      final Map<String, dynamic> response;
-      try {
-        response = await _apiClient.post(
-          ApiConstants.bcnPurchaseInvoicePayPath,
-          data: <String, dynamic>{
-            'purchase_invoice': normalizedInvoiceId,
-            'posting_date': normalizedPostingDate,
-            'mode_of_payment': normalizedPaymentMode,
-            'cash_bank_account': normalizedCashBankAccount,
-            'paid_amount': paidAmount,
-          },
-        );
-      } catch (error) {
-        if (!_shouldFallbackToPaymentEntryResource(error)) {
-          rethrow;
-        }
-        return _createPaymentEntryViaResource(
-          purchaseInvoiceId: normalizedInvoiceId,
-          postingDate: normalizedPostingDate,
-          paymentMode: normalizedPaymentMode,
-          cashBankAccount: normalizedCashBankAccount,
-          paidAmount: paidAmount,
-        );
-      }
-      try {
-        await loadPurchaseInvoices();
-      } catch (_) {
-        // Keep the payment success even if the follow-up list refresh fails.
-      }
-      return PurchaseInvoicePaymentResult(
-        paymentEntryId: _extractPaymentEntryId(response),
-        message: _extractPaymentSuccessMessage(response),
+      return await _createPaymentEntryViaResource(
+        purchaseInvoiceId: normalizedInvoiceId,
+        postingDate: normalizedPostingDate,
+        paymentMode: normalizedPaymentMode,
+        cashBankAccount: normalizedCashBankAccount,
+        paidAmount: paidAmount,
       );
     } catch (error) {
       return PurchaseInvoicePaymentResult(
@@ -1278,7 +1255,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     );
 
     try {
-      await loadPurchaseInvoices();
+      await loadPurchaseInvoices(resetSearch: false);
     } catch (_) {
       // Keep the payment success even if the follow-up list refresh fails.
     }
@@ -1295,7 +1272,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         resourcePath: ApiConstants.purchaseInvoicePath,
         id: id,
       );
-      await loadPurchaseInvoices();
+      await loadPurchaseInvoices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(
@@ -1547,28 +1524,6 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     };
   }
 
-  bool _shouldFallbackToPaymentEntryResource(Object error) {
-    if (error is! DioException) {
-      return false;
-    }
-
-    final int? statusCode = error.response?.statusCode;
-    if (statusCode == 404 || statusCode == 405 || statusCode == 417) {
-      final String payload = <String>[
-        error.message ?? '',
-        _toPayloadText(error.response?.data),
-      ].join(' ').toLowerCase();
-      if (payload.contains('bcn_purchase_invoice_pay') &&
-          (payload.contains('failed to get method') ||
-              payload.contains('not found') ||
-              payload.contains('has no attribute') ||
-              payload.contains('unknown method'))) {
-        return true;
-      }
-    }
-
-    return false;
-  }
 
   Future<String> _savePurchaseInvoiceWithDeskFallback({
     required Map<String, dynamic> payload,
@@ -1661,36 +1616,6 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
     return fallback.trim();
   }
 
-  String _extractPaymentEntryId(Map<String, dynamic> response) {
-    final dynamic message = response['message'];
-    if (message is Map<String, dynamic>) {
-      return (message['payment_entry'] as String? ?? '').trim();
-    }
-    if (message is Map) {
-      return (message['payment_entry']?.toString() ?? '').trim();
-    }
-    return '';
-  }
-
-  String _extractPaymentSuccessMessage(Map<String, dynamic> response) {
-    final dynamic message = response['message'];
-    if (message is String) {
-      return message.trim();
-    }
-    if (message is Map<String, dynamic>) {
-      final String nested = (message['message'] as String? ?? '').trim();
-      if (nested.isNotEmpty) {
-        return nested;
-      }
-    }
-    if (message is Map) {
-      final String nested = (message['message']?.toString() ?? '').trim();
-      if (nested.isNotEmpty) {
-        return nested;
-      }
-    }
-    return '';
-  }
 
   @override
   void dispose() {
@@ -2011,19 +1936,6 @@ DateTime? _toDate(dynamic value) {
       DateTime.tryParse(normalized.replaceFirst(' ', 'T'));
 }
 
-String _toPayloadText(dynamic value) {
-  if (value == null) {
-    return '';
-  }
-  if (value is String) {
-    return value;
-  }
-  try {
-    return jsonEncode(value);
-  } catch (_) {
-    return value.toString();
-  }
-}
 
 double? _toDouble(dynamic value) {
   if (value is num) {

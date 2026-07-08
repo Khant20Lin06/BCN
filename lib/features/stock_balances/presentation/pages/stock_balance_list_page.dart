@@ -50,7 +50,7 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
           }
           await ref
               .read(stockBalancesControllerProvider.notifier)
-              .loadStockBalances();
+              .loadStockBalances(resetSearch: false);
         },
       );
       unawaited(_liveRefreshBinding?.attach());
@@ -77,6 +77,10 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
           .loadMoreStockBalances();
     }
   }
+
+  Future<void> _refreshWithCurrentSearch() => ref
+      .read(stockBalancesControllerProvider.notifier)
+      .loadStockBalances(resetSearch: false);
 
   Future<void> _scanBarcodeOrQr() async {
     final String? code = await Navigator.of(context).push<String>(
@@ -211,16 +215,13 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
     required bool canRead,
   }) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
-    final StockBalancesController controller = ref.read(
-      stockBalancesControllerProvider.notifier,
-    );
     final List<StockBalanceEntity> filteredStockBalances =
         state.filteredStockBalances;
 
     if (state.status == StockBalancesStatus.loading &&
         state.stockBalances.isEmpty) {
       return ReportEmptyState(
-        onRefresh: controller.loadStockBalances,
+        onRefresh: _refreshWithCurrentSearch,
         child: const CircularProgressIndicator(),
       );
     }
@@ -228,7 +229,7 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
     if (state.status == StockBalancesStatus.error &&
         state.stockBalances.isEmpty) {
       return ReportEmptyState(
-        onRefresh: controller.loadStockBalances,
+        onRefresh: _refreshWithCurrentSearch,
         child: AppLoadErrorReporter(
           message:
               state.errorMessage ?? l10n.failedToLoadStockBalancesMessage,
@@ -240,7 +241,7 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
               ),
               const SizedBox(height: 10),
               FilledButton(
-                onPressed: controller.loadStockBalances,
+                onPressed: _refreshWithCurrentSearch,
                 child: Text(l10n.retryLabel),
               ),
             ],
@@ -251,20 +252,20 @@ class _StockBalanceListPageState extends ConsumerState<StockBalanceListPage> {
 
     if (state.stockBalances.isEmpty) {
       return ReportEmptyState(
-        onRefresh: controller.loadStockBalances,
+        onRefresh: _refreshWithCurrentSearch,
         child: Text(l10n.noStockBalancesFoundMessage),
       );
     }
 
     if (filteredStockBalances.isEmpty) {
       return ReportEmptyState(
-        onRefresh: controller.loadStockBalances,
+        onRefresh: _refreshWithCurrentSearch,
         child: Text(l10n.noStockBalancesMatchSearchMessage),
       );
     }
 
     return RefreshIndicator(
-      onRefresh: controller.loadStockBalances,
+      onRefresh: _refreshWithCurrentSearch,
       child: ListView.builder(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),

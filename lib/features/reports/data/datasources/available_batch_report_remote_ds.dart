@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
@@ -60,11 +61,19 @@ class AvailableBatchReportRemoteDataSource {
       _fetchRuntimeDefaults(),
       _fetchCompanyOptions(),
       _fetchReportMetadata(),
+      _fetchItemOptions(),
+      _fetchWarehouseOptions(),
+      _fetchWarehouseTypeOptions(),
+      _fetchBatchNoOptions(),
     ]);
     final _AvailableBatchRuntimeDefaults defaults =
         values[0] as _AvailableBatchRuntimeDefaults;
     final List<String> companyOptions = values[1] as List<String>;
     final FrappeReportMetadata metadata = values[2] as FrappeReportMetadata;
+    final List<String> itemOptions = values[3] as List<String>;
+    final List<String> warehouseOptions = values[4] as List<String>;
+    final List<String> warehouseTypeOptions = values[5] as List<String>;
+    final List<String> batchNoOptions = values[6] as List<String>;
     final FrappeReportFilterMetadata? dateFilter = _resolveDateFilter(metadata);
     final Map<String, dynamic> rememberedFilters =
         await _getRememberedFilters();
@@ -85,14 +94,50 @@ class AvailableBatchReportRemoteDataSource {
 
     return FrappeReportFilterSeed(
       companyOptions: mergedCompanies.toList(growable: false),
+      itemOptions: itemOptions,
+      warehouseOptions: warehouseOptions,
+      warehouseTypeOptions: warehouseTypeOptions,
+      batchNoOptions: batchNoOptions,
       defaultCompany: _firstNonEmpty(<String?>[
         rememberedCompany,
         _resolveMetadataDefaultCompany(metadata),
         (defaults.company ?? '').trim().isNotEmpty ? defaults.company!.trim() : null,
       ]),
+      defaultItem: _asTrimmedString(
+        rememberedFilters['item_code'] ?? rememberedFilters['item'],
+      ).isNotEmpty
+          ? _asTrimmedString(
+              rememberedFilters['item_code'] ?? rememberedFilters['item'],
+            )
+          : null,
+      defaultWarehouse: _asTrimmedString(
+        rememberedFilters['warehouse'],
+      ).isNotEmpty
+          ? _asTrimmedString(rememberedFilters['warehouse'])
+          : null,
+      defaultWarehouseType: _asTrimmedString(
+        rememberedFilters['warehouse_type'],
+      ).isNotEmpty
+          ? _asTrimmedString(rememberedFilters['warehouse_type'])
+          : null,
+      defaultBatchNo: _asTrimmedString(
+        rememberedFilters['batch_no'],
+      ).isNotEmpty
+          ? _asTrimmedString(rememberedFilters['batch_no'])
+          : null,
+      defaultIncludeExpiredBatches: _asBool(
+        rememberedFilters['include_expired_batches'],
+      ),
+      defaultShowItemName: _asBool(rememberedFilters['show_item_name']),
       defaultDate: preferredDate,
       showCompany: true,
       showDate: dateFilter != null,
+      showItem: true,
+      showWarehouse: true,
+      showWarehouseType: true,
+      showBatchNo: true,
+      showIncludeExpiredBatches: true,
+      showShowItemName: true,
     );
   }
 
@@ -336,6 +381,7 @@ class AvailableBatchReportRemoteDataSource {
       final Response<dynamic> response = await _apiClient.getRaw(
         ApiConstants.queryReportRunPath,
         queryParameters: args,
+        receiveTimeout: const Duration(seconds: 90),
       );
       await _traceEvent(
         stage: 'run_get_success',
@@ -367,6 +413,7 @@ class AvailableBatchReportRemoteDataSource {
         final Response<dynamic> response = await _apiClient.postRaw(
           ApiConstants.queryReportRunPath,
           data: args,
+          receiveTimeout: const Duration(seconds: 90),
         );
         await _traceEvent(
           stage: 'run_post_success',
@@ -882,6 +929,24 @@ class AvailableBatchReportRemoteDataSource {
     return text;
   }
 
+  @visibleForTesting
+  static int normalizeCheckboxValueForTesting(dynamic value) {
+    if (value is bool) return value ? 1 : 0;
+    if (value is num) return value != 0 ? 1 : 0;
+    final String text = value?.toString().trim().toLowerCase() ?? '';
+    if (text == '1' || text == 'true' || text == 'yes') return 1;
+    return 0;
+  }
+
+  @visibleForTesting
+  static bool shouldSendFilterValueForTesting(dynamic value) {
+    if (value == null) return false;
+    if (value is String) return value.trim().isNotEmpty;
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    return true;
+  }
+
   FrappeReportMetadata _buildCompatibilityMetadata() {
     return const FrappeReportMetadata(
       reportName: _reportName,
@@ -1242,6 +1307,160 @@ class AvailableBatchReportRemoteDataSource {
     } catch (error) {
       await _traceEvent(
         stage: 'company_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchItemOptions() async {
+    try {
+      await _traceRequest(
+        stage: 'item_lookup',
+        method: 'GET',
+        path: ApiConstants.itemPath,
+        queryParameters: const <String, dynamic>{
+          'filters': '[["Item","disabled","=",0]]',
+          'order_by': 'name asc',
+          'limit_page_length': 1000,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.itemPath,
+            fields: const <String>['name'],
+            queryParameters: const <String, dynamic>{
+              'filters': '[["Item","disabled","=",0]]',
+              'order_by': 'name asc',
+              'limit_page_length': 1000,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceEvent(
+        stage: 'item_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchWarehouseOptions() async {
+    try {
+      await _traceRequest(
+        stage: 'warehouse_lookup',
+        method: 'GET',
+        path: ApiConstants.warehousePath,
+        queryParameters: <String, dynamic>{
+          'filters': jsonEncode(<List<dynamic>>[
+            <dynamic>['Warehouse', 'is_group', '=', 0],
+            <dynamic>['Warehouse', 'disabled', '=', 0],
+          ]),
+          'order_by': 'name asc',
+          'limit_page_length': 200,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.warehousePath,
+            fields: const <String>['name'],
+            queryParameters: <String, dynamic>{
+              'filters': jsonEncode(<List<dynamic>>[
+                <dynamic>['Warehouse', 'is_group', '=', 0],
+                <dynamic>['Warehouse', 'disabled', '=', 0],
+              ]),
+              'order_by': 'name asc',
+              'limit_page_length': 200,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceEvent(
+        stage: 'warehouse_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchWarehouseTypeOptions() async {
+    try {
+      await _traceRequest(
+        stage: 'warehouse_type_lookup',
+        method: 'GET',
+        path: '/api/resource/Warehouse Type',
+        queryParameters: const <String, dynamic>{
+          'order_by': 'name asc',
+          'limit_page_length': 100,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: '/api/resource/Warehouse Type',
+            fields: const <String>['name'],
+            queryParameters: const <String, dynamic>{
+              'order_by': 'name asc',
+              'limit_page_length': 100,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceEvent(
+        stage: 'warehouse_type_lookup_failed',
+        extra: <String, dynamic>{
+          'message': extractUsefulServerMessage(error) ?? error.toString(),
+        },
+      );
+      return const <String>[];
+    }
+  }
+
+  Future<List<String>> _fetchBatchNoOptions() async {
+    try {
+      await _traceRequest(
+        stage: 'batch_no_lookup',
+        method: 'GET',
+        path: ApiConstants.batchPath,
+        queryParameters: const <String, dynamic>{
+          'order_by': 'modified desc',
+          'limit_page_length': 1000,
+          'fields': '["name"]',
+        },
+      );
+      final List<Map<String, dynamic>> rows =
+          await _getResourceListWithFieldFallback(
+            path: ApiConstants.batchPath,
+            fields: const <String>['name'],
+            queryParameters: const <String, dynamic>{
+              'order_by': 'modified desc',
+              'limit_page_length': 1000,
+            },
+          );
+      return rows
+          .map((Map<String, dynamic> row) => _asTrimmedString(row['name']))
+          .where((String value) => value.isNotEmpty)
+          .toList(growable: false);
+    } catch (error) {
+      await _traceEvent(
+        stage: 'batch_no_lookup_failed',
         extra: <String, dynamic>{
           'message': extractUsefulServerMessage(error) ?? error.toString(),
         },

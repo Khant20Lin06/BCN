@@ -300,6 +300,7 @@ class ApiConstants {
     'name',
     'warehouse',
     'item',
+    'ground_uom',
     'stock_balance',
     'ground_qty',
     'transaction_date',

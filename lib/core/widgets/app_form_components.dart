@@ -169,7 +169,7 @@ class _AppFieldClearButton extends StatelessWidget {
     return IconButton(
       key: _appFieldClearButtonKey,
       onPressed: onPressed,
-      tooltip: AppLocalizations.of(context)!.clearLabel,
+      tooltip: AppLocalizations.of(context)?.clearLabel ?? 'Clear',
       icon: const Icon(Icons.close_rounded),
       iconSize: 18,
       visualDensity: VisualDensity.compact,
@@ -972,18 +972,18 @@ class _AppRemoteSearchValueFieldState extends State<AppRemoteSearchValueField> {
       initialValue: widget.value,
       validator: widget.validator,
       builder: (FormFieldState<String> field) {
-        final AppLocalizations l10n = AppLocalizations.of(context)!;
+        final AppLocalizations? l10n = AppLocalizations.of(context);
         final ThemeData theme = Theme.of(context);
         final String normalizedDisplay = widget.displayText.trim();
         final bool isEmpty = normalizedDisplay.isEmpty;
         final String searchTitle = widget.searchTitle == 'Select item'
-            ? l10n.selectItemTitle
+            ? (l10n?.selectItemTitle ?? widget.searchTitle)
             : widget.searchTitle;
         final String searchHintText = widget.searchHintText == 'Search...'
-            ? l10n.searchHintLabel
+            ? (l10n?.searchHintLabel ?? widget.searchHintText)
             : widget.searchHintText;
         final String emptyMessage = widget.emptyMessage == 'No results found.'
-            ? l10n.noResultsFoundLabel
+            ? (l10n?.noResultsFoundLabel ?? widget.emptyMessage)
             : widget.emptyMessage;
 
         return MouseRegion(

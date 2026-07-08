@@ -18,6 +18,10 @@ class FrappeApiClient {
   final SecureStorageService _storageService;
   final DioFactory _dioFactory;
 
+  // Cache keyed by "baseUrl|cookieHeader" so authenticated and anonymous
+  // instances are distinct, and a new cookie (re-login) invalidates the old one.
+  final Map<String, Dio> _dioCache = <String, Dio>{};
+
   Future<Map<String, dynamic>> get(
     String path, {
     Map<String, dynamic>? queryParameters,
@@ -158,6 +162,19 @@ class FrappeApiClient {
 
       final String sanitizedBaseUrl = _sanitizeBaseUrl(session.baseUrl);
       _validateBaseUrl(sanitizedBaseUrl);
+
+      // Skip cache when a custom timeout is requested — the caller needs a
+      // dedicated instance with different timeout settings.
+      if (connectTimeout == null && receiveTimeout == null) {
+        final String cacheKey = '$sanitizedBaseUrl|${session.cookieHeader}';
+        return _dioCache.putIfAbsent(
+          cacheKey,
+          () => _dioFactory.create(
+            baseUrl: sanitizedBaseUrl,
+            headers: <String, String>{'Cookie': session.cookieHeader},
+          ),
+        );
+      }
       return _dioFactory.create(
         baseUrl: sanitizedBaseUrl,
         headers: <String, String>{'Cookie': session.cookieHeader},
@@ -173,12 +190,23 @@ class FrappeApiClient {
       throw AppException(message: 'Server URL is not configured');
     }
     _validateBaseUrl(baseUrl);
+
+    if (connectTimeout == null && receiveTimeout == null) {
+      final String cacheKey = '$baseUrl|anon';
+      return _dioCache.putIfAbsent(
+        cacheKey,
+        () => _dioFactory.create(baseUrl: baseUrl),
+      );
+    }
     return _dioFactory.create(
       baseUrl: baseUrl,
       connectTimeout: connectTimeout,
       receiveTimeout: receiveTimeout,
     );
   }
+
+  /// Call when the session changes (login/logout) to drop stale Dio instances.
+  void clearDioCache() => _dioCache.clear();
 
   void _validateBaseUrl(String baseUrl) {
     final Uri uri = Uri.parse(baseUrl);

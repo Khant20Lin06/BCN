@@ -234,40 +234,90 @@ class PosCheckoutFlowController {
         'isReturn': checkoutDraft.isReturnMode,
       },
     );
-    if (cartEntries.isEmpty) {
-      appTraceWarning(
-        _logger,
-        AppTraceDomain.pos,
-        stage: 'confirm_validation_failed',
-        details: const <String, dynamic>{'reason': 'cart_empty'},
+
+    // Step 1: Validate cart and payment inputs.
+    final PosCheckoutFlowResult? inputError = _validateCheckoutInputs(
+      cartEntries: cartEntries,
+      checkoutDraft: checkoutDraft,
+      paymentMode: paymentMode,
+    );
+    if (inputError != null) return inputError;
+
+    if (checkoutDraft.hasPendingSubmit) {
+      appTraceInfo(_logger, AppTraceDomain.pos,
+          stage: 'confirm_redirect_retry_submit');
+      return retryPendingSubmit(checkoutDraft);
+    }
+
+    // Step 2: Resolve POS Profile defaults.
+    final _ResolvedCheckoutContext ctx = await _resolveCheckoutContext(
+      checkoutDraft: checkoutDraft,
+    );
+    final PosCheckoutFlowResult? profileError =
+        _validateResolvedContext(ctx);
+    if (profileError != null) return profileError;
+
+    // Step 3: Revalidate cart entries (prices, batches) unless in return mode.
+    final List<PosCartEntry> effectiveEntries;
+    if (checkoutDraft.isReturnMode) {
+      effectiveEntries = cartEntries
+          .map((PosCartEntry e) => e.clearRevalidationWarning())
+          .toList(growable: false);
+    } else {
+      final _RevalResult revalResult = await _revalidateAndUpdateCart(
+        cartEntries: cartEntries,
+        ctx: ctx,
+        postingDate: checkoutDraft.date.trim(),
       );
+      if (revalResult.error != null) return revalResult.error!;
+      effectiveEntries = revalResult.entries;
+    }
+
+    // Step 4: Validate stock availability.
+    final List<SalesInvoiceLineInput> lines = _buildInvoiceLines(
+      effectiveEntries,
+      warehouse: ctx.warehouse,
+      qtyMultiplier: checkoutDraft.isReturnMode ? -1 : 1,
+    );
+    if (!checkoutDraft.isReturnMode) {
+      final PosCheckoutFlowResult? stockError =
+          await _validateStock(warehouse: ctx.warehouse, lines: lines);
+      if (stockError != null) return stockError;
+    }
+
+    // Step 5: Create and submit the invoice.
+    return _createAndSubmitInvoice(
+      checkoutDraft: checkoutDraft,
+      ctx: ctx,
+      lines: lines,
+      effectiveEntries: effectiveEntries,
+      normalizedPaymentMode: paymentMode.trim(),
+    );
+  }
+
+  // ── Step 1 helper: input validation ─────────────────────
+
+  PosCheckoutFlowResult? _validateCheckoutInputs({
+    required List<PosCartEntry> cartEntries,
+    required PosCheckoutDraft checkoutDraft,
+    required String paymentMode,
+  }) {
+    if (cartEntries.isEmpty) {
+      appTraceWarning(_logger, AppTraceDomain.pos,
+          stage: 'confirm_validation_failed',
+          details: const <String, dynamic>{'reason': 'cart_empty'});
       return const PosCheckoutFlowResult.validationError(
         'Cart is empty. Add items before confirming payment.',
       );
     }
-
-    final String normalizedPaymentMode = paymentMode.trim();
-    if (normalizedPaymentMode.isEmpty) {
-      appTraceWarning(
-        _logger,
-        AppTraceDomain.pos,
-        stage: 'confirm_validation_failed',
-        details: const <String, dynamic>{'reason': 'payment_mode_missing'},
-      );
+    if (paymentMode.trim().isEmpty) {
+      appTraceWarning(_logger, AppTraceDomain.pos,
+          stage: 'confirm_validation_failed',
+          details: const <String, dynamic>{'reason': 'payment_mode_missing'});
       return const PosCheckoutFlowResult.validationError(
         'Select a pay method before confirming payment.',
       );
     }
-
-    if (checkoutDraft.hasPendingSubmit) {
-      appTraceInfo(
-        _logger,
-        AppTraceDomain.pos,
-        stage: 'confirm_redirect_retry_submit',
-      );
-      return retryPendingSubmit(checkoutDraft);
-    }
-
     final String returnAgainstInvoiceId =
         checkoutDraft.returnAgainstInvoiceId.trim();
     if (checkoutDraft.isReturnMode && returnAgainstInvoiceId.isEmpty) {
@@ -275,10 +325,18 @@ class PosCheckoutFlowController {
         'Return source invoice is missing. Start the return again from Sales Invoice.',
       );
     }
+    return null;
+  }
 
+  // ── Step 2 helper: profile/context resolution ───────────
+
+  Future<_ResolvedCheckoutContext> _resolveCheckoutContext({
+    required PosCheckoutDraft checkoutDraft,
+  }) async {
     final PosProfileEntity? posProfile = _username.isEmpty
         ? null
-        : await _posProfilesController.getDefaultPosProfileForUser(_username);
+        : await _posProfilesController
+            .getDefaultPosProfileForUser(_username);
 
     final String customer = checkoutDraft.customer.trim().isNotEmpty
         ? checkoutDraft.customer.trim()
@@ -290,173 +348,175 @@ class PosCheckoutFlowController {
     final String priceList = checkoutDraft.priceList.trim().isNotEmpty
         ? checkoutDraft.priceList.trim()
         : posProfile?.priceList.trim() ?? '';
-    appTraceInfo(
-      _logger,
-      AppTraceDomain.pos,
-      stage: 'profile_resolved',
-      details: <String, dynamic>{
-        'hasProfile': posProfile != null,
-        'hasCustomer': customer.isNotEmpty,
-        'hasWarehouse': warehouse.isNotEmpty,
-        'hasCurrency': currency.isNotEmpty,
-        'hasPriceList': priceList.isNotEmpty,
-      },
-    );
 
-    if (customer.isEmpty) {
-      appTraceWarning(
-        _logger,
-        AppTraceDomain.pos,
-        stage: 'confirm_validation_failed',
-        details: const <String, dynamic>{'reason': 'customer_missing'},
-      );
+    appTraceInfo(_logger, AppTraceDomain.pos,
+        stage: 'profile_resolved',
+        details: <String, dynamic>{
+          'hasProfile': posProfile != null,
+          'hasCustomer': customer.isNotEmpty,
+          'hasWarehouse': warehouse.isNotEmpty,
+          'hasCurrency': currency.isNotEmpty,
+          'hasPriceList': priceList.isNotEmpty,
+        });
+
+    return _ResolvedCheckoutContext(
+      customer: customer,
+      warehouse: warehouse,
+      currency: currency,
+      priceList: priceList,
+    );
+  }
+
+  PosCheckoutFlowResult? _validateResolvedContext(
+      _ResolvedCheckoutContext ctx) {
+    if (ctx.customer.isEmpty) {
+      appTraceWarning(_logger, AppTraceDomain.pos,
+          stage: 'confirm_validation_failed',
+          details: const <String, dynamic>{'reason': 'customer_missing'});
       return const PosCheckoutFlowResult.validationError(
         'Customer is required for POS checkout.',
       );
     }
-    if (warehouse.isEmpty) {
-      appTraceWarning(
-        _logger,
-        AppTraceDomain.pos,
-        stage: 'confirm_validation_failed',
-        details: const <String, dynamic>{'reason': 'warehouse_missing'},
-      );
+    if (ctx.warehouse.isEmpty) {
+      appTraceWarning(_logger, AppTraceDomain.pos,
+          stage: 'confirm_validation_failed',
+          details: const <String, dynamic>{'reason': 'warehouse_missing'});
       return const PosCheckoutFlowResult.validationError(
         'Warehouse is required. Choose one or configure a default POS Profile warehouse.',
       );
     }
-    if (currency.isEmpty || priceList.isEmpty) {
-      appTraceWarning(
-        _logger,
-        AppTraceDomain.pos,
-        stage: 'confirm_validation_failed',
-        details: <String, dynamic>{
-          'reason': 'profile_incomplete',
-          'hasCurrency': currency.isNotEmpty,
-          'hasPriceList': priceList.isNotEmpty,
-        },
-      );
+    if (ctx.currency.isEmpty || ctx.priceList.isEmpty) {
+      appTraceWarning(_logger, AppTraceDomain.pos,
+          stage: 'confirm_validation_failed',
+          details: <String, dynamic>{
+            'reason': 'profile_incomplete',
+            'hasCurrency': ctx.currency.isNotEmpty,
+            'hasPriceList': ctx.priceList.isNotEmpty,
+          });
       return const PosCheckoutFlowResult.validationError(
         'POS Profile is missing currency or selling price list. Please configure the default POS Profile for this user.',
       );
     }
+    return null;
+  }
 
-    final List<PosCartEntry> effectiveEntries;
-    if (checkoutDraft.isReturnMode) {
-      effectiveEntries = cartEntries
-          .map((PosCartEntry entry) => entry.clearRevalidationWarning())
-          .toList(growable: false);
-    } else {
-      final _PosCartRevalidationOutcome revalidation =
-          await _revalidateCartEntries(
-            cartEntries: cartEntries,
-            warehouse: warehouse,
-            postingDate: checkoutDraft.date.trim(),
-            priceList: priceList,
-          );
-      if (revalidation.hasStateChanges) {
-        await _posCartController.replaceEntries(
-          revalidation.entries,
-          markOpen: false,
+  // ── Step 3 helper: cart revalidation ────────────────────
+
+  Future<_RevalResult> _revalidateAndUpdateCart({
+    required List<PosCartEntry> cartEntries,
+    required _ResolvedCheckoutContext ctx,
+    required String postingDate,
+  }) async {
+    final _PosCartRevalidationOutcome revalidation =
+        await _revalidateCartEntries(
+          cartEntries: cartEntries,
+          warehouse: ctx.warehouse,
+          postingDate: postingDate,
+          priceList: ctx.priceList,
         );
-      }
-      if (revalidation.hasBlockingChanges) {
-        appTraceWarning(
-          _logger,
-          AppTraceDomain.pos,
+    if (revalidation.hasStateChanges) {
+      await _posCartController.replaceEntries(
+        revalidation.entries,
+        markOpen: false,
+      );
+    }
+    if (revalidation.hasBlockingChanges) {
+      appTraceWarning(_logger, AppTraceDomain.pos,
           stage: 'cart_revalidation_failed',
           details: <String, dynamic>{
             'priceChanged': revalidation.hasPriceChanges,
             'batchInvalid': revalidation.hasBatchIssues,
             'message': revalidation.message,
-          },
-        );
-        return PosCheckoutFlowResult.validationError(revalidation.message);
-      }
-      effectiveEntries = revalidation.entries;
+          });
+      return _RevalResult.blocked(
+        PosCheckoutFlowResult.validationError(revalidation.message),
+      );
     }
-    final List<SalesInvoiceLineInput> lines = _buildInvoiceLines(
-      effectiveEntries,
-      warehouse: warehouse,
-      qtyMultiplier: checkoutDraft.isReturnMode ? -1 : 1,
-    );
-    if (!checkoutDraft.isReturnMode) {
-      final SalesInvoiceStockValidationResult stockValidation =
-          await _salesInvoicesController.validateStockAvailability(
-            warehouse: warehouse,
-            lines: lines,
-          );
-      if (!stockValidation.isValid) {
-        appTraceWarning(
-          _logger,
-          AppTraceDomain.pos,
+    return _RevalResult.ok(revalidation.entries);
+  }
+
+  // ── Step 4 helper: stock validation ─────────────────────
+
+  Future<PosCheckoutFlowResult?> _validateStock({
+    required String warehouse,
+    required List<SalesInvoiceLineInput> lines,
+  }) async {
+    final SalesInvoiceStockValidationResult stockValidation =
+        await _salesInvoicesController.validateStockAvailability(
+          warehouse: warehouse,
+          lines: lines,
+        );
+    if (!stockValidation.isValid) {
+      appTraceWarning(_logger, AppTraceDomain.pos,
           stage: 'stock_validation_failed',
           details: <String, dynamic>{
             'message': stockValidation.message ?? 'Insufficient stock.',
-          },
-        );
-        return PosCheckoutFlowResult.validationError(
-          stockValidation.message ?? 'Insufficient stock.',
-        );
-      }
+          });
+      return PosCheckoutFlowResult.validationError(
+        stockValidation.message ?? 'Insufficient stock.',
+      );
     }
+    return null;
+  }
 
+  // ── Step 5 helper: create + submit invoice ───────────────
+
+  Future<PosCheckoutFlowResult> _createAndSubmitInvoice({
+    required PosCheckoutDraft checkoutDraft,
+    required _ResolvedCheckoutContext ctx,
+    required List<SalesInvoiceLineInput> lines,
+    required List<PosCartEntry> effectiveEntries,
+    required String normalizedPaymentMode,
+  }) async {
     final double subtotal = effectiveEntries.fold<double>(
       0,
       (double sum, PosCartEntry entry) => sum + entry.total,
     );
-    final double paymentAmount = checkoutDraft.isReturnMode ? -subtotal : subtotal;
+    final double paymentAmount =
+        checkoutDraft.isReturnMode ? -subtotal : subtotal;
+
     final SalesInvoiceCreateResult createResult =
         await _salesInvoicesController.createSalesInvoiceWithResult(
           isReturn: checkoutDraft.isReturnMode,
-          returnAgainst: returnAgainstInvoiceId,
-          customer: customer,
+          returnAgainst: checkoutDraft.returnAgainstInvoiceId.trim(),
+          customer: ctx.customer,
           postingDate: checkoutDraft.date.trim(),
-          currency: currency,
-          priceList: priceList,
-          sourceWarehouse: warehouse,
-        updateStock: true,
-        isPos: true,
-        paymentMode: normalizedPaymentMode,
-        paymentAmount: paymentAmount,
-        customerEmail: checkoutDraft.email.trim(),
-        customerPhoneNumber: checkoutDraft.phoneNumber.trim(),
-        lines: lines,
-      );
+          currency: ctx.currency,
+          priceList: ctx.priceList,
+          sourceWarehouse: ctx.warehouse,
+          updateStock: true,
+          isPos: true,
+          paymentMode: normalizedPaymentMode,
+          paymentAmount: paymentAmount,
+          customerEmail: checkoutDraft.email.trim(),
+          customerPhoneNumber: checkoutDraft.phoneNumber.trim(),
+          lines: lines,
+        );
     if (createResult.failure != null) {
-      appTraceWarning(
-        _logger,
-        AppTraceDomain.pos,
-        stage: 'create_failed',
-        details: <String, dynamic>{
-          'message': createResult.failure!.message,
-        },
-      );
+      appTraceWarning(_logger, AppTraceDomain.pos,
+          stage: 'create_failed',
+          details: <String, dynamic>{
+            'message': createResult.failure!.message,
+          });
       return PosCheckoutFlowResult.failure(createResult.failure!);
     }
 
-    appTraceInfo(
-      _logger,
-      AppTraceDomain.pos,
-      stage: 'draft_created',
-      details: <String, dynamic>{'invoiceId': createResult.invoiceId},
-    );
+    appTraceInfo(_logger, AppTraceDomain.pos,
+        stage: 'draft_created',
+        details: <String, dynamic>{'invoiceId': createResult.invoiceId});
     await _checkoutDraftController.markCreatedNotSubmitted(
-      createResult.invoiceId,
-    );
+        createResult.invoiceId);
 
-    final Failure? submitFailure = await _salesInvoicesController
-        .submitSalesInvoice(createResult.invoiceId);
+    final Failure? submitFailure =
+        await _salesInvoicesController.submitSalesInvoice(
+            createResult.invoiceId);
     if (submitFailure != null) {
-      appTraceWarning(
-        _logger,
-        AppTraceDomain.pos,
-        stage: 'submit_failed',
-        details: <String, dynamic>{
-          'invoiceId': createResult.invoiceId,
-          'message': submitFailure.message,
-        },
-      );
+      appTraceWarning(_logger, AppTraceDomain.pos,
+          stage: 'submit_failed',
+          details: <String, dynamic>{
+            'invoiceId': createResult.invoiceId,
+            'message': submitFailure.message,
+          });
       await _checkoutDraftController.markSubmitFailed(createResult.invoiceId);
       return PosCheckoutFlowResult.draftCreatedPendingSubmit(
         invoiceId: createResult.invoiceId,
@@ -467,12 +527,9 @@ class PosCheckoutFlowController {
 
     await _posCartController.clear();
     await _checkoutDraftController.clear();
-    appTraceInfo(
-      _logger,
-      AppTraceDomain.pos,
-      stage: 'checkout_completed',
-      details: <String, dynamic>{'invoiceId': createResult.invoiceId},
-    );
+    appTraceInfo(_logger, AppTraceDomain.pos,
+        stage: 'checkout_completed',
+        details: <String, dynamic>{'invoiceId': createResult.invoiceId});
     return PosCheckoutFlowResult.success(createResult.invoiceId);
   }
 
@@ -707,4 +764,35 @@ class _PosCartRevalidationOutcome {
     }
     return 'Cart items need review before checkout.';
   }
+}
+
+/// Resolved POS profile defaults merged with the checkout draft values.
+/// Used internally by [PosCheckoutFlowController._resolveCheckoutContext].
+class _ResolvedCheckoutContext {
+  const _ResolvedCheckoutContext({
+    required this.customer,
+    required this.warehouse,
+    required this.currency,
+    required this.priceList,
+  });
+
+  final String customer;
+  final String warehouse;
+  final String currency;
+  final String priceList;
+}
+
+/// Return value of [PosCheckoutFlowController._revalidateAndUpdateCart].
+/// Carries either a blocking [error] result or the [entries] to proceed with.
+class _RevalResult {
+  const _RevalResult._({this.error, this.entries = const <PosCartEntry>[]});
+
+  factory _RevalResult.ok(List<PosCartEntry> entries) =>
+      _RevalResult._(entries: entries);
+
+  factory _RevalResult.blocked(PosCheckoutFlowResult error) =>
+      _RevalResult._(error: error);
+
+  final PosCheckoutFlowResult? error;
+  final List<PosCartEntry> entries;
 }

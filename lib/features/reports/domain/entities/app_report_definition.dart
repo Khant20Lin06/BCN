@@ -1,6 +1,7 @@
 enum AppReportDataMode {
   availableBatchList,
   salesSummaryByItemList,
+  salesAnalysisByQtyList,
   stockBalanceWithPricesList,
   salesTotalByCustomerWithInvoiceList,
   paymentLedgerList,

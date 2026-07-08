@@ -225,15 +225,7 @@ class AppPermissionResolver {
     final bool isCashierRole =
         !isAdminRole && session.roles.any(_isPosCashierRole);
     if (!isAdminRole && isCashierRole) {
-      const Set<AppModule> cashierAllowedModules = <AppModule>{
-        AppModule.customers,
-        AppModule.salesInvoices,
-        AppModule.territories,
-        AppModule.stockBalances,
-        AppModule.stockTaking,
-        AppModule.expenseEntries,
-      };
-      if (!cashierAllowedModules.contains(module)) {
+      if (!_cashierModules.contains(module)) {
         return PermissionFlags.none;
       }
     }
@@ -322,296 +314,90 @@ class AppPermissionResolver {
     return !isAdmin(session) && session.roles.any(_isPosCashierRole);
   }
 
+  // ── Data-driven route → module mapping ──────────────────
+  // Each entry: route-prefix → module.  The resolver applies the standard
+  // read / create (/new) / write (/edit) pattern automatically.
+  // Routes that deviate from the pattern are handled explicitly below.
+  static const Map<String, AppModule> _routePrefixToModule =
+      <String, AppModule>{
+    '/items':             AppModule.items,
+    '/item-groups':       AppModule.itemGroups,
+    '/brands':            AppModule.brands,
+    '/batches':           AppModule.batches,
+    '/warehouses':        AppModule.warehouses,
+    '/territories':       AppModule.territories,
+    '/suppliers':         AppModule.suppliers,
+    '/purchase-invoices': AppModule.purchaseInvoices,
+    '/mode-of-payments':  AppModule.modeOfPayments,
+    '/customers':         AppModule.customers,
+    '/sales-invoices':    AppModule.salesInvoices,
+    '/item-prices':       AppModule.itemPrices,
+    '/stock-taking':      AppModule.stockTaking,
+    '/profile':           AppModule.profile,
+  };
+
+  // Routes that are always read-only regardless of sub-path.
+  static const Map<String, AppModule> _readOnlyRoutePrefixes =
+      <String, AppModule>{
+    '/pos-profiles':   AppModule.posProfiles,
+    '/stock-balances': AppModule.stockBalances,
+    '/expense-types':  AppModule.expenses,
+    '/expense-entries': AppModule.expenseEntries,
+  };
+
+  // Report routes — all require only the `reports` read permission.
+  static const Set<String> _reportRoutes = <String>{
+    '/available-batch-report',
+    '/bcn-payment-ledger',
+    '/bcn-sales-analysis-by-qty',
+    '/bcn-sales-summary-by-item',
+    '/bcn-sales-summary-v2',
+    '/bcn-stock-balance-with-prices',
+    '/bcn-sales-total-by-customer-with-invoice',
+  };
+
   static _RoutePermission? _routePermissionForLocation(String location) {
-    if (location == '/items' || location.startsWith('/items/')) {
-      if (location == '/items/new') {
-        return const _RoutePermission(AppModule.items, PermissionAction.create);
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(AppModule.items, PermissionAction.write);
-      }
-      return const _RoutePermission(AppModule.items, PermissionAction.read);
+    // Report routes.
+    if (_reportRoutes.contains(location)) {
+      return const _RoutePermission(AppModule.reports, PermissionAction.read);
     }
 
-    if (location == '/item-groups' || location.startsWith('/item-groups/')) {
-      if (location == '/item-groups/new') {
-        return const _RoutePermission(
-          AppModule.itemGroups,
-          PermissionAction.create,
-        );
+    // Read-only prefixes.
+    for (final MapEntry<String, AppModule> e
+        in _readOnlyRoutePrefixes.entries) {
+      if (location == e.key || location.startsWith('${e.key}/')) {
+        return _RoutePermission(e.value, PermissionAction.read);
       }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.itemGroups,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(
-        AppModule.itemGroups,
-        PermissionAction.read,
-      );
     }
 
-    if (location == '/brands' || location.startsWith('/brands/')) {
-      if (location == '/brands/new') {
-        return const _RoutePermission(
-          AppModule.brands,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(AppModule.brands, PermissionAction.write);
-      }
-      return const _RoutePermission(AppModule.brands, PermissionAction.read);
-    }
-
-    if (location == '/batches' || location.startsWith('/batches/')) {
-      if (location == '/batches/new') {
-        return const _RoutePermission(
-          AppModule.batches,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.batches,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(AppModule.batches, PermissionAction.read);
-    }
-
-    if (location == '/warehouses' || location.startsWith('/warehouses/')) {
-      if (location == '/warehouses/new') {
-        return const _RoutePermission(
-          AppModule.warehouses,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.warehouses,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(
-        AppModule.warehouses,
-        PermissionAction.read,
-      );
-    }
-
-    if (location == '/territories' || location.startsWith('/territories/')) {
-      if (location == '/territories/new') {
-        return const _RoutePermission(
-          AppModule.territories,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.territories,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(
-        AppModule.territories,
-        PermissionAction.read,
-      );
-    }
-
-    if (location == '/suppliers' || location.startsWith('/suppliers/')) {
-      if (location == '/suppliers/new') {
-        return const _RoutePermission(
-          AppModule.suppliers,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.suppliers,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(AppModule.suppliers, PermissionAction.read);
-    }
-
-    if (location == '/purchase-invoices' ||
-        location.startsWith('/purchase-invoices/')) {
-      if (location == '/purchase-invoices/new') {
-        return const _RoutePermission(
-          AppModule.purchaseInvoices,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.purchaseInvoices,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(
-        AppModule.purchaseInvoices,
-        PermissionAction.read,
-      );
-    }
-
-    if (location == '/mode-of-payments' ||
-        location.startsWith('/mode-of-payments/')) {
-      if (location == '/mode-of-payments/new') {
-        return const _RoutePermission(
-          AppModule.modeOfPayments,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.modeOfPayments,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(
-        AppModule.modeOfPayments,
-        PermissionAction.read,
-      );
-    }
-
-    if (location == '/pos-profiles' || location.startsWith('/pos-profiles/')) {
-      return const _RoutePermission(
-        AppModule.posProfiles,
-        PermissionAction.read,
-      );
-    }
-
-    if (location == '/customers' || location.startsWith('/customers/')) {
-      if (location == '/customers/new') {
-        return const _RoutePermission(
-          AppModule.customers,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.customers,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(AppModule.customers, PermissionAction.read);
-    }
-
-    if (location == '/sales-invoices' ||
-        location.startsWith('/sales-invoices/')) {
-      if (location == '/sales-invoices/new') {
-        return const _RoutePermission(
-          AppModule.salesInvoices,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.salesInvoices,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(
-        AppModule.salesInvoices,
-        PermissionAction.read,
-      );
-    }
-
-    if (location == '/item-prices' || location.startsWith('/item-prices/')) {
-      if (location == '/item-prices/new') {
-        return const _RoutePermission(
-          AppModule.itemPrices,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.itemPrices,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(
-        AppModule.itemPrices,
-        PermissionAction.read,
-      );
-    }
-
-    if (location == '/stock-balances' ||
-        location.startsWith('/stock-balances/')) {
-      return const _RoutePermission(
-        AppModule.stockBalances,
-        PermissionAction.read,
-      );
-    }
-
-    if (location == '/stock-taking' || location.startsWith('/stock-taking/')) {
-      if (location == '/stock-taking/new') {
-        return const _RoutePermission(
-          AppModule.stockTaking,
-          PermissionAction.create,
-        );
-      }
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.stockTaking,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(AppModule.stockTaking, PermissionAction.read);
-    }
-
+    // Expenses: root = create; sub-paths follow standard pattern.
     if (location == '/expenses') {
       return const _RoutePermission(
-        AppModule.expenseEntries,
-        PermissionAction.create,
-      );
+          AppModule.expenseEntries, PermissionAction.create);
     }
-
     if (location.startsWith('/expenses/')) {
-      if (location.endsWith('/edit')) {
-        return const _RoutePermission(
-          AppModule.expenseEntries,
-          PermissionAction.write,
-        );
-      }
-      return const _RoutePermission(
+      return _RoutePermission(
         AppModule.expenseEntries,
-        PermissionAction.read,
+        location.endsWith('/edit')
+            ? PermissionAction.write
+            : PermissionAction.read,
       );
     }
 
-    if (location == '/expense-types' ||
-        location.startsWith('/expense-types/')) {
-      return const _RoutePermission(AppModule.expenses, PermissionAction.read);
-    }
-
-    if (location == '/expense-entries' ||
-        location.startsWith('/expense-entries/')) {
-      return const _RoutePermission(
-        AppModule.expenseEntries,
-        PermissionAction.read,
-      );
-    }
-
-    if (location == '/profile' || location.startsWith('/profile/')) {
-      if (location.contains('/edit')) {
-        return const _RoutePermission(
-          AppModule.profile,
-          PermissionAction.write,
-        );
+    // Standard CRUD prefix pattern: /prefix → read, /prefix/new → create,
+    // /prefix/.../edit → write.
+    for (final MapEntry<String, AppModule> e in _routePrefixToModule.entries) {
+      if (location == e.key || location.startsWith('${e.key}/')) {
+        final PermissionAction action;
+        if (location == '${e.key}/new') {
+          action = PermissionAction.create;
+        } else if (location.contains('/edit')) {
+          action = PermissionAction.write;
+        } else {
+          action = PermissionAction.read;
+        }
+        return _RoutePermission(e.value, action);
       }
-      return const _RoutePermission(AppModule.profile, PermissionAction.read);
-    }
-
-    if (location == '/available-batch-report' ||
-        location == '/bcn-payment-ledger' ||
-        location == '/bcn-sales-analysis-by-qty' ||
-        location == '/bcn-sales-summary-by-item' ||
-        location == '/bcn-sales-summary-v2' ||
-        location == '/bcn-stock-balance-with-prices' ||
-        location == '/bcn-sales-total-by-customer-with-invoice') {
-      return const _RoutePermission(AppModule.reports, PermissionAction.read);
     }
 
     return null;
@@ -983,15 +769,31 @@ class AppPermissionResolver {
     return null;
   }
 
+  // ── Role name constants ──────────────────────────────────
+  // Single source of truth for role strings.  Update here when roles change.
+  static const String _roleAdmin    = 'bcn eazy pos admin';
+  static const String _roleCashier  = 'bcn eazy pos cashier';
+  static const String _roleSysMgr   = 'system manager';
+
   static bool _isAdminRole(String role) {
-    final String normalized = role.trim().toLowerCase();
-    return normalized == 'bcn eazy pos admin' || normalized == 'system manager';
+    final String n = role.trim().toLowerCase();
+    return n == _roleAdmin || n == _roleSysMgr;
   }
 
   static bool _isPosCashierRole(String role) {
-    final String normalized = role.trim().toLowerCase();
-    return normalized == 'bcn eazy pos cashier';
+    return role.trim().toLowerCase() == _roleCashier;
   }
+
+  // ── Cashier allowed modules ──────────────────────────────
+  // Listed here so adding a new cashier-accessible module is a one-line change.
+  static const Set<AppModule> _cashierModules = <AppModule>{
+    AppModule.customers,
+    AppModule.salesInvoices,
+    AppModule.territories,
+    AppModule.stockBalances,
+    AppModule.stockTaking,
+    AppModule.expenseEntries,
+  };
 }
 
 class _RoutePermission {

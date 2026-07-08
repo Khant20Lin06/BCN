@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../printing/thermal_printer_config.dart';
 import '../printing/printer_interface.dart';
 import '../printing/usb_printer_config.dart';
+import '../printing/wifi_printer_config.dart';
 import '../../app/theme/theme_customization.dart';
 import '../permissions/permission_flags.dart';
 import '../../features/auth/domain/entities/session_entity.dart';
@@ -27,10 +28,17 @@ class SecureStorageService {
   static const String _preferredUsbPrinterKey = 'preferred_usb_printer';
   static const String _preferredUsbPrintFormatKey =
       'preferred_usb_print_format';
+  static const String _preferredWifiPrinterKey = 'preferred_wifi_printer';
+  static const String _preferredWifiPrintFormatKey =
+      'preferred_wifi_print_format';
   static const String _preferredPrinterInterfaceKey =
       'preferred_printer_interface';
   static const String _preferredEscPosImageFallbackKey =
       'preferred_esc_pos_image_fallback';
+  static const String _preferredMyanmarFontScaleKey =
+      'preferred_myanmar_font_scale';
+  static const String _preferredLatinFontScaleKey =
+      'preferred_latin_font_scale';
   static const String _preferredAppLocaleKey = 'preferred_app_locale';
   static const String _preferredDateFormatKey = 'preferred_date_format';
   static const String _preferredAvailableBatchDateKey =
@@ -46,6 +54,11 @@ class SecureStorageService {
 
   final FlutterSecureStorage _storage;
 
+  // Sessions older than 30 days are treated as expired and cleared locally.
+  // The server may still honour the cookie, but requiring a fresh login after
+  // 30 days of inactivity reduces the risk from stolen devices.
+  static const Duration _sessionMaxAge = Duration(days: 30);
+
   Future<void> saveSession(SessionEntity session) async {
     final String normalizedBaseUrl = _normalizeBaseUrl(session.baseUrl);
     await _storage.write(
@@ -56,6 +69,7 @@ class SecureStorageService {
         'cookieHeader': session.cookieHeader,
         'roles': session.roles,
         'hasDeskAccess': session.hasDeskAccess,
+        'savedAt': DateTime.now().millisecondsSinceEpoch,
         'permissions': session.permissions.map(
           (String key, PermissionFlags value) =>
               MapEntry<String, Object?>(key, value.toJson()),
@@ -75,6 +89,18 @@ class SecureStorageService {
     if (map == null) {
       return null;
     }
+
+    // Enforce session age limit — clear and force re-login if too old.
+    final int savedAtMs = map['savedAt'] as int? ?? 0;
+    if (savedAtMs > 0) {
+      final DateTime savedAt =
+          DateTime.fromMillisecondsSinceEpoch(savedAtMs);
+      if (DateTime.now().difference(savedAt) > _sessionMaxAge) {
+        await clearSession();
+        return null;
+      }
+    }
+
     final List<dynamic> rawRoles =
         (map['roles'] as List<dynamic>?) ?? const <dynamic>[];
     final List<String> roles = rawRoles
@@ -251,6 +277,55 @@ class SecureStorageService {
     await _storage.delete(key: _preferredUsbPrintFormatKey);
   }
 
+  // ── WiFi printer ──────────────────────────────────────────
+
+  Future<void> savePreferredWifiPrinter(WifiPrinterConfig printer) async {
+    await _storage.write(
+      key: _preferredWifiPrinterKey,
+      value: jsonEncode(printer.toJson()),
+    );
+  }
+
+  Future<WifiPrinterConfig?> getPreferredWifiPrinter() async {
+    final String? raw = await _readSafely(_preferredWifiPrinterKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    final Map<String, dynamic>? map = _decodeJsonMap(
+      raw,
+      _preferredWifiPrinterKey,
+    );
+    if (map == null) {
+      return null;
+    }
+    return WifiPrinterConfig.fromJson(map);
+  }
+
+  Future<void> clearPreferredWifiPrinter() async {
+    await _storage.delete(key: _preferredWifiPrinterKey);
+  }
+
+  Future<void> savePreferredWifiPrintFormat(String? printFormat) async {
+    final String normalized = (printFormat ?? '').trim();
+    await _storage.write(
+      key: _preferredWifiPrintFormatKey,
+      value: normalized,
+    );
+  }
+
+  Future<String?> getPreferredWifiPrintFormat() async {
+    final String? raw = await _readSafely(_preferredWifiPrintFormatKey);
+    if (raw == null) {
+      return null;
+    }
+    final String normalized = raw.trim();
+    return normalized.isEmpty ? null : normalized;
+  }
+
+  Future<void> clearPreferredWifiPrintFormat() async {
+    await _storage.delete(key: _preferredWifiPrintFormatKey);
+  }
+
   Future<void> savePreferredPrinterInterface(PrinterInterface value) async {
     await _storage.write(key: _preferredPrinterInterfaceKey, value: value.name);
   }
@@ -287,6 +362,32 @@ class SecureStorageService {
       return false;
     }
     return null;
+  }
+
+  Future<void> saveMyanmarFontScale(double scale) async {
+    await _storage.write(
+      key: _preferredMyanmarFontScaleKey,
+      value: scale.toString(),
+    );
+  }
+
+  Future<double?> getMyanmarFontScale() async {
+    final String? raw = await _readSafely(_preferredMyanmarFontScaleKey);
+    if (raw == null || raw.trim().isEmpty) return null;
+    return double.tryParse(raw.trim());
+  }
+
+  Future<void> saveLatinFontScale(double scale) async {
+    await _storage.write(
+      key: _preferredLatinFontScaleKey,
+      value: scale.toString(),
+    );
+  }
+
+  Future<double?> getLatinFontScale() async {
+    final String? raw = await _readSafely(_preferredLatinFontScaleKey);
+    if (raw == null || raw.trim().isEmpty) return null;
+    return double.tryParse(raw.trim());
   }
 
   Future<void> clearPreferredEscPosImageFallbackEnabled() async {

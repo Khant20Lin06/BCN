@@ -18,7 +18,7 @@ class AppFieldClearButton extends StatelessWidget {
     return IconButton(
       key: appFieldClearButtonKey,
       onPressed: onPressed,
-      tooltip: AppLocalizations.of(context)!.clearLabel,
+      tooltip: AppLocalizations.of(context)?.clearLabel ?? 'Clear',
       icon: const Icon(Icons.close_rounded),
       iconSize: 18,
       visualDensity: VisualDensity.compact,
@@ -40,7 +40,7 @@ Widget? buildHoverClearSuffix({
   Widget? fallbackIcon,
 }) {
   final List<Widget> children = <Widget>[];
-  if (enabled && hasValue) {
+  if (hovering && enabled && hasValue) {
     children.add(AppFieldClearButton(onPressed: onClear));
   }
   if (fallbackIcon != null) {

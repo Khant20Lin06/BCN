@@ -23,6 +23,7 @@ import '../controllers/pos_catalog_controller.dart';
 import '../controllers/pos_cart_controller.dart';
 import '../controllers/pos_checkout_draft_controller.dart';
 import '../controllers/pos_user_info_prompt_controller.dart';
+import '../state/pos_page_ui_state.dart';
 import '../widgets/pos_add_to_cart_sheet.dart';
 import '../widgets/pos_header.dart';
 import '../widgets/pos_information_sheet.dart';
@@ -45,7 +46,6 @@ class PosPage extends ConsumerStatefulWidget {
 }
 
 class _PosPageState extends ConsumerState<PosPage> {
-  static const int _pageSize = 12;
   static const double _prefetchExtent = 420;
   static const double _prefetchViewportFraction = 0.7;
 
@@ -53,15 +53,10 @@ class _PosPageState extends ConsumerState<PosPage> {
   late final ScrollController _scrollController;
   final List<DoctypeLiveRefreshBinding> _liveRefreshBindings =
       <DoctypeLiveRefreshBinding>[];
-  _PosCatalogLayout _catalogLayout = _PosCatalogLayout.list;
   String _searchTerm = '';
-  int _visibleCount = _pageSize;
-  bool _isLoadingMore = false;
-  bool _catalogRefreshPending = false;
-  bool _initialCheckoutInfoPromptHandled = false;
-  bool _showingCheckoutInfoSheet = false;
-  int _lastHandledUserInfoPromptToken = 0;
-  bool _returnCartOpened = false;
+
+  PosPageUiController get _ui =>
+      ref.read(posPageUiControllerProvider.notifier);
 
   @override
   void initState() {
@@ -125,7 +120,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     final PosCheckoutDraft draft = ref.read(posCheckoutDraftProvider);
     final List<PosCartEntry> entries = ref.read(posCartControllerProvider);
     if (draft.isReturnMode && entries.isNotEmpty) {
-      _initialCheckoutInfoPromptHandled = true;
+      _ui.markInitialPromptHandled();
       _openReturnCartIfNeeded();
     }
   }
@@ -153,7 +148,7 @@ class _PosPageState extends ConsumerState<PosPage> {
         currentDraft.returnAgainstInvoiceId.trim() ==
             normalizedReturnAgainst &&
         currentEntries.isNotEmpty) {
-      _initialCheckoutInfoPromptHandled = true;
+      _ui.markInitialPromptHandled();
       await _loadCatalogWithPosContext(forceRefresh: true);
       _openReturnCartIfNeeded();
       return;
@@ -211,7 +206,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     if (!mounted) {
       return;
     }
-    _initialCheckoutInfoPromptHandled = true;
+    _ui.markInitialPromptHandled();
     await _loadCatalogWithPosContext(forceRefresh: true);
     if (!mounted) {
       return;
@@ -301,10 +296,10 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   void _openReturnCartIfNeeded() {
-    if (_returnCartOpened || !mounted) {
+    if (ref.read(posPageUiControllerProvider).returnCartOpened || !mounted) {
       return;
     }
-    _returnCartOpened = true;
+    _ui.markReturnCartOpened();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
@@ -353,9 +348,7 @@ class _PosPageState extends ConsumerState<PosPage> {
       if (!mounted) {
         return;
       }
-      setState(() {
-        _catalogRefreshPending = false;
-      });
+      _ui.clearCatalogRefreshPending();
       _restoreUiStateFromCatalog(currentState);
       _scheduleCatalogPrefetchIfNeeded();
       return;
@@ -365,9 +358,7 @@ class _PosPageState extends ConsumerState<PosPage> {
       return;
     }
     _restoreUiStateFromCatalog(ref.read(posCatalogControllerProvider));
-    setState(() {
-      _catalogRefreshPending = false;
-    });
+    _ui.clearCatalogRefreshPending();
     _scheduleCatalogPrefetchIfNeeded();
   }
 
@@ -386,9 +377,7 @@ class _PosPageState extends ConsumerState<PosPage> {
           if (!mounted) {
             return;
           }
-          setState(() {
-            _catalogRefreshPending = true;
-          });
+          _ui.markCatalogRefreshPending();
         },
       );
       _liveRefreshBindings.add(binding);
@@ -397,10 +386,8 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Future<void> _refreshCatalogFromPendingBanner() async {
-    setState(() {
-      _catalogRefreshPending = false;
-      _visibleCount = _pageSize;
-    });
+    _ui.clearCatalogRefreshPending();
+    _ui.resetVisibleCount();
     await _loadCatalogWithPosContext(forceRefresh: true);
   }
 
@@ -415,12 +402,14 @@ class _PosPageState extends ConsumerState<PosPage> {
     String? title,
     String? submitLabel,
   }) async {
-    if (_showingCheckoutInfoSheet || !mounted) {
+    if (ref.read(posPageUiControllerProvider).showingCheckoutInfoSheet ||
+        !mounted) {
       return null;
     }
-    _showingCheckoutInfoSheet = true;
+    _ui.setShowingCheckoutInfoSheet(true);
     try {
-      final PosCheckoutDraft? updatedDraft = await showModalBottomSheet<PosCheckoutDraft>(
+      final PosCheckoutDraft? updatedDraft =
+          await showModalBottomSheet<PosCheckoutDraft>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -441,24 +430,26 @@ class _PosPageState extends ConsumerState<PosPage> {
       }
       return updatedDraft;
     } finally {
-      _showingCheckoutInfoSheet = false;
+      _ui.setShowingCheckoutInfoSheet(false);
     }
   }
 
   Future<void> _handleInitialUserInfoPrompt() async {
-    if (_initialCheckoutInfoPromptHandled) {
+    final PosPageUiState uiState = ref.read(posPageUiControllerProvider);
+    if (uiState.initialCheckoutInfoPromptHandled) {
       return;
     }
-    _initialCheckoutInfoPromptHandled = true;
+    _ui.markInitialPromptHandled();
     await ref.read(posCheckoutDraftProvider.notifier).ensureReady();
     if (!mounted) {
       return;
     }
     final PosCheckoutDraft draft = ref.read(posCheckoutDraftProvider);
     final int promptToken = ref.read(posUserInfoPromptTokenProvider);
-    final bool hasPendingRetapPrompt = promptToken > _lastHandledUserInfoPromptToken;
+    final bool hasPendingRetapPrompt =
+        promptToken > uiState.lastHandledUserInfoPromptToken;
     if (hasPendingRetapPrompt) {
-      _lastHandledUserInfoPromptToken = promptToken;
+      _ui.acknowledgeUserInfoPromptToken(promptToken);
     }
     if (!hasPendingRetapPrompt && _hasRequiredCheckoutInfo(draft)) {
       return;
@@ -467,10 +458,12 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Future<void> _handleUserInfoRetapPrompt(int promptToken) async {
-    if (promptToken <= _lastHandledUserInfoPromptToken) {
+    final int last =
+        ref.read(posPageUiControllerProvider).lastHandledUserInfoPromptToken;
+    if (promptToken <= last) {
       return;
     }
-    _lastHandledUserInfoPromptToken = promptToken;
+    _ui.acknowledgeUserInfoPromptToken(promptToken);
     await ref.read(posCheckoutDraftProvider.notifier).ensureReady();
     if (!mounted) {
       return;
@@ -509,12 +502,13 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Future<void> _loadMore() async {
-    if (_isLoadingMore) {
+    final PosPageUiState uiState = ref.read(posPageUiControllerProvider);
+    if (uiState.isLoadingMore) {
       return;
     }
     final ItemsState current = ref.read(posCatalogControllerProvider);
-    if (_visibleCount < current.items.length) {
-      setState(() => _visibleCount += _pageSize);
+    if (uiState.visibleCount < current.items.length) {
+      _ui.incrementVisibleCount();
       _scheduleCatalogPrefetchIfNeeded();
       return;
     }
@@ -523,7 +517,7 @@ class _PosPageState extends ConsumerState<PosPage> {
         current.status == ItemsStatus.paginating) {
       return;
     }
-    _isLoadingMore = true;
+    _ui.setLoadingMore(true);
     try {
       final int before = current.items.length;
       await ref.read(posCatalogControllerProvider.notifier).loadNextPage();
@@ -532,17 +526,19 @@ class _PosPageState extends ConsumerState<PosPage> {
       }
       final ItemsState refreshed = ref.read(posCatalogControllerProvider);
       if (refreshed.items.length > before) {
-        setState(() => _visibleCount += _pageSize);
+        _ui.incrementVisibleCount();
       }
       _scheduleCatalogPrefetchIfNeeded();
     } finally {
-      _isLoadingMore = false;
+      _ui.setLoadingMore(false);
     }
   }
 
   void _scheduleCatalogPrefetchIfNeeded() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients || _isLoadingMore) {
+      if (!mounted ||
+          !_scrollController.hasClients ||
+          ref.read(posPageUiControllerProvider).isLoadingMore) {
         return;
       }
       final ItemsState current = ref.read(posCatalogControllerProvider);
@@ -634,18 +630,13 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   void _applySearch(String value) {
     final String normalized = value.trim();
-    final TextSelection selection = TextSelection.collapsed(
-      offset: normalized.length,
-    );
     _searchController.value = _searchController.value.copyWith(
       text: normalized,
-      selection: selection,
+      selection: TextSelection.collapsed(offset: normalized.length),
       composing: TextRange.empty,
     );
-    setState(() {
-      _searchTerm = normalized;
-      _visibleCount = _pageSize;
-    });
+    setState(() => _searchTerm = normalized);
+    _ui.resetVisibleCount();
     ref.read(posCatalogControllerProvider.notifier).onSearchChanged(normalized);
   }
 
@@ -658,10 +649,8 @@ class _PosPageState extends ConsumerState<PosPage> {
       text: '',
       selection: TextSelection.collapsed(offset: 0),
     );
-    setState(() {
-      _searchTerm = '';
-      _visibleCount = _pageSize;
-    });
+    setState(() => _searchTerm = '');
+    _ui.resetVisibleCount();
     ref.read(posCatalogControllerProvider.notifier).onSearchChanged('');
   }
 
@@ -757,6 +746,7 @@ class _PosPageState extends ConsumerState<PosPage> {
       }
     });
 
+    final PosPageUiState ui = ref.watch(posPageUiControllerProvider);
     final ItemsState state = ref.watch(posCatalogControllerProvider);
     final List<PosCartEntry> cartEntries = ref.watch(posCartControllerProvider);
     final PosCheckoutDraft checkoutDraft = ref.watch(posCheckoutDraftProvider);
@@ -767,7 +757,7 @@ class _PosPageState extends ConsumerState<PosPage> {
         .where(_matchesLocalSearch)
         .toList(growable: false);
     final List<ItemEntity> visibleItems = filteredItems
-        .take(_visibleCount)
+        .take(ui.visibleCount)
         .toList(growable: false);
 
     return Column(
@@ -839,7 +829,7 @@ class _PosPageState extends ConsumerState<PosPage> {
               PopupMenuButton<PosSortChoice>(
                 tooltip: l10n.sortLabel,
                 onSelected: (PosSortChoice value) {
-                  setState(() => _visibleCount = _pageSize);
+                  _ui.resetVisibleCount();
                   ref.read(posCatalogControllerProvider.notifier).onSortChanged(
                         field: value.field,
                         ascending: value.ascending,
@@ -889,12 +879,17 @@ class _PosPageState extends ConsumerState<PosPage> {
                       label: Text(l10n.cardViewLabel),
                     ),
                   ],
-                  selected: <_PosCatalogLayout>{_catalogLayout},
+                  selected: <_PosCatalogLayout>{
+                    ui.isListLayout
+                        ? _PosCatalogLayout.list
+                        : _PosCatalogLayout.card,
+                  },
                   onSelectionChanged: (Set<_PosCatalogLayout> values) {
-                    setState(() {
-                      _catalogLayout = values.first;
-                      _visibleCount = _pageSize;
-                    });
+                    if (values.first == _PosCatalogLayout.list) {
+                      _ui.setListLayout();
+                    } else {
+                      _ui.setCardLayout();
+                    }
                   },
                 ),
               ),
@@ -909,35 +904,31 @@ class _PosPageState extends ConsumerState<PosPage> {
             selectedItemGroup: state.query.itemGroup,
             showDisabled: state.query.disabled == true,
             onAllSelected: () {
-              setState(() => _visibleCount = _pageSize);
+              _ui.resetVisibleCount();
               ref
                   .read(posCatalogControllerProvider.notifier)
                   .onFilterChipChanged(showDisabled: false);
             },
             onItemGroupChanged: (String? group) {
-              setState(() => _visibleCount = _pageSize);
+              _ui.resetVisibleCount();
               ref
                   .read(posCatalogControllerProvider.notifier)
                   .onFilterChipChanged(itemGroup: group, showDisabled: false);
             },
             onDisabledSelected: () {
-              setState(() => _visibleCount = _pageSize);
+              _ui.resetVisibleCount();
               ref
                   .read(posCatalogControllerProvider.notifier)
                   .onFilterChipChanged(showDisabled: true);
             },
           ),
         ),
-        if (_catalogRefreshPending)
+        if (ui.catalogRefreshPending)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
             child: _PosCatalogRefreshBanner(
               onRefreshTap: _refreshCatalogFromPendingBanner,
-              onDismissTap: () {
-                setState(() {
-                  _catalogRefreshPending = false;
-                });
-              },
+              onDismissTap: _ui.clearCatalogRefreshPending,
             ),
           ),
         const SizedBox(height: 10),
@@ -1018,12 +1009,13 @@ class _PosPageState extends ConsumerState<PosPage> {
     }
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
+        final PosPageUiState uiSnap = ref.read(posPageUiControllerProvider);
         Future<void> onRefresh() async {
-          setState(() => _visibleCount = _pageSize);
+          _ui.resetVisibleCount();
           await _loadCatalogWithPosContext(forceRefresh: true);
         }
 
-        if (_catalogLayout == _PosCatalogLayout.list) {
+        if (uiSnap.isListLayout) {
           return RefreshIndicator(
             onRefresh: onRefresh,
             child: ListView(
@@ -1036,11 +1028,13 @@ class _PosPageState extends ConsumerState<PosPage> {
                     child: _PosCatalogLoadingState(),
                   ),
                 ...visibleItems.map(
-                  (ItemEntity item) => PosItemTile(
-                    item: item,
-                    baseUrl: baseUrl,
-                    cartQuantity: _cartQuantityForItem(cartEntries, item.id),
-                    onAddTap: () => _showAddToCartSheet(item),
+                  (ItemEntity item) => RepaintBoundary(
+                    child: PosItemTile(
+                      item: item,
+                      baseUrl: baseUrl,
+                      cartQuantity: _cartQuantityForItem(cartEntries, item.id),
+                      onAddTap: () => _showAddToCartSheet(item),
+                    ),
                   ),
                 ),
                 if (state.status == ItemsStatus.paginating)
@@ -1097,11 +1091,13 @@ class _PosPageState extends ConsumerState<PosPage> {
                       }
 
                       final ItemEntity item = visibleItems[index];
-                      return PosItemCard(
-                        item: item,
-                        baseUrl: baseUrl,
-                        cartQuantity: _cartQuantityForItem(cartEntries, item.id),
-                        onAddTap: () => _showAddToCartSheet(item),
+                      return RepaintBoundary(
+                        child: PosItemCard(
+                          item: item,
+                          baseUrl: baseUrl,
+                          cartQuantity: _cartQuantityForItem(cartEntries, item.id),
+                          onAddTap: () => _showAddToCartSheet(item),
+                        ),
                       );
                     },
                     childCount: itemCount,

@@ -1135,7 +1135,13 @@ class _MultiSelectSheetState extends State<_MultiSelectSheet> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(<String>[]),
+                  onPressed: () => setState(
+                    () => _selected..clear()..addAll(widget.options),
+                  ),
+                  child: Text(l10n.selectAllLabel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(const <String>[]),
                   child: Text(l10n.clearLabel),
                 ),
               ],

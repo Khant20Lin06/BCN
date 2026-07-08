@@ -15,6 +15,8 @@ import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dar
 import 'package:frappe_mobile_item_app/core/printing/usb_printer_config.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_printer_device.dart';
 import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
+import 'package:frappe_mobile_item_app/core/printing/wifi_printer_config.dart';
+import 'package:frappe_mobile_item_app/core/printing/wifi_receipt_service.dart';
 import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/domain/entities/sales_invoice_entity.dart';
 import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/print_action_coordinator.dart';
@@ -172,6 +174,13 @@ class _FakeUsbReceiptService extends UsbReceiptService {
   }
 }
 
+class _FakeWifiReceiptService extends WifiReceiptService {
+  _FakeWifiReceiptService(super.storageService);
+
+  @override
+  Future<WifiPrinterConfig?> getSavedPrinter() async => null;
+}
+
 class _PrintingSmokeHarness extends ConsumerWidget {
   const _PrintingSmokeHarness({required this.invoice});
 
@@ -201,6 +210,7 @@ void main() {
   late _FakeSalesInvoicePdfService printService;
   late _FakeThermalReceiptService thermalReceiptService;
   late _FakeUsbReceiptService usbReceiptService;
+  late _FakeWifiReceiptService wifiReceiptService;
   late _MockSalesInvoicesController salesInvoicesController;
 
   SalesInvoiceEntity buildInvoice() {
@@ -230,6 +240,7 @@ void main() {
     printService = _FakeSalesInvoicePdfService();
     thermalReceiptService = _FakeThermalReceiptService(storageService);
     usbReceiptService = _FakeUsbReceiptService(storageService);
+    wifiReceiptService = _FakeWifiReceiptService(storageService);
     salesInvoicesController = _MockSalesInvoicesController();
   });
 
@@ -244,6 +255,7 @@ void main() {
               printService: printService,
               thermalReceiptService: thermalReceiptService,
               usbReceiptService: usbReceiptService,
+              wifiReceiptService: wifiReceiptService,
               salesInvoicesController: salesInvoicesController,
             ),
           ),

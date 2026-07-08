@@ -29,6 +29,20 @@ class FrappeReportPage extends ConsumerStatefulWidget {
 
   final AppReportDefinition definition;
 
+  @visibleForTesting
+  static String? filterFieldToApiKey(String filterField) {
+    switch (filterField) {
+      case 'Item Code':
+      case 'Item Group':
+      case 'Brand':
+      case 'Customer':
+      case 'Customer Group':
+        return 'group_by';
+      default:
+        return null;
+    }
+  }
+
   @override
   ConsumerState<FrappeReportPage> createState() => _FrappeReportPageState();
 }
@@ -37,22 +51,41 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   late final TextEditingController _searchController;
   late final TextEditingController _companyController;
   late final TextEditingController _warehouseController;
-  late final TextEditingController _itemGroupController;
+  late final TextEditingController _optionsController;
   late final TextEditingController _dateController;
   late final TextEditingController _fromDateController;
   late final TextEditingController _toDateController;
+  late final TextEditingController _filterFieldController;
+  late final TextEditingController _filterValueController;
+  late final TextEditingController _sellingPriceListController;
+  late final TextEditingController _buyingPriceListController;
   bool _filtersLoading = true;
   bool _exporting = false;
+  bool _showItemsWithStockBalanceOnly = false;
   FrappeReportFilterSeed? _filterSeed;
   List<String> _companyOptions = const <String>[];
   List<String> _warehouseOptions = const <String>[];
   List<String> _itemGroupOptions = const <String>[];
+  List<String> _itemCodeOptions = const <String>[];
+  List<String> _customerGroupOptions = const <String>[];
+  List<String> _customerOptions = const <String>[];
+  List<String> _sellingPriceListOptions = const <String>[];
+  List<String> _buyingPriceListOptions = const <String>[];
+  List<String> _selectedItemCodes = const <String>[];
+  List<String> _selectedItemGroups = const <String>[];
+  List<String> _selectedWarehouses = const <String>[];
+  List<String> _selectedCustomerGroups = const <String>[];
+  List<String> _selectedCustomers = const <String>[];
+  List<String> _filterFieldOptions = const <String>[];
+  Map<String, List<String>> _filterValueOptionsByField =
+      const <String, List<String>>{};
   final List<DoctypeLiveRefreshBinding> _liveRefreshBindings =
       <DoctypeLiveRefreshBinding>[];
 
   List<String> get _liveRefreshDoctypes {
     switch (widget.definition.dataMode) {
       case AppReportDataMode.salesSummaryByItemList:
+      case AppReportDataMode.salesAnalysisByQtyList:
         return const <String>['Sales Invoice', 'Sales Invoice Item'];
       case AppReportDataMode.salesTotalByCustomerWithInvoiceList:
         return const <String>['Sales Invoice'];
@@ -70,10 +103,14 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     _searchController = TextEditingController();
     _companyController = TextEditingController();
     _warehouseController = TextEditingController();
-    _itemGroupController = TextEditingController();
+    _optionsController = TextEditingController(text: 'All');
     _dateController = TextEditingController();
     _fromDateController = TextEditingController();
     _toDateController = TextEditingController();
+    _filterFieldController = TextEditingController();
+    _filterValueController = TextEditingController();
+    _sellingPriceListController = TextEditingController();
+    _buyingPriceListController = TextEditingController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initializeReport();
     });
@@ -87,10 +124,14 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     _searchController.dispose();
     _companyController.dispose();
     _warehouseController.dispose();
-    _itemGroupController.dispose();
+    _optionsController.dispose();
     _dateController.dispose();
     _fromDateController.dispose();
     _toDateController.dispose();
+    _filterFieldController.dispose();
+    _filterValueController.dispose();
+    _sellingPriceListController.dispose();
+    _buyingPriceListController.dispose();
     super.dispose();
   }
 
@@ -107,9 +148,26 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
       _companyOptions = seed.companyOptions;
       _warehouseOptions = seed.warehouseOptions;
       _itemGroupOptions = seed.itemGroupOptions;
+      _itemCodeOptions = seed.itemCodeOptions;
+      _customerGroupOptions = seed.customerGroupOptions;
+      _customerOptions = seed.customerOptions;
+      _selectedItemCodes = const <String>[];
+      _selectedItemGroups = const <String>[];
+      _selectedWarehouses = const <String>[];
+      _selectedCustomerGroups = const <String>[];
+      _selectedCustomers = const <String>[];
+      _filterFieldOptions = seed.filterFieldOptions;
+      _filterValueOptionsByField = seed.filterValueOptionsByField;
+      _filterFieldController.text = seed.defaultFilterField ?? '';
+      _filterValueController.text = '';
+      _sellingPriceListOptions = seed.sellingPriceListOptions;
+      _buyingPriceListOptions = seed.buyingPriceListOptions;
+      _sellingPriceListController.text = seed.defaultSellingPriceList ?? '';
+      _buyingPriceListController.text = seed.defaultBuyingPriceList ?? '';
+      _showItemsWithStockBalanceOnly =
+          seed.defaultShowItemsWithStockBalanceOnly;
       _companyController.text = seed.defaultCompany ?? '';
       _warehouseController.text = seed.defaultWarehouse ?? '';
-      _itemGroupController.text = seed.defaultItemGroup ?? '';
       _dateController.text = AppDateFormat.formatDisplayDate(seed.defaultDate);
       _fromDateController.text = AppDateFormat.formatDisplayDate(
         seed.defaultFromDate,
@@ -155,13 +213,32 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
   }
 
   Map<String, dynamic> _buildFilters() {
-    return <String, dynamic>{
+    final String filterField = _filterFieldController.text.trim();
+    final String filterValue = _filterValueController.text.trim();
+    final bool warehouseMulti =
+        _filterSeed?.warehouseMultiSelect ?? false;
+    final Map<String, dynamic> base = <String, dynamic>{
       if ((_companyController.text).trim().isNotEmpty)
         'company': _companyController.text.trim(),
-      if ((_warehouseController.text).trim().isNotEmpty)
+      if (!warehouseMulti && (_warehouseController.text).trim().isNotEmpty)
         'warehouse': _warehouseController.text.trim(),
-      if ((_itemGroupController.text).trim().isNotEmpty)
-        'item_group': _itemGroupController.text.trim(),
+      if (warehouseMulti && _selectedWarehouses.isNotEmpty)
+        'warehouse': _selectedWarehouses,
+      if (_selectedItemGroups.isNotEmpty)
+        'item_group': _selectedItemGroups,
+      if (_selectedItemCodes.isNotEmpty)
+        'item_code': _selectedItemCodes,
+      if (_selectedCustomerGroups.isNotEmpty)
+        'customer_group': _selectedCustomerGroups,
+      if (_selectedCustomers.isNotEmpty)
+        'customer': _selectedCustomers,
+      if ((_sellingPriceListController.text).trim().isNotEmpty)
+        'selling_price_list': _sellingPriceListController.text.trim(),
+      if ((_buyingPriceListController.text).trim().isNotEmpty)
+        'buying_price_list': _buyingPriceListController.text.trim(),
+      if (_showItemsWithStockBalanceOnly) 'show_all': 1,
+      if ((_optionsController.text).trim().isNotEmpty)
+        'options': _optionsController.text.trim(),
       if ((_dateController.text).trim().isNotEmpty)
         'date': AppDateFormat.toServerDateString(
           _dateController.text.trim(),
@@ -178,6 +255,18 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
           fallback: _toDateController.text.trim(),
         ),
     };
+    if (_filterSeed?.showFieldValueSelector ?? false) {
+      if (filterField.isNotEmpty) {
+        base['base_on'] = filterField;
+      }
+      if (filterValue.isNotEmpty) {
+        final String? apiKey = FrappeReportPage.filterFieldToApiKey(filterField);
+        if (apiKey != null) {
+          base[apiKey] = filterValue;
+        }
+      }
+    }
+    return base;
   }
 
   Future<void> _loadReport({bool forceRefresh = false}) async {
@@ -353,6 +442,14 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     return seed.showCompany ||
         seed.showWarehouse ||
         seed.showItemGroup ||
+        seed.showItemCode ||
+        seed.showCustomerGroup ||
+        seed.showCustomer ||
+        seed.showSellingPriceList ||
+        seed.showBuyingPriceList ||
+        seed.showShowItemsWithStockBalanceOnly ||
+        seed.showOptions ||
+        seed.showFieldValueSelector ||
         seed.showDate ||
         seed.showFromDate ||
         seed.showToDate;
@@ -473,7 +570,17 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     return ReportFilterPanel(
       showCompany: seed.showCompany,
       showWarehouse: seed.showWarehouse,
+      warehouseMultiSelect: seed.warehouseMultiSelect,
       showItemGroup: seed.showItemGroup,
+      showItemCode: seed.showItemCode,
+      showCustomerGroup: seed.showCustomerGroup,
+      showCustomer: seed.showCustomer,
+      showSellingPriceList: seed.showSellingPriceList,
+      showBuyingPriceList: seed.showBuyingPriceList,
+      showShowItemsWithStockBalanceOnly: seed.showShowItemsWithStockBalanceOnly,
+      showItemsWithStockBalanceOnly: _showItemsWithStockBalanceOnly,
+      showOptions: seed.showOptions,
+      showFieldValueSelector: seed.showFieldValueSelector,
       showDate: seed.showDate,
       showFromDate: seed.showFromDate,
       showToDate: seed.showToDate,
@@ -481,14 +588,65 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
       companyOptions: _companyOptions,
       warehouseController: _warehouseController,
       warehouseOptions: _warehouseOptions,
-      itemGroupController: _itemGroupController,
+      selectedWarehouses: _selectedWarehouses,
       itemGroupOptions: _itemGroupOptions,
+      selectedItemGroups: _selectedItemGroups,
+      itemCodeOptions: _itemCodeOptions,
+      selectedItemCodes: _selectedItemCodes,
+      customerGroupOptions: _customerGroupOptions,
+      selectedCustomerGroups: _selectedCustomerGroups,
+      customerOptions: _customerOptions,
+      selectedCustomers: _selectedCustomers,
+      sellingPriceListOptions: _sellingPriceListOptions,
+      buyingPriceListOptions: _buyingPriceListOptions,
+      sellingPriceListController: _sellingPriceListController,
+      buyingPriceListController: _buyingPriceListController,
+      filterFieldOptions: _filterFieldOptions,
+      filterValueOptionsByField: _filterValueOptionsByField,
+      filterFieldController: _filterFieldController,
+      filterValueController: _filterValueController,
+      optionsController: _optionsController,
       dateController: _dateController,
       fromDateController: _fromDateController,
       toDateController: _toDateController,
       onCompanySelected: (_) => _loadReport(forceRefresh: true),
       onWarehouseSelected: (_) => _loadReport(forceRefresh: true),
-      onItemGroupSelected: (_) => _loadReport(forceRefresh: true),
+      onWarehousesChanged: (List<String> values) {
+        setState(() => _selectedWarehouses = values);
+        _loadReport(forceRefresh: true);
+      },
+      onItemGroupChanged: (List<String> values) {
+        setState(() => _selectedItemGroups = values);
+        _loadReport(forceRefresh: true);
+      },
+      onItemCodeChanged: (List<String> values) {
+        setState(() => _selectedItemCodes = values);
+        _loadReport(forceRefresh: true);
+      },
+      onCustomerGroupChanged: (List<String> values) {
+        setState(() => _selectedCustomerGroups = values);
+        _loadReport(forceRefresh: true);
+      },
+      onCustomerChanged: (List<String> values) {
+        setState(() => _selectedCustomers = values);
+        _loadReport(forceRefresh: true);
+      },
+      onSellingPriceListSelected: (String? _) =>
+          _loadReport(forceRefresh: true),
+      onBuyingPriceListSelected: (String? _) =>
+          _loadReport(forceRefresh: true),
+      onShowItemsWithStockBalanceOnlyChanged: (bool value) {
+        setState(() => _showItemsWithStockBalanceOnly = value);
+        _loadReport(forceRefresh: true);
+      },
+      onFilterFieldChanged: (String? _) {
+        setState(() {
+          _filterValueController.text = '';
+        });
+        _loadReport(forceRefresh: true);
+      },
+      onFilterValueChanged: (String? _) => _loadReport(forceRefresh: true),
+      onOptionsSelected: (_) => _loadReport(forceRefresh: true),
       onDateTap: () => _pickDate(_dateController),
       onFromDateTap: () => _pickDate(_fromDateController),
       onToDateTap: () => _pickDate(_toDateController),
@@ -586,12 +744,42 @@ class _FrappeReportPageState extends ConsumerState<FrappeReportPage> {
     List<List<dynamic>> rows,
   ) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final bool hasIndentRows = widget.definition.dataMode ==
+        AppReportDataMode.salesTotalByCustomerWithInvoiceList;
     return ReportTableView(
       columns: _localizedColumns(l10n, result.columns),
-      rows: rows,
+      rows: hasIndentRows ? rows : _injectTotalLabel(l10n, rows),
       formatValue: _formatValue,
       formatCell: _formatCellValue,
     );
+  }
+
+  List<List<dynamic>> _injectTotalLabel(
+    AppLocalizations l10n,
+    List<List<dynamic>> rows,
+  ) {
+    if (rows.isEmpty) {
+      return rows;
+    }
+    final List<dynamic> last = rows.last;
+    if (last.isEmpty) {
+      return rows;
+    }
+    final dynamic firstCell = last.first;
+    final bool firstCellEmpty = firstCell == null ||
+        (firstCell is String && firstCell.trim().isEmpty);
+    if (!firstCellEmpty) {
+      return rows;
+    }
+    final bool hasNumeric = last.any((dynamic v) => v is num);
+    if (!hasNumeric) {
+      return rows;
+    }
+    final List<List<dynamic>> patched = List<List<dynamic>>.from(rows);
+    final List<dynamic> newLast = List<dynamic>.from(last);
+    newLast[0] = l10n.totalLabel;
+    patched[patched.length - 1] = newLast;
+    return patched;
   }
 
   List<FrappeReportColumn> _localizedColumns(

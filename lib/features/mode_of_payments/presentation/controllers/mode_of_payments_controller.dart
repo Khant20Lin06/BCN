@@ -49,7 +49,11 @@ class ModeOfPaymentsController extends StateNotifier<ModeOfPaymentsState> {
   final FrappeApiClient _apiClient;
   Timer? _searchDebounce;
 
-  Future<void> loadModeOfPayments() async {
+  Future<void> loadModeOfPayments({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     state = state.copyWith(
       status: ModeOfPaymentsStatus.loading,
       errorMessage: null,
@@ -108,7 +112,7 @@ class ModeOfPaymentsController extends StateNotifier<ModeOfPaymentsState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadModeOfPayments());
+      unawaited(loadModeOfPayments(resetSearch: false));
     });
   }
 
@@ -117,7 +121,7 @@ class ModeOfPaymentsController extends StateNotifier<ModeOfPaymentsState> {
         ? null
         : value!.trim();
     state = state.copyWith(selectedType: normalized);
-    unawaited(loadModeOfPayments());
+    unawaited(loadModeOfPayments(resetSearch: false));
   }
 
   Future<ModeOfPaymentEntity> getModeOfPaymentDetail(String id) async {
@@ -144,7 +148,7 @@ class ModeOfPaymentsController extends StateNotifier<ModeOfPaymentsState> {
         'enabled': enabled ? 1 : 0,
       };
       await _apiClient.post(ApiConstants.modeOfPaymentPath, data: payload);
-      await loadModeOfPayments();
+      await loadModeOfPayments(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -165,7 +169,7 @@ class ModeOfPaymentsController extends StateNotifier<ModeOfPaymentsState> {
         '${ApiConstants.modeOfPaymentPath}/${Uri.encodeComponent(id)}',
         data: payload,
       );
-      await loadModeOfPayments();
+      await loadModeOfPayments(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -177,7 +181,7 @@ class ModeOfPaymentsController extends StateNotifier<ModeOfPaymentsState> {
       await _apiClient.delete(
         '${ApiConstants.modeOfPaymentPath}/${Uri.encodeComponent(id)}',
       );
-      await loadModeOfPayments();
+      await loadModeOfPayments(resetSearch: false);
       return null;
     } catch (error) {
       final Failure failure = _toFailure(error);

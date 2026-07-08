@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:frappe_mobile_item_app/app/theme/app_theme.dart';
 import 'package:frappe_mobile_item_app/features/auth/presentation/widgets/auth_screen_shell.dart';
+import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
 
 void main() {
   testWidgets('AuthPillInput shows clear icon on hover and clears filled text', (
@@ -15,6 +16,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.light(),
         home: Scaffold(
           body: Center(

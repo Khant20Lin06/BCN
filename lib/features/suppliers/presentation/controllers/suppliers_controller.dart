@@ -29,7 +29,11 @@ class SuppliersController extends StateNotifier<SuppliersState> {
   static const int _pageSize = 20;
   int _nextOffset = 0;
 
-  Future<void> loadSuppliers({bool refreshGroups = false}) async {
+  Future<void> loadSuppliers({bool refreshGroups = false, bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
     _nextOffset = 0;
     state = state.copyWith(
       status: SuppliersStatus.loading,
@@ -136,7 +140,7 @@ class SuppliersController extends StateNotifier<SuppliersState> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       state = state.copyWith(searchQuery: value.trim());
-      unawaited(loadSuppliers());
+      unawaited(loadSuppliers(resetSearch: false));
     });
   }
 
@@ -145,7 +149,7 @@ class SuppliersController extends StateNotifier<SuppliersState> {
         ? null
         : value!.trim();
     state = state.copyWith(selectedStatus: normalized);
-    unawaited(loadSuppliers());
+    unawaited(loadSuppliers(resetSearch: false));
   }
 
   void onSupplierGroupChanged(String? value) {
@@ -153,7 +157,7 @@ class SuppliersController extends StateNotifier<SuppliersState> {
         ? null
         : value!.trim();
     state = state.copyWith(selectedSupplierGroup: normalized);
-    unawaited(loadSuppliers());
+    unawaited(loadSuppliers(resetSearch: false));
   }
 
   Future<SupplierEntity> getSupplierDetail(String id) async {
@@ -193,7 +197,7 @@ class SuppliersController extends StateNotifier<SuppliersState> {
         supplierName: supplierName,
         supplierGroup: supplierGroup,
       );
-      await loadSuppliers();
+      await loadSuppliers(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);
@@ -203,7 +207,7 @@ class SuppliersController extends StateNotifier<SuppliersState> {
   Future<Failure?> deleteSupplier(String id) async {
     try {
       await _remoteDataSource.deleteSupplier(id);
-      await loadSuppliers();
+      await loadSuppliers(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(error);

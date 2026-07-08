@@ -68,6 +68,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   final ItemBatchRemoteDataSource _itemBatchRemoteDataSource;
   final ItemUomRemoteDataSource _itemUomRemoteDataSource;
   Timer? _searchDebounce;
+  bool _isFetching = false;       // deduplication guard for loadSalesInvoices
+  bool _isLoadingMoreGuard = false; // deduplication guard for loadMore
   static const int _pageSize = 20;
   static const int _searchScanBatchSize = 100;
   static const Duration _optionsCacheTtl = Duration(minutes: 5);
@@ -92,7 +94,14 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     ItemBatchRemoteDataSource.clearRuntimeCache();
   }
 
-  Future<void> loadSalesInvoices() async {
+  Future<void> loadSalesInvoices({bool resetSearch = true}) async {
+    if (resetSearch) {
+      _searchDebounce?.cancel();
+      state = state.copyWith(searchQuery: '');
+    }
+    // Guard: drop duplicate concurrent calls (e.g. rapid search or scroll).
+    if (_isFetching) return;
+    _isFetching = true;
     _nextOffset = 0;
     state = state.copyWith(
       status: SalesInvoicesStatus.loading,
@@ -125,6 +134,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         isLoadingMore: false,
         errorMessage: _toFailure(error).message,
       );
+    } finally {
+      _isFetching = false;
     }
   }
 
@@ -134,6 +145,9 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         !state.hasMore) {
       return;
     }
+    // Guard: prevent duplicate loadMore calls triggered by rapid scrolling.
+    if (_isLoadingMoreGuard) return;
+    _isLoadingMoreGuard = true;
 
     state = state.copyWith(isLoadingMore: true, errorMessage: null);
 
@@ -167,6 +181,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         isLoadingMore: false,
         errorMessage: _toFailure(error).message,
       );
+    } finally {
+      _isLoadingMoreGuard = false;
     }
   }
 
@@ -244,7 +260,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       final String normalized = value.trim();
       state = state.copyWith(searchQuery: normalized);
-      unawaited(loadSalesInvoices());
+      unawaited(loadSalesInvoices(resetSearch: false));
     });
   }
 
@@ -855,7 +871,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         data: payload,
       );
       final String createdId = _extractDocumentName(created, fallback: id);
-      await loadSalesInvoices();
+      await loadSalesInvoices(resetSearch: false);
       return SalesInvoiceCreateResult(invoiceId: createdId);
     } catch (error) {
       return SalesInvoiceCreateResult(
@@ -933,7 +949,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         '${ApiConstants.salesInvoicePath}/${Uri.encodeComponent(id)}',
         data: payload,
       );
-      await loadSalesInvoices();
+      await loadSalesInvoices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(
@@ -953,7 +969,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         fetchDocument: _fetchSalesInvoiceDoc,
         enableDeskFallback: true,
       );
-      await loadSalesInvoices();
+      await loadSalesInvoices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(
@@ -973,7 +989,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         fetchDocument: _fetchSalesInvoiceDoc,
         enableDeskFallback: true,
       );
-      await loadSalesInvoices();
+      await loadSalesInvoices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(
@@ -990,7 +1006,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         resourcePath: ApiConstants.salesInvoicePath,
         id: id,
       );
-      await loadSalesInvoices();
+      await loadSalesInvoices(resetSearch: false);
       return null;
     } catch (error) {
       return _toFailure(
@@ -1075,7 +1091,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       );
 
       try {
-        await loadSalesInvoices();
+        await loadSalesInvoices(resetSearch: false);
       } catch (_) {
         // Keep the payment success even if the follow-up list refresh fails.
       }
