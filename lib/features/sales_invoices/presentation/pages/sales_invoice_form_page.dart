@@ -1205,6 +1205,9 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         await controller.fetchItemRateMap(
       priceList: priceList,
       itemCodes: itemCodes,
+      postingDate: _normalizedPostingDate().isNotEmpty
+          ? _normalizedPostingDate()
+          : null,
     );
     if (!mounted || rates.isEmpty) {
       return;
@@ -1256,6 +1259,9 @@ class _SalesInvoiceFormPageState extends ConsumerState<SalesInvoiceFormPage> {
         await controller.fetchItemRateMap(
       priceList: priceList,
       itemCodes: <String>[itemCode],
+      postingDate: _normalizedPostingDate().isNotEmpty
+          ? _normalizedPostingDate()
+          : null,
     );
     if (!mounted) {
       return;

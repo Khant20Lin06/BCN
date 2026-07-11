@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
-import 'package:frappe_mobile_item_app/core/constants/api_constants.dart';
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
-import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
+import 'package:erpnext_mobile/core/constants/api_constants.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/core/network/frappe_api_client.dart';
+import 'package:erpnext_mobile/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 
 class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
 

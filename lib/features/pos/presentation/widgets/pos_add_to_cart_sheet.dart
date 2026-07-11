@@ -516,6 +516,9 @@ class _PosAddToCartSheetState extends ConsumerState<PosAddToCartSheet> {
           .fetchItemRateMap(
             priceList: _effectivePriceList,
             itemCodes: <String>[itemCode],
+            postingDate: _effectivePostingDate.trim().isNotEmpty
+                ? _effectivePostingDate.trim()
+                : null,
           );
       if (!mounted) {
         return;

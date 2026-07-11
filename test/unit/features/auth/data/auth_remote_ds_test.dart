@@ -2,13 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
-import 'package:frappe_mobile_item_app/core/constants/api_constants.dart';
-import 'package:frappe_mobile_item_app/core/error/app_exception.dart';
-import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
-import 'package:frappe_mobile_item_app/core/settings/system_settings_remote_ds.dart';
-import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
-import 'package:frappe_mobile_item_app/features/auth/data/datasources/auth_remote_ds.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/entities/session_entity.dart';
+import 'package:erpnext_mobile/core/constants/api_constants.dart';
+import 'package:erpnext_mobile/core/error/app_exception.dart';
+import 'package:erpnext_mobile/core/network/frappe_api_client.dart';
+import 'package:erpnext_mobile/core/settings/system_settings_remote_ds.dart';
+import 'package:erpnext_mobile/core/storage/secure_storage_service.dart';
+import 'package:erpnext_mobile/features/auth/data/datasources/auth_remote_ds.dart';
+import 'package:erpnext_mobile/features/auth/domain/entities/session_entity.dart';
 
 class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
 

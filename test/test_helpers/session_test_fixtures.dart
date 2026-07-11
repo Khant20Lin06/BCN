@@ -1,5 +1,5 @@
-import 'package:frappe_mobile_item_app/core/permissions/permission_flags.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/entities/session_entity.dart';
+import 'package:erpnext_mobile/core/permissions/permission_flags.dart';
+import 'package:erpnext_mobile/features/auth/domain/entities/session_entity.dart';
 
 SessionEntity buildSession({
   String username = 'cashier@example.com',

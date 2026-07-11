@@ -1,18 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/constants/api_constants.dart';
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
-import 'package:frappe_mobile_item_app/core/utils/either.dart';
-import 'package:frappe_mobile_item_app/core/utils/paginated.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_entity.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_item_detail_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_item_groups_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_items_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/value_objects/item_query.dart';
-import 'package:frappe_mobile_item_app/features/pop/domain/entities/pop_models.dart';
-import 'package:frappe_mobile_item_app/features/pop/presentation/controllers/pop_catalog_controller.dart';
+import 'package:erpnext_mobile/core/constants/api_constants.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/core/network/frappe_api_client.dart';
+import 'package:erpnext_mobile/core/utils/either.dart';
+import 'package:erpnext_mobile/core/utils/paginated.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_entity.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/get_item_detail_usecase.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/get_item_groups_usecase.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/get_items_usecase.dart';
+import 'package:erpnext_mobile/features/items/domain/value_objects/item_query.dart';
+import 'package:erpnext_mobile/features/pop/domain/entities/pop_models.dart';
+import 'package:erpnext_mobile/features/pop/presentation/controllers/pop_catalog_controller.dart';
 
 class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
 class _MockGetItemsUseCase extends Mock implements GetItemsUseCase {}

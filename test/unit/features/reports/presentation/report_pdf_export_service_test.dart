@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/entities/frappe_report_result.dart';
-import 'package:frappe_mobile_item_app/features/reports/presentation/services/report_pdf_export_service.dart';
+import 'package:erpnext_mobile/features/reports/domain/entities/frappe_report_result.dart';
+import 'package:erpnext_mobile/features/reports/presentation/services/report_pdf_export_service.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 void main() {

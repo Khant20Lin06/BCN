@@ -8,6 +8,8 @@ import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/utils/number_display.dart';
 import '../../../../core/widgets/app_form_components.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../../sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 import '../../domain/entities/pos_cart_models.dart';
 import '../controllers/pos_cart_controller.dart';
@@ -222,12 +224,36 @@ class _PosPaymentSheetState extends ConsumerState<PosPaymentSheet> {
     final SalesInvoicesController controller = ref.read(
       salesInvoicesControllerProvider.notifier,
     );
-    List<String> values = const <String>[];
+    final String username =
+        ref.read(authControllerProvider).session?.username ?? '';
+
+    List<String> serverValues = const <String>[];
     try {
-      values = await controller.fetchModeOfPaymentOptions();
+      serverValues = await controller.fetchModeOfPaymentOptions();
     } catch (_) {
-      values = const <String>['Cash', 'KBZPay', 'WavePay', 'Bank Transfer'];
+      serverValues = const <String>['Cash', 'KBZPay', 'WavePay', 'Bank Transfer'];
     }
+
+    // Filter by POS Profile allowed payment methods when available.
+    List<String> values = serverValues;
+    if (username.isNotEmpty) {
+      try {
+        final profile = await ref
+            .read(posProfilesControllerProvider.notifier)
+            .getDefaultPosProfileForUser(username);
+        if (profile != null && profile.allowedPaymentMethods.isNotEmpty) {
+          final Set<String> allowed = profile.allowedPaymentMethods
+              .map((String m) => m.trim().toLowerCase())
+              .toSet();
+          values = serverValues
+              .where((String m) => allowed.contains(m.trim().toLowerCase()))
+              .toList(growable: false);
+        }
+      } catch (_) {
+        // Keep server values if profile fetch fails.
+      }
+    }
+
     final Set<String> merged = values
         .map((String value) => value.trim())
         .where((String value) => value.isNotEmpty)

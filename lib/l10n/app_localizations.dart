@@ -5593,6 +5593,30 @@ abstract class AppLocalizations {
   /// **'Bluetooth is off. Please enable it and try again.'**
   String get bluetoothIsOffEnableAndTryAgainMessage;
 
+  /// No description provided for @bluetoothPermissionDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth Permission Required'**
+  String get bluetoothPermissionDeniedTitle;
+
+  /// No description provided for @bluetoothPermissionDeniedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby Devices permission was permanently denied. Please open App Settings and allow it to use Bluetooth printing.'**
+  String get bluetoothPermissionDeniedMessage;
+
+  /// No description provided for @bluetoothPermissionRequiredMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby Devices permission is needed to scan for Bluetooth printers.'**
+  String get bluetoothPermissionRequiredMessage;
+
+  /// No description provided for @allowBluetoothAccessLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Bluetooth Access'**
+  String get allowBluetoothAccessLabel;
+
   /// No description provided for @usbReceiptPrintingNotSupportedMessage.
   ///
   /// In en, this message translates to:

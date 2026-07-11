@@ -32,6 +32,9 @@ final thermalReceiptServiceProvider = Provider<ThermalReceiptService>((Ref ref) 
   return ThermalReceiptService(ref.read(secureStorageServiceProvider));
 });
 
+const String kBluetoothPermissionPermanentlyDenied =
+    'BLUETOOTH_PERMISSION_PERMANENTLY_DENIED';
+
 class ThermalReceiptService {
   ThermalReceiptService(
     this._storageService, {
@@ -47,7 +50,7 @@ class ThermalReceiptService {
   }) : _bluetoothDiscoveryChannel =
            bluetoothDiscoveryChannel ??
            const MethodChannel(
-             'com.erpcore.frappe_mobile_item_app/bluetooth_discovery',
+             'com.bcncl.erpnext_mobile/bluetooth_discovery',
            ),
        _receiptBytesBuilder =
            receiptBytesBuilder ?? buildEscPosReceiptBytesFromPdf,
@@ -85,47 +88,71 @@ class ThermalReceiptService {
   Timer? _warmDisconnectTimer;
   String? _connectedPrinterAddress;
 
+  /// Silent permission check — reads current status without triggering any OS
+  /// dialog. Returns [kBluetoothPermissionPermanentlyDenied] if permanently
+  /// denied, a non-null error string if denied/unknown, or null if granted.
+  Future<String?> checkBluetoothPermission() async {
+    if (!Platform.isAndroid) return null;
+    final PermissionStatus connect = await Permission.bluetoothConnect.status;
+    final PermissionStatus scan = await Permission.bluetoothScan.status;
+    if (connect.isPermanentlyDenied || scan.isPermanentlyDenied) {
+      return kBluetoothPermissionPermanentlyDenied;
+    }
+    if (connect.isGranted && scan.isGranted) return null;
+    return 'denied';
+  }
+
   Future<String?> ensureBluetoothReady({bool forDiscovery = false}) async {
     if (!(Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isWindows)) {
       return 'Bluetooth receipt printing is not supported on this device.';
     }
 
     if (Platform.isAndroid) {
-      final List<Permission> permissions = <Permission>[
-        Permission.bluetoothConnect,
-        Permission.bluetoothScan,
-      ];
-      if (forDiscovery && await _requiresLegacyLocationPermission()) {
-        permissions.add(Permission.locationWhenInUse);
-      }
-      final Map<Permission, PermissionStatus> statuses =
-          await permissions.request();
+      // Check current status first — no OS dialog, instant return.
       final PermissionStatus connectStatus =
-          statuses[Permission.bluetoothConnect] ??
           await Permission.bluetoothConnect.status;
-      final PermissionStatus scanStatus =
-          statuses[Permission.bluetoothScan] ??
-          await Permission.bluetoothScan.status;
-      if (!connectStatus.isGranted || !scanStatus.isGranted) {
-        return 'Bluetooth permission is required to print receipts.';
+      final PermissionStatus scanStatus = await Permission.bluetoothScan.status;
+
+      if (connectStatus.isPermanentlyDenied || scanStatus.isPermanentlyDenied) {
+        return kBluetoothPermissionPermanentlyDenied;
       }
-      if (forDiscovery && await _requiresLegacyLocationPermission()) {
-        final PermissionStatus locationStatus =
-            statuses[Permission.locationWhenInUse] ??
-            await Permission.locationWhenInUse.status;
-        if (!locationStatus.isGranted) {
-          return 'Location permission is required to scan nearby Bluetooth printers.';
+
+      if (!connectStatus.isGranted || !scanStatus.isGranted) {
+        // Not yet granted and not permanently denied — show OS dialog.
+        final List<Permission> permissions = <Permission>[
+          Permission.bluetoothConnect,
+          Permission.bluetoothScan,
+        ];
+        if (forDiscovery && await _requiresLegacyLocationPermission()) {
+          permissions.add(Permission.locationWhenInUse);
+        }
+        final Map<Permission, PermissionStatus> statuses =
+            await permissions.request();
+        final PermissionStatus connectAfter =
+            statuses[Permission.bluetoothConnect] ??
+            await Permission.bluetoothConnect.status;
+        final PermissionStatus scanAfter =
+            statuses[Permission.bluetoothScan] ??
+            await Permission.bluetoothScan.status;
+        if (connectAfter.isPermanentlyDenied || scanAfter.isPermanentlyDenied) {
+          return kBluetoothPermissionPermanentlyDenied;
+        }
+        if (!connectAfter.isGranted || !scanAfter.isGranted) {
+          return 'Bluetooth permission is required to print receipts.';
+        }
+        if (forDiscovery && await _requiresLegacyLocationPermission()) {
+          final PermissionStatus locationStatus =
+              statuses[Permission.locationWhenInUse] ??
+              await Permission.locationWhenInUse.status;
+          if (!locationStatus.isGranted) {
+            return 'Location permission is required to scan nearby Bluetooth printers.';
+          }
         }
       }
     }
 
-    final bool bluetoothPermissionGranted =
-        await PrintBluetoothThermal.isPermissionBluetoothGranted;
-    if (!bluetoothPermissionGranted) {
-      return 'Bluetooth permission is required to print receipts.';
-    }
-
-    final bool bluetoothEnabled = await PrintBluetoothThermal.bluetoothEnabled;
+    final bool bluetoothEnabled = await PrintBluetoothThermal.bluetoothEnabled
+        .timeout(const Duration(seconds: 5), onTimeout: () => false);
     if (!bluetoothEnabled) {
       return 'Bluetooth is off. Please enable it and try again.';
     }
@@ -138,8 +165,13 @@ class ThermalReceiptService {
       return false;
     }
     try {
-      final String rawVersion = await PrintBluetoothThermal.platformVersion;
-      final Match? match = RegExp(r'(\\d+)').firstMatch(rawVersion);
+      // Use a short timeout — the platform channel can hang on some devices
+      // (MIUI/Xiaomi) when Bluetooth permission has not yet been granted.
+      // If we can't determine the SDK version quickly, assume Android 12+
+      // (SDK >= 31) which does not require location for BT scan.
+      final String rawVersion = await PrintBluetoothThermal.platformVersion
+          .timeout(const Duration(seconds: 3), onTimeout: () => 'Android 31');
+      final Match? match = RegExp(r'(\d+)').firstMatch(rawVersion);
       final int sdkVersion = int.tryParse(match?.group(1) ?? '') ?? 31;
       return sdkVersion <= 30;
     } catch (_) {

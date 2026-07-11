@@ -1,17 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/constants/api_constants.dart';
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
-import 'package:frappe_mobile_item_app/core/utils/either.dart';
-import 'package:frappe_mobile_item_app/core/utils/paginated.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_entity.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_item_groups_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/value_objects/item_query.dart';
-import 'package:frappe_mobile_item_app/features/items/presentation/state/items_state.dart';
-import 'package:frappe_mobile_item_app/features/pos/data/repositories/pos_catalog_repository_impl.dart';
-import 'package:frappe_mobile_item_app/features/pos/presentation/controllers/pos_catalog_controller.dart';
+import 'package:erpnext_mobile/core/constants/api_constants.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/core/network/frappe_api_client.dart';
+import 'package:erpnext_mobile/core/utils/either.dart';
+import 'package:erpnext_mobile/core/utils/paginated.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_entity.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/get_item_groups_usecase.dart';
+import 'package:erpnext_mobile/features/items/domain/value_objects/item_query.dart';
+import 'package:erpnext_mobile/features/items/presentation/state/items_state.dart';
+import 'package:erpnext_mobile/features/pos/data/repositories/pos_catalog_repository_impl.dart';
+import 'package:erpnext_mobile/features/pos/presentation/controllers/pos_catalog_controller.dart';
+import 'package:erpnext_mobile/features/pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 
 import '../../../../test_helpers/pos_test_fixtures.dart';
 
@@ -40,6 +41,8 @@ void main() {
       apiClient: apiClient,
       repository: repository,
       getItemGroupsUseCase: getItemGroupsUseCase,
+      posProfilesController: PosProfilesController(apiClient),
+      username: '',
     );
   });
 

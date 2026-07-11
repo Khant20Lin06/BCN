@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/core/widgets/hover_clear_suffix.dart';
+import 'package:erpnext_mobile/core/widgets/hover_clear_suffix.dart';
 
 void main() {
   testWidgets(

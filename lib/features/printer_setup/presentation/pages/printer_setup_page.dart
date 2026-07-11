@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/printing/printer_interface.dart';
@@ -33,6 +34,8 @@ class PrinterSetupPage extends ConsumerStatefulWidget {
   ConsumerState<PrinterSetupPage> createState() => _PrinterSetupPageState();
 }
 
+enum _BtPermState { unknown, checking, granted, denied, permanentlyDenied }
+
 class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   PrinterInterface _selectedInterface = PrinterInterface.bluetooth;
   ThermalPrinterConfig? _thermalPrinter;
@@ -55,14 +58,26 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
   ];
   bool _isLoading = true;
   bool _isSaving = false;
-  bool _didRunInitialPermissionPreflight = false;
+
+  _BtPermState _btPerm = _BtPermState.unknown;
+  bool _btPermRequesting = false;
+
+  bool _initialized = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadState();
-    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadState();
+      });
+    }
   }
 
   @override
@@ -146,68 +161,57 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       _isLoading = false;
     });
 
-    _requestAllPrinterPermissionsOnEntry(savedUsbPrinter: savedUsbPrinter);
+    // Request permission — shows OS dialog if merely denied, returns
+    // immediately without dialog if permanently denied.
+    unawaited(_checkBluetoothPermission());
+    // Trigger USB discovery so Android surfaces the USB device-access dialog.
+    unawaited(ref.read(usbReceiptServiceProvider).discoverUsbPrinters());
   }
 
-  /// Called once on page entry: requests Bluetooth + USB permissions
-  /// immediately (parallel) regardless of which interface is currently selected,
-  /// so the OS dialogs appear as soon as the user opens the setup page.
-  void _requestAllPrinterPermissionsOnEntry({UsbPrinterConfig? savedUsbPrinter}) {
-    if (_didRunInitialPermissionPreflight) {
-      return;
+  /// Called on page load and after returning from Settings.
+  /// Calls request() so the OS dialog appears when permission is merely denied
+  /// (not yet permanently denied). When permanently denied, request() returns
+  /// immediately without a dialog and we show the "Open Settings" banner.
+  Future<void> _checkBluetoothPermission() async {
+    if (!mounted) return;
+    setState(() {
+      _btPerm = _BtPermState.checking;
+      _btPermRequesting = true;
+    });
+    String? result;
+    try {
+      result = await ref
+          .read(thermalReceiptServiceProvider)
+          .ensureBluetoothReady(forDiscovery: true)
+          .timeout(const Duration(seconds: 15));
+    } catch (_) {
+      // Treat any hang or unexpected error as a soft denial so the banner
+      // appears with a retry button rather than spinning forever.
+      result = 'Bluetooth permission check failed. Please try again.';
     }
-    _didRunInitialPermissionPreflight = true;
-
-    // 1. Bluetooth — triggers bluetoothConnect + bluetoothScan OS dialog.
-    unawaited(
-      ref.read(thermalReceiptServiceProvider).ensureBluetoothReady(
-        forDiscovery: true,
-      ),
-    );
-
-    // 2. USB — discoverUsbPrinters() calls flutter_thermal_printer getPrinters()
-    //    which is what actually surfaces the USB device-access OS dialog.
-    //    We discard the result; the only goal here is the permission prompt.
-    unawaited(
-      ref.read(usbReceiptServiceProvider).discoverUsbPrinters(),
-    );
+    if (!mounted) return;
+    setState(() {
+      _btPerm = _btPermStateFrom(result);
+      _btPermRequesting = false;
+    });
   }
 
-  void _triggerPermissionPreflight({
-    UsbPrinterConfig? savedUsbPrinter,
-  }) {
-    unawaited(_runPermissionPreflight(savedUsbPrinter: savedUsbPrinter));
+  /// Called when user taps "Allow Bluetooth Access" in the banner.
+  /// Same as _checkBluetoothPermission — re-requests permission.
+  Future<void> _requestBluetoothPermission() =>
+      _checkBluetoothPermission();
+
+  _BtPermState _btPermStateFrom(String? result) {
+    if (result == null) return _BtPermState.granted;
+    if (result == kBluetoothPermissionPermanentlyDenied) {
+      return _BtPermState.permanentlyDenied;
+    }
+    return _BtPermState.denied;
   }
 
-  Future<void> _runPermissionPreflight({
-    UsbPrinterConfig? savedUsbPrinter,
-  }) async {
-    if (!mounted) {
-      return;
-    }
-
-    // Always request Bluetooth permissions when Bluetooth is selected.
-    if (_selectedInterface == PrinterInterface.bluetooth) {
-      final ThermalReceiptService thermalService = ref.read(
-        thermalReceiptServiceProvider,
-      );
-      await thermalService.ensureBluetoothReady(forDiscovery: true);
-      return;
-    }
-
-    // Wi-Fi needs no special OS permission — TCP sockets use the normal
-    // INTERNET permission which is declared in the manifest at build time.
-    if (_selectedInterface == PrinterInterface.wifi) {
-      return;
-    }
-
-    final UsbPrinterConfig? targetPrinter = savedUsbPrinter ?? _usbPrinter;
-    if (targetPrinter == null) {
-      return;
-    }
-
-    final UsbReceiptService usbService = ref.read(usbReceiptServiceProvider);
-    await usbService.warmConnection(printer: targetPrinter);
+  Future<void> _openAppSettingsAndRecheck() async {
+    await openAppSettings();
+    unawaited(_checkBluetoothPermission());
   }
 
   ThermalPrinterPaperSize get _selectedPaperSize =>
@@ -308,12 +312,17 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       forDiscovery: true,
     );
     if (readyError != null) {
+      if (readyError == kBluetoothPermissionPermanentlyDenied && mounted) {
+        unawaited(_openAppSettingsAndRecheck());
+      }
       return ThermalPrinterPickerRefreshResult(
         printers: _mergeThermalPrinters(
           const <ThermalPrinterDevice>[],
           savedPrinter: savedPrinter,
         ),
-        helperMessage: l10n.localizedPrinterSetupMessage(readyError),
+        helperMessage: readyError == kBluetoothPermissionPermanentlyDenied
+            ? l10n.bluetoothPermissionDeniedMessage
+            : l10n.localizedPrinterSetupMessage(readyError),
       );
     }
 
@@ -692,7 +701,9 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                                     setState(() {
                                       _selectedInterface = value;
                                     });
-                                    _triggerPermissionPreflight();
+                                    if (value == PrinterInterface.bluetooth) {
+                                      unawaited(_checkBluetoothPermission());
+                                    }
                                   },
                                 ),
                               )
@@ -716,29 +727,68 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          _selectedPrinterLabel(l10n),
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: FilledButton.tonalIcon(
-                            onPressed: _choosePrinter,
-                            icon: Icon(
-                              _selectedInterface == PrinterInterface.bluetooth
-                                  ? Icons.bluetooth_searching_rounded
-                                  : _selectedInterface == PrinterInterface.wifi
-                                  ? Icons.wifi_find_rounded
-                                  : Icons.usb_rounded,
+                        // Bluetooth permission gate
+                        if (_selectedInterface ==
+                            PrinterInterface.bluetooth) ...<Widget>[
+                          if (_btPerm == _BtPermState.unknown ||
+                              _btPerm == _BtPermState.checking)
+                            // OS dialog may be showing — show spinner
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else if (_btPerm == _BtPermState.denied ||
+                              _btPerm == _BtPermState.permanentlyDenied)
+                            // Permission not granted — show banner
+                            _BluetoothPermissionBanner(
+                              permanentlyDenied:
+                                  _btPerm == _BtPermState.permanentlyDenied,
+                              requesting: _btPermRequesting,
+                              onRequest: _requestBluetoothPermission,
+                              onOpenSettings: _openAppSettingsAndRecheck,
+                            )
+                          else ...<Widget>[
+                            // Permission granted — show printer selection
+                            Text(
+                              _selectedPrinterLabel(l10n),
+                              style: theme.textTheme.bodyLarge,
                             ),
-                            label: Text(
-                              _selectedInterface == PrinterInterface.wifi
-                                  ? l10n.chooseWifiPrinterTitle
-                                  : l10n.searchLabel,
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: FilledButton.tonalIcon(
+                                onPressed: _choosePrinter,
+                                icon: const Icon(
+                                  Icons.bluetooth_searching_rounded,
+                                ),
+                                label: Text(l10n.searchLabel),
+                              ),
+                            ),
+                          ],
+                        ] else ...<Widget>[
+                          // USB / Wi-Fi — no permission gate needed
+                          Text(
+                            _selectedPrinterLabel(l10n),
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: FilledButton.tonalIcon(
+                              onPressed: _choosePrinter,
+                              icon: Icon(
+                                _selectedInterface == PrinterInterface.wifi
+                                    ? Icons.wifi_find_rounded
+                                    : Icons.usb_rounded,
+                              ),
+                              label: Text(
+                                _selectedInterface == PrinterInterface.wifi
+                                    ? l10n.chooseWifiPrinterTitle
+                                    : l10n.searchLabel,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -858,6 +908,97 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BluetoothPermissionBanner extends StatelessWidget {
+  const _BluetoothPermissionBanner({
+    required this.permanentlyDenied,
+    required this.requesting,
+    required this.onRequest,
+    required this.onOpenSettings,
+  });
+
+  final bool permanentlyDenied;
+  final bool requesting;
+  final VoidCallback onRequest;
+  final VoidCallback onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final Color color = theme.colorScheme.error;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.bluetooth_disabled_rounded, color: color, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      permanentlyDenied
+                          ? l10n.bluetoothPermissionDeniedTitle
+                          : l10n.bluetoothLabel,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      permanentlyDenied
+                          ? l10n.bluetoothPermissionDeniedMessage
+                          : l10n.bluetoothPermissionRequiredMessage,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: permanentlyDenied
+                ? FilledButton.icon(
+                    onPressed: onOpenSettings,
+                    icon: const Icon(Icons.settings_outlined, size: 18),
+                    label: Text(l10n.openSettingsLabel),
+                  )
+                : FilledButton.icon(
+                    onPressed: requesting ? null : onRequest,
+                    icon: requesting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.bluetooth_rounded, size: 18),
+                    label: Text(l10n.allowBluetoothAccessLabel),
+                  ),
           ),
         ],
       ),

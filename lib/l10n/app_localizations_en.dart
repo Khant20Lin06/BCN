@@ -3145,6 +3145,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Bluetooth is off. Please enable it and try again.';
 
   @override
+  String get bluetoothPermissionDeniedTitle => 'Bluetooth Permission Required';
+
+  @override
+  String get bluetoothPermissionDeniedMessage =>
+      'Nearby Devices permission was permanently denied. Please open App Settings and allow it to use Bluetooth printing.';
+
+  @override
+  String get bluetoothPermissionRequiredMessage =>
+      'Nearby Devices permission is needed to scan for Bluetooth printers.';
+
+  @override
+  String get allowBluetoothAccessLabel => 'Allow Bluetooth Access';
+
+  @override
   String get usbReceiptPrintingNotSupportedMessage =>
       'USB receipt printing is not supported on this device.';
 

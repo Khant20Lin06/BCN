@@ -310,13 +310,6 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
           }(),
           () async {
             try {
-              return await controller.fetchWarehouseOptions();
-            } catch (_) {
-              return null;
-            }
-          }(),
-          () async {
-            try {
               return await controller.fetchPriceListOptions();
             } catch (_) {
               return null;
@@ -331,10 +324,8 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
       final List<SalesInvoiceCustomerOption> customerOptions =
           results[1] as List<SalesInvoiceCustomerOption>? ??
           const <SalesInvoiceCustomerOption>[];
-      final List<String> warehouseOptions =
-          results[2] as List<String>? ?? const <String>[];
       final List<String> priceListOptions =
-          results[3] as List<String>? ?? const <String>[];
+          results[2] as List<String>? ?? const <String>[];
       final String seededCustomer = (posProfile?.customer as String? ?? '')
           .trim();
       final String seededPriceList = (posProfile?.priceList as String? ?? '')
@@ -357,8 +348,12 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
           customerOptions,
           selectedCustomer: _selectedCustomer,
         );
+        final String profileWarehouse =
+            (posProfile?.warehouse as String? ?? '').trim();
         _warehouseOptions = _mergeWarehouseOptions(
-          warehouseOptions,
+          profileWarehouse.isNotEmpty
+              ? <String>[profileWarehouse]
+              : const <String>[],
           selectedWarehouse: _warehouseController.text,
         );
         _priceListOptions = _mergeStringOptions(

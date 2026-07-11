@@ -1,4 +1,4 @@
-package com.erpcore.frappe_mobile_item_app
+package com.bcncl.erpnext_mobile
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -28,9 +28,9 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
   private val bluetoothChannelName =
-      "com.erpcore.frappe_mobile_item_app/bluetooth_discovery"
+      "com.bcncl.erpnext_mobile/bluetooth_discovery"
   private val printCaptureChannelName =
-      "com.erpcore.frappe_mobile_item_app/print_capture"
+      "com.bcncl.erpnext_mobile/print_capture"
   private val discoveryTimeoutMillis = 12_000L
   private val previewCaptureTimeoutMillis = 20_000L
   private val mainHandler = Handler(Looper.getMainLooper())

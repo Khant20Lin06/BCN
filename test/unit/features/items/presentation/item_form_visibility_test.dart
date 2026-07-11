@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frappe_mobile_item_app/features/items/presentation/utils/item_form_visibility.dart';
+import 'package:erpnext_mobile/features/items/presentation/utils/item_form_visibility.dart';
 
 void main() {
   group('shouldShowOpeningStockField', () {

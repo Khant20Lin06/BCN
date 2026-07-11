@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/app/theme/app_theme.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/entities/frappe_report_result.dart';
-import 'package:frappe_mobile_item_app/features/reports/presentation/widgets/report_table_view.dart';
+import 'package:erpnext_mobile/app/theme/app_theme.dart';
+import 'package:erpnext_mobile/features/reports/domain/entities/frappe_report_result.dart';
+import 'package:erpnext_mobile/features/reports/presentation/widgets/report_table_view.dart';
 
 void main() {
   Widget buildHarness(Widget child) {

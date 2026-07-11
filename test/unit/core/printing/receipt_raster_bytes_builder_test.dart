@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import 'package:frappe_mobile_item_app/core/printing/receipt_raster_bytes_builder.dart';
-import 'package:frappe_mobile_item_app/core/printing/thermal_printer_config.dart';
+import 'package:erpnext_mobile/core/printing/receipt_raster_bytes_builder.dart';
+import 'package:erpnext_mobile/core/printing/thermal_printer_config.dart';
 
 void main() {
   group('prepareReceiptRasterImageForEscPos', () {

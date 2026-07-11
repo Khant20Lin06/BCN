@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/app/theme/theme_customization.dart';
-import 'package:frappe_mobile_item_app/app/theme/theme_customization_controller.dart';
-import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
+import 'package:erpnext_mobile/app/theme/theme_customization.dart';
+import 'package:erpnext_mobile/app/theme/theme_customization_controller.dart';
+import 'package:erpnext_mobile/core/storage/secure_storage_service.dart';
 
 class _MockSecureStorageService extends Mock implements SecureStorageService {}
 

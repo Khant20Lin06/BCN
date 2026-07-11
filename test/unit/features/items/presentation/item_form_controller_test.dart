@@ -1,19 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
-import 'package:frappe_mobile_item_app/core/network/frappe_file_upload_service.dart';
-import 'package:frappe_mobile_item_app/core/settings/stock_settings_remote_ds.dart';
-import 'package:frappe_mobile_item_app/core/utils/either.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/create_item_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_brands_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_item_detail_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_item_groups_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/get_uoms_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/usecases/update_item_usecase.dart';
-import 'package:frappe_mobile_item_app/features/items/presentation/controllers/item_form_controller.dart';
-import 'package:frappe_mobile_item_app/features/items/presentation/state/item_form_state.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/core/network/frappe_api_client.dart';
+import 'package:erpnext_mobile/core/network/frappe_file_upload_service.dart';
+import 'package:erpnext_mobile/core/settings/stock_settings_remote_ds.dart';
+import 'package:erpnext_mobile/core/utils/either.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/create_item_usecase.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/get_brands_usecase.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/get_item_detail_usecase.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/get_item_groups_usecase.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/get_uoms_usecase.dart';
+import 'package:erpnext_mobile/features/items/domain/usecases/update_item_usecase.dart';
+import 'package:erpnext_mobile/features/items/presentation/controllers/item_form_controller.dart';
+import 'package:erpnext_mobile/features/items/presentation/state/item_form_state.dart';
 
 class _MockGetItemGroupsUseCase extends Mock implements GetItemGroupsUseCase {}
 

@@ -680,6 +680,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   Future<Map<String, Map<String, double>>> fetchItemRateMap({
     required String priceList,
     required Iterable<String> itemCodes,
+    String? postingDate,
   }) async {
     final String normalizedPriceList = priceList.trim();
     final List<String> normalizedCodes = itemCodes
@@ -692,6 +693,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       return const <String, Map<String, double>>{};
     }
 
+    final String effectiveDate = (postingDate ?? '').trim();
+
     try {
       Map<String, dynamic> json;
       try {
@@ -702,6 +705,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
               'item_code',
               'uom',
               'price_list_rate',
+              'valid_from',
+              'valid_upto',
               'modified',
             ]),
             'filters': jsonEncode(<List<dynamic>>[
@@ -745,6 +750,19 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         if (rate == null) {
           continue;
         }
+
+        // Client-side valid_from / valid_upto filter using the posting date.
+        if (effectiveDate.isNotEmpty) {
+          final String validFrom = (row['valid_from'] as String? ?? '').trim();
+          final String validUpto = (row['valid_upto'] as String? ?? '').trim();
+          if (validFrom.isNotEmpty && effectiveDate.compareTo(validFrom) < 0) {
+            continue; // not yet valid on the posting date
+          }
+          if (validUpto.isNotEmpty && effectiveDate.compareTo(validUpto) > 0) {
+            continue; // expired before the posting date
+          }
+        }
+
         final String uom = (row['uom'] as String? ?? '').trim();
         final String normalizedUom = uom.toLowerCase();
         final Map<String, double> ratesByUom =
@@ -810,10 +828,13 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     required String currency,
     required String priceList,
     String? sourceWarehouse,
+    String? company,
+    String? posProfile,
     required bool updateStock,
     required bool isPos,
     String? paymentMode,
     double? paymentAmount,
+    String? paymentAccount,
     String? customerEmail,
     String? customerPhoneNumber,
     required List<SalesInvoiceLineInput> lines,
@@ -823,6 +844,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       final String normalizedAmendedFrom = (amendedFrom ?? '').trim();
       final String normalizedReturnAgainst = (returnAgainst ?? '').trim();
       final String normalizedWarehouse = (sourceWarehouse ?? '').trim();
+      final String normalizedCompany = (company ?? '').trim();
+      final String normalizedPosProfile = (posProfile ?? '').trim();
       final String normalizedCustomerEmail = (customerEmail ?? '').trim();
       final String normalizedCustomerPhoneNumber =
           (customerPhoneNumber ?? '').trim();
@@ -847,6 +870,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         'selling_price_list': priceList.trim(),
         'update_stock': updateStock ? 1 : 0,
         'is_pos': isPos ? 1 : 0,
+        if (normalizedCompany.isNotEmpty) 'company': normalizedCompany,
+        if (normalizedPosProfile.isNotEmpty) 'pos_profile': normalizedPosProfile,
         if (normalizedWarehouse.isNotEmpty)
           'set_warehouse': normalizedWarehouse,
         if (normalizedCustomerEmail.isNotEmpty)
@@ -854,7 +879,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         if (normalizedCustomerPhoneNumber.isNotEmpty)
           'contact_mobile': normalizedCustomerPhoneNumber,
         if (isPos)
-          'payments': _buildPaymentsPayload(paymentMode, paymentAmount),
+          'payments': _buildPaymentsPayload(paymentMode, paymentAmount,
+              account: paymentAccount),
         'items': linePayload,
       };
 
@@ -1686,16 +1712,19 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
 
 List<Map<String, dynamic>> _buildPaymentsPayload(
   String? paymentMode,
-  double? paymentAmount,
-) {
+  double? paymentAmount, {
+  String? account,
+}) {
   final String normalizedMode = (paymentMode ?? '').trim();
-  if (normalizedMode.isEmpty || paymentAmount == null || paymentAmount == 0) {
+  if (normalizedMode.isEmpty || paymentAmount == null) {
     return const <Map<String, dynamic>>[];
   }
+  final String normalizedAccount = (account ?? '').trim();
   return <Map<String, dynamic>>[
     <String, dynamic>{
       'mode_of_payment': normalizedMode,
       'amount': paymentAmount,
+      if (normalizedAccount.isNotEmpty) 'account': normalizedAccount,
     },
   ];
 }

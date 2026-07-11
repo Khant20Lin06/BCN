@@ -3187,6 +3187,20 @@ class AppLocalizationsMy extends AppLocalizations {
       'Bluetooth ပိတ်ထားပါသည်။ ဖွင့်ပြီး ထပ်မံစမ်းပါ။';
 
   @override
+  String get bluetoothPermissionDeniedTitle => 'Bluetooth Permission လိုအပ်သည်';
+
+  @override
+  String get bluetoothPermissionDeniedMessage =>
+      'Nearby Devices permission ကို ပြန်မပေးနိုင်အောင် ငြင်းဆန်ထားသည်။ Bluetooth printing အသုံးပြုရန် App Settings ဖွင့်ပြီး ခွင့်ပြုပါ။';
+
+  @override
+  String get bluetoothPermissionRequiredMessage =>
+      'Bluetooth ပရင်တာများကို ရှာရန် Nearby Devices permission လိုအပ်ပါသည်။';
+
+  @override
+  String get allowBluetoothAccessLabel => 'Bluetooth ခွင့်ပြုမည်';
+
+  @override
   String get usbReceiptPrintingNotSupportedMessage =>
       'ဒီစက်မှာ USB receipt printing ကို မပံ့ပိုးပါ။';
 

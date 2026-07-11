@@ -5,9 +5,9 @@ import 'package:flutter_thermal_printer/flutter_thermal_printer.dart';
 import 'package:flutter_thermal_printer/utils/printer.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/printing/usb_printer_config.dart';
-import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
+import 'package:erpnext_mobile/core/printing/usb_printer_config.dart';
+import 'package:erpnext_mobile/core/printing/usb_receipt_service.dart';
+import 'package:erpnext_mobile/core/storage/secure_storage_service.dart';
 
 class _MockSecureStorageService extends Mock implements SecureStorageService {}
 

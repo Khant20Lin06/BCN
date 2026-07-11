@@ -15,6 +15,8 @@ import '../../../items/presentation/state/items_state.dart';
 import '../../data/datasources/pos_catalog_remote_ds.dart';
 import '../../data/datasources/pos_local_ds.dart';
 import '../../data/repositories/pos_catalog_repository_impl.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 
 final posCatalogRepositoryProvider = Provider<PosCatalogRepositoryImpl>((Ref ref) {
   return PosCatalogRepositoryImpl(
@@ -31,10 +33,14 @@ final posCatalogRepositoryProvider = Provider<PosCatalogRepositoryImpl>((Ref ref
 
 final posCatalogControllerProvider =
     StateNotifierProvider<PosCatalogController, ItemsState>((Ref ref) {
+      final String username =
+          ref.watch(authControllerProvider).session?.username ?? '';
       return PosCatalogController(
         apiClient: ref.watch(frappeApiClientProvider),
         repository: ref.watch(posCatalogRepositoryProvider),
         getItemGroupsUseCase: ref.watch(getItemGroupsUseCaseProvider),
+        posProfilesController: ref.watch(posProfilesControllerProvider.notifier),
+        username: username,
       );
     });
 
@@ -113,14 +119,20 @@ class PosCatalogController extends StateNotifier<ItemsState> {
     required FrappeApiClient apiClient,
     required PosCatalogRepositoryImpl repository,
     required GetItemGroupsUseCase getItemGroupsUseCase,
+    required PosProfilesController posProfilesController,
+    required String username,
   }) : _apiClient = apiClient,
        _repository = repository,
        _getItemGroupsUseCase = getItemGroupsUseCase,
+       _posProfilesController = posProfilesController,
+       _username = username,
        super(const ItemsState.initial());
 
   final FrappeApiClient _apiClient;
   final PosCatalogRepositoryImpl _repository;
   final GetItemGroupsUseCase _getItemGroupsUseCase;
+  final PosProfilesController _posProfilesController;
+  final String _username;
 
   Timer? _searchDebounce;
   String? _priceList;
@@ -346,6 +358,20 @@ class PosCatalogController extends StateNotifier<ItemsState> {
   }
 
   Future<void> _loadItemGroups() async {
+    // Try to scope item groups to the user's POS Profile first.
+    // Fall back to all item groups if no profile is found or it has no restrictions.
+    if (_username.isNotEmpty) {
+      try {
+        final profile = await _posProfilesController
+            .getDefaultPosProfileForUser(_username);
+        if (profile != null && profile.itemGroups.isNotEmpty) {
+          state = state.copyWith(itemGroups: profile.itemGroups);
+          return;
+        }
+      } catch (_) {
+        // Ignore errors and fall through to the full list.
+      }
+    }
     final result = await _getItemGroupsUseCase.execute();
     result.fold((_) {}, (List<String> groups) {
       state = state.copyWith(itemGroups: groups);

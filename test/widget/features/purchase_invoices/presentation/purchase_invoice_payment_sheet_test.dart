@@ -1,14 +1,14 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
+import 'package:erpnext_mobile/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/core/feedback/app_message_overlay.dart';
-import 'package:frappe_mobile_item_app/features/purchase_invoices/domain/entities/purchase_invoice_entity.dart';
-import 'package:frappe_mobile_item_app/features/purchase_invoices/presentation/controllers/purchase_invoices_controller.dart';
-import 'package:frappe_mobile_item_app/features/purchase_invoices/presentation/widgets/purchase_invoice_payment_sheet.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/core/feedback/app_message_overlay.dart';
+import 'package:erpnext_mobile/features/purchase_invoices/domain/entities/purchase_invoice_entity.dart';
+import 'package:erpnext_mobile/features/purchase_invoices/presentation/controllers/purchase_invoices_controller.dart';
+import 'package:erpnext_mobile/features/purchase_invoices/presentation/widgets/purchase_invoice_payment_sheet.dart';
 
 class _MockPurchaseInvoicesController extends Mock
     implements PurchaseInvoicesController {}

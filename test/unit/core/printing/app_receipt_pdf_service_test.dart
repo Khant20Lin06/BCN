@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_models.dart';
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_pdf_service.dart';
-import 'package:frappe_mobile_item_app/core/printing/thermal_printer_config.dart';
+import 'package:erpnext_mobile/core/printing/app_receipt_models.dart';
+import 'package:erpnext_mobile/core/printing/app_receipt_pdf_service.dart';
+import 'package:erpnext_mobile/core/printing/thermal_printer_config.dart';
 
 void main() {
   group('AppReceiptPdfService', () {

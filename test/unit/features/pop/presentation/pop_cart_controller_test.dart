@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/core/storage/local_database.dart';
-import 'package:frappe_mobile_item_app/features/pop/data/datasources/pop_local_ds.dart';
-import 'package:frappe_mobile_item_app/features/pop/domain/entities/pop_models.dart';
-import 'package:frappe_mobile_item_app/features/pop/presentation/controllers/pop_cart_controller.dart';
-import 'package:frappe_mobile_item_app/features/pop/presentation/controllers/pop_checkout_draft_controller.dart';
+import 'package:erpnext_mobile/core/storage/local_database.dart';
+import 'package:erpnext_mobile/features/pop/data/datasources/pop_local_ds.dart';
+import 'package:erpnext_mobile/features/pop/domain/entities/pop_models.dart';
+import 'package:erpnext_mobile/features/pop/presentation/controllers/pop_cart_controller.dart';
+import 'package:erpnext_mobile/features/pop/presentation/controllers/pop_checkout_draft_controller.dart';
 
 import '../../../../test_helpers/pos_test_fixtures.dart';
 

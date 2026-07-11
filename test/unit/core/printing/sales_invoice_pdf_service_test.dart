@@ -4,9 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
-import 'package:frappe_mobile_item_app/features/sales_invoices/domain/entities/sales_invoice_entity.dart';
-import 'package:frappe_mobile_item_app/core/printing/sales_invoice_pdf_service.dart';
+import 'package:erpnext_mobile/core/network/frappe_api_client.dart';
+import 'package:erpnext_mobile/features/sales_invoices/domain/entities/sales_invoice_entity.dart';
+import 'package:erpnext_mobile/core/printing/sales_invoice_pdf_service.dart';
 
 class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
 

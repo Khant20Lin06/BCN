@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/features/items/data/datasources/item_remote_ds.dart';
-import 'package:frappe_mobile_item_app/features/items/data/dtos/item_dto.dart';
-import 'package:frappe_mobile_item_app/features/items/data/mappers/item_mapper.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_entity.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/value_objects/item_query.dart';
-import 'package:frappe_mobile_item_app/features/pos/data/datasources/pos_catalog_remote_ds.dart';
-import 'package:frappe_mobile_item_app/features/pos/data/datasources/pos_local_ds.dart';
-import 'package:frappe_mobile_item_app/features/pos/data/repositories/pos_catalog_repository_impl.dart';
+import 'package:erpnext_mobile/features/items/data/datasources/item_remote_ds.dart';
+import 'package:erpnext_mobile/features/items/data/dtos/item_dto.dart';
+import 'package:erpnext_mobile/features/items/data/mappers/item_mapper.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_entity.dart';
+import 'package:erpnext_mobile/features/items/domain/value_objects/item_query.dart';
+import 'package:erpnext_mobile/features/pos/data/datasources/pos_catalog_remote_ds.dart';
+import 'package:erpnext_mobile/features/pos/data/datasources/pos_local_ds.dart';
+import 'package:erpnext_mobile/features/pos/data/repositories/pos_catalog_repository_impl.dart';
 
 class _MockPosCatalogRemoteDataSource extends Mock
     implements PosCatalogRemoteDataSource {}

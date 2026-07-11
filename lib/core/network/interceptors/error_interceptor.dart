@@ -217,16 +217,43 @@ class ErrorInterceptor extends Interceptor {
   static const Map<String, String> _technicalErrorMap = <String, String>{
     'IntegrityError':       'A duplicate or constraint violation occurred.',
     'PermissionError':      'You do not have permission to perform this action.',
-    'ValidationError':      'Validation failed. Please review the form.',
     'LinkExistsError':      'This record is linked and cannot be removed.',
     'DoesNotExistError':    'The requested record does not exist.',
     'TimestampMismatchError': 'The record was modified by someone else. Please reload.',
-    'MandatoryError':       'One or more required fields are missing.',
     'CharacterLengthExceededError': 'A field value is too long.',
     'InvalidStatusError':   'This action is not allowed in the current status.',
     'AuthenticationError':  'Authentication failed. Please log in again.',
     'CSRFTokenError':       'Session expired. Please log in again.',
   };
+
+  // Frappe permission message patterns that should map to a friendly string.
+  static const List<(String, String)> _permissionPatterns =
+      <(String, String)>[
+    (
+      'does not have doctype access via role permission',
+      'You do not have permission to access this feature. Please contact your administrator.',
+    ),
+    (
+      'not permitted to read',
+      'You do not have permission to view this record.',
+    ),
+    (
+      'not permitted to write',
+      'You do not have permission to edit this record.',
+    ),
+    (
+      'not permitted to create',
+      'You do not have permission to create this record.',
+    ),
+    (
+      'not permitted to delete',
+      'You do not have permission to delete this record.',
+    ),
+    (
+      'not permitted to submit',
+      'You do not have permission to submit this record.',
+    ),
+  ];
 
   String _sanitizeMessage(String value) {
     String text = value.trim();
@@ -238,6 +265,14 @@ class ErrorInterceptor extends Interceptor {
     for (final MapEntry<String, String> entry in _technicalErrorMap.entries) {
       if (text.contains(entry.key)) {
         return entry.value;
+      }
+    }
+
+    // Replace verbose Frappe permission messages with friendly equivalents.
+    final String lower = text.toLowerCase();
+    for (final (String pattern, String friendly) in _permissionPatterns) {
+      if (lower.contains(pattern)) {
+        return friendly;
       }
     }
 

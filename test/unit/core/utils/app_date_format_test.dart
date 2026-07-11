@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/core/utils/app_date_format.dart';
+import 'package:erpnext_mobile/core/utils/app_date_format.dart';
 
 void main() {
   tearDown(() {

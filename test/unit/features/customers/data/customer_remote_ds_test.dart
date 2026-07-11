@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/constants/api_constants.dart';
-import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
-import 'package:frappe_mobile_item_app/features/customers/data/datasources/customer_remote_ds.dart';
+import 'package:erpnext_mobile/core/constants/api_constants.dart';
+import 'package:erpnext_mobile/core/network/frappe_api_client.dart';
+import 'package:erpnext_mobile/features/customers/data/datasources/customer_remote_ds.dart';
 
 class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
 

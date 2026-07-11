@@ -2,21 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/app/theme/app_theme.dart';
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/core/feedback/app_message.dart';
-import 'package:frappe_mobile_item_app/core/feedback/app_message_controller.dart';
-import 'package:frappe_mobile_item_app/core/utils/either.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/entities/login_input.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/entities/session_entity.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/repositories/auth_repository.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/get_session_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/login_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/logout_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/request_password_reset_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:frappe_mobile_item_app/features/auth/presentation/pages/login_with_email_link_page.dart';
-import 'package:frappe_mobile_item_app/features/auth/presentation/state/auth_state.dart';
+import 'package:erpnext_mobile/app/theme/app_theme.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/core/feedback/app_message.dart';
+import 'package:erpnext_mobile/core/feedback/app_message_controller.dart';
+import 'package:erpnext_mobile/core/utils/either.dart';
+import 'package:erpnext_mobile/features/auth/domain/entities/login_input.dart';
+import 'package:erpnext_mobile/features/auth/domain/entities/session_entity.dart';
+import 'package:erpnext_mobile/features/auth/domain/repositories/auth_repository.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/get_session_usecase.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/login_usecase.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/logout_usecase.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/request_password_reset_usecase.dart';
+import 'package:erpnext_mobile/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:erpnext_mobile/features/auth/presentation/pages/login_with_email_link_page.dart';
+import 'package:erpnext_mobile/features/auth/presentation/state/auth_state.dart';
 
 class _FakeAuthRepository implements AuthRepository {
   const _FakeAuthRepository();

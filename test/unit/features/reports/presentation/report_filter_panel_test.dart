@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/features/reports/presentation/widgets/report_filter_panel.dart';
-import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
+import 'package:erpnext_mobile/features/reports/presentation/widgets/report_filter_panel.dart';
+import 'package:erpnext_mobile/l10n/app_localizations.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(

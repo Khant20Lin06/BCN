@@ -3,15 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/utils/app_date_format.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_transaction_meta.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_uom_row.dart';
-import 'package:frappe_mobile_item_app/features/pop/data/datasources/pop_local_ds.dart';
-import 'package:frappe_mobile_item_app/features/pop/domain/entities/pop_models.dart';
-import 'package:frappe_mobile_item_app/features/pop/presentation/controllers/pop_cart_controller.dart';
-import 'package:frappe_mobile_item_app/features/pop/presentation/controllers/pop_checkout_draft_controller.dart';
-import 'package:frappe_mobile_item_app/features/pop/presentation/widgets/pop_add_to_cart_sheet.dart';
-import 'package:frappe_mobile_item_app/features/purchase_invoices/presentation/controllers/purchase_invoices_controller.dart';
+import 'package:erpnext_mobile/core/utils/app_date_format.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_transaction_meta.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_uom_row.dart';
+import 'package:erpnext_mobile/features/pop/data/datasources/pop_local_ds.dart';
+import 'package:erpnext_mobile/features/pop/domain/entities/pop_models.dart';
+import 'package:erpnext_mobile/features/pop/presentation/controllers/pop_cart_controller.dart';
+import 'package:erpnext_mobile/features/pop/presentation/controllers/pop_checkout_draft_controller.dart';
+import 'package:erpnext_mobile/features/pop/presentation/widgets/pop_add_to_cart_sheet.dart';
+import 'package:erpnext_mobile/features/purchase_invoices/presentation/controllers/purchase_invoices_controller.dart';
 
 class _MockPurchaseInvoicesController extends Mock
     implements PurchaseInvoicesController {}
@@ -93,6 +93,7 @@ void main() {
     when(
       () => purchaseInvoicesController.fetchItemRateMap(
         itemCodes: any(named: 'itemCodes'),
+        postingDate: any(named: 'postingDate'),
       ),
     ).thenAnswer(
       (_) async => <String, Map<String, double>>{
@@ -280,6 +281,7 @@ void main() {
     when(
       () => purchaseInvoicesController.fetchItemRateMap(
         itemCodes: any(named: 'itemCodes'),
+        postingDate: any(named: 'postingDate'),
       ),
     ).thenAnswer(
       (_) async => <String, Map<String, double>>{
@@ -322,6 +324,7 @@ void main() {
       when(
         () => purchaseInvoicesController.fetchItemRateMap(
           itemCodes: any(named: 'itemCodes'),
+          postingDate: any(named: 'postingDate'),
         ),
       ).thenAnswer(
         (_) async => <String, Map<String, double>>{

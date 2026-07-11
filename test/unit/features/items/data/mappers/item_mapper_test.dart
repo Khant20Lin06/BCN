@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frappe_mobile_item_app/features/items/data/dtos/item_dto.dart';
-import 'package:frappe_mobile_item_app/features/items/data/dtos/item_uom_row_dto.dart';
-import 'package:frappe_mobile_item_app/features/items/data/mappers/item_mapper.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/create_item_input.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_uom_row.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/update_item_input.dart';
+import 'package:erpnext_mobile/features/items/data/dtos/item_dto.dart';
+import 'package:erpnext_mobile/features/items/data/dtos/item_uom_row_dto.dart';
+import 'package:erpnext_mobile/features/items/data/mappers/item_mapper.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/create_item_input.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_uom_row.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/update_item_input.dart';
 
 void main() {
   group('ItemMapper', () {

@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_batch_option.dart';
-import 'package:frappe_mobile_item_app/features/pos/domain/entities/pos_cart_models.dart';
-import 'package:frappe_mobile_item_app/features/pos/presentation/controllers/pos_cart_controller.dart';
-import 'package:frappe_mobile_item_app/features/pos/presentation/controllers/pos_checkout_draft_controller.dart';
-import 'package:frappe_mobile_item_app/features/pos/presentation/controllers/pos_checkout_flow_controller.dart';
-import 'package:frappe_mobile_item_app/features/pos_profiles/domain/entities/pos_profile_entity.dart';
-import 'package:frappe_mobile_item_app/features/pos_profiles/presentation/controllers/pos_profiles_controller.dart';
-import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_batch_option.dart';
+import 'package:erpnext_mobile/features/pos/domain/entities/pos_cart_models.dart';
+import 'package:erpnext_mobile/features/pos/presentation/controllers/pos_cart_controller.dart';
+import 'package:erpnext_mobile/features/pos/presentation/controllers/pos_checkout_draft_controller.dart';
+import 'package:erpnext_mobile/features/pos/presentation/controllers/pos_checkout_flow_controller.dart';
+import 'package:erpnext_mobile/features/pos_profiles/domain/entities/pos_profile_entity.dart';
+import 'package:erpnext_mobile/features/pos_profiles/presentation/controllers/pos_profiles_controller.dart';
+import 'package:erpnext_mobile/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 
 import '../../../../test_helpers/pos_test_fixtures.dart';
 
@@ -59,6 +59,7 @@ void main() {
       () => salesInvoicesController.fetchItemRateMap(
         priceList: any(named: 'priceList'),
         itemCodes: any(named: 'itemCodes'),
+        postingDate: any(named: 'postingDate'),
       ),
     ).thenAnswer((_) async => const <String, Map<String, double>>{});
     when(
@@ -309,6 +310,7 @@ void main() {
         () => salesInvoicesController.fetchItemRateMap(
           priceList: 'Retail Selling',
           itemCodes: any(named: 'itemCodes'),
+          postingDate: any(named: 'postingDate'),
         ),
       ).thenAnswer(
         (_) async => const <String, Map<String, double>>{
@@ -334,6 +336,9 @@ void main() {
           isPos: any(named: 'isPos'),
           paymentMode: any(named: 'paymentMode'),
           paymentAmount: any(named: 'paymentAmount'),
+          company: any(named: 'company'),
+          posProfile: any(named: 'posProfile'),
+          paymentAccount: any(named: 'paymentAccount'),
           customerEmail: any(named: 'customerEmail'),
           customerPhoneNumber: any(named: 'customerPhoneNumber'),
           lines: any(named: 'lines'),
@@ -364,6 +369,7 @@ void main() {
         () => salesInvoicesController.fetchItemRateMap(
           priceList: 'Retail Selling',
           itemCodes: any(named: 'itemCodes'),
+          postingDate: any(named: 'postingDate'),
         ),
       ).called(1);
     });
@@ -393,6 +399,7 @@ void main() {
         () => salesInvoicesController.fetchItemRateMap(
           priceList: 'Standard Selling',
           itemCodes: any(named: 'itemCodes'),
+          postingDate: any(named: 'postingDate'),
         ),
       ).thenAnswer(
         (_) async => const <String, Map<String, double>>{
@@ -562,6 +569,9 @@ void main() {
           isPos: any(named: 'isPos'),
           paymentMode: any(named: 'paymentMode'),
           paymentAmount: any(named: 'paymentAmount'),
+          company: any(named: 'company'),
+          posProfile: any(named: 'posProfile'),
+          paymentAccount: any(named: 'paymentAccount'),
           customerEmail: any(named: 'customerEmail'),
           customerPhoneNumber: any(named: 'customerPhoneNumber'),
           lines: any(named: 'lines'),
@@ -607,6 +617,9 @@ void main() {
           isPos: any(named: 'isPos'),
           paymentMode: any(named: 'paymentMode'),
           paymentAmount: any(named: 'paymentAmount'),
+          company: any(named: 'company'),
+          posProfile: any(named: 'posProfile'),
+          paymentAccount: any(named: 'paymentAccount'),
           customerEmail: any(named: 'customerEmail'),
           customerPhoneNumber: any(named: 'customerPhoneNumber'),
           lines: any(named: 'lines'),
@@ -665,6 +678,7 @@ void main() {
         () => salesInvoicesController.fetchItemRateMap(
           priceList: any(named: 'priceList'),
           itemCodes: any(named: 'itemCodes'),
+          postingDate: any(named: 'postingDate'),
         ),
       );
       verifyNever(
@@ -725,6 +739,9 @@ void main() {
           isPos: any(named: 'isPos'),
           paymentMode: any(named: 'paymentMode'),
           paymentAmount: any(named: 'paymentAmount'),
+          company: any(named: 'company'),
+          posProfile: any(named: 'posProfile'),
+          paymentAccount: any(named: 'paymentAccount'),
           customerEmail: any(named: 'customerEmail'),
           customerPhoneNumber: any(named: 'customerPhoneNumber'),
           lines: any(named: 'lines'),
@@ -786,6 +803,9 @@ void main() {
           isPos: any(named: 'isPos'),
           paymentMode: any(named: 'paymentMode'),
           paymentAmount: any(named: 'paymentAmount'),
+          company: any(named: 'company'),
+          posProfile: any(named: 'posProfile'),
+          paymentAccount: any(named: 'paymentAccount'),
           customerEmail: any(named: 'customerEmail'),
           customerPhoneNumber: any(named: 'customerPhoneNumber'),
           lines: any(named: 'lines'),
@@ -866,6 +886,9 @@ void main() {
           isPos: any(named: 'isPos'),
           paymentMode: any(named: 'paymentMode'),
           paymentAmount: any(named: 'paymentAmount'),
+          company: any(named: 'company'),
+          posProfile: any(named: 'posProfile'),
+          paymentAccount: any(named: 'paymentAccount'),
           customerEmail: any(named: 'customerEmail'),
           customerPhoneNumber: any(named: 'customerPhoneNumber'),
           lines: captureAny(named: 'lines'),

@@ -1449,6 +1449,10 @@
   "bluetoothPermissionRequiredToPrintReceiptsMessage": "Receipt print ထုတ်ရန် Bluetooth permission လိုအပ်ပါသည်။",
   "locationPermissionRequiredToScanBluetoothPrintersMessage": "အနီးရှိ Bluetooth ပရင်တာများကို ရှာရန် Location permission လိုအပ်ပါသည်။",
   "bluetoothIsOffEnableAndTryAgainMessage": "Bluetooth ပိတ်ထားပါသည်။ ဖွင့်ပြီး ထပ်မံစမ်းပါ။",
+  "bluetoothPermissionDeniedTitle": "Bluetooth Permission လိုအပ်သည်",
+  "bluetoothPermissionDeniedMessage": "Nearby Devices permission ကို ပြန်မပေးနိုင်အောင် ငြင်းဆန်ထားသည်။ Bluetooth printing အသုံးပြုရန် App Settings ဖွင့်ပြီး ခွင့်ပြုပါ။",
+  "bluetoothPermissionRequiredMessage": "Bluetooth ပရင်တာများကို ရှာရန် Nearby Devices permission လိုအပ်ပါသည်။",
+  "allowBluetoothAccessLabel": "Bluetooth ခွင့်ပြုမည်",
   "usbReceiptPrintingNotSupportedMessage": "ဒီစက်မှာ USB receipt printing ကို မပံ့ပိုးပါ။",
   "unableToConnectToPrinterMessage": "{printerName} သို့ ချိတ်ဆက်၍ မရပါ။",
   "@unableToConnectToPrinterMessage": {

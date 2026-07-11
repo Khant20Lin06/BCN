@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frappe_mobile_item_app/core/widgets/app_form_components.dart';
+import 'package:erpnext_mobile/core/widgets/app_form_components.dart';
 
 void main() {
   group('App form components clear affordance', () {

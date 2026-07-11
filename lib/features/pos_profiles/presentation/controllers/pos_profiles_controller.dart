@@ -675,9 +675,57 @@ PosProfileEntity _mapPosProfile(Map<String, dynamic> data) {
     writeOffCostCenter: (data['write_off_cost_center'] as String? ?? '').trim(),
     writeOffLimit: _toDouble(data['write_off_limit']),
     disabled: _toBool(data['disabled']),
+    itemGroups: _extractItemGroups(data['item_groups']),
+    allowedPaymentMethods: _extractAllPaymentMethods(data['payments']),
+    paymentAccountMap: _extractPaymentAccountMap(data['payments']),
     creation: _toDate(data['creation']),
     modified: _toDate(data['modified']),
   );
+}
+
+List<String> _extractAllPaymentMethods(dynamic value) {
+  final List<Map<String, dynamic>> rows = _normalizeChildTableRows(value);
+  final List<String> result = <String>[];
+  for (final Map<String, dynamic> row in rows) {
+    final String method = (row['mode_of_payment'] as String? ?? '').trim();
+    if (method.isNotEmpty) {
+      result.add(method);
+    }
+  }
+  return List<String>.unmodifiable(result);
+}
+
+Map<String, String> _extractPaymentAccountMap(dynamic value) {
+  final List<Map<String, dynamic>> rows = _normalizeChildTableRows(value);
+  final Map<String, String> result = <String, String>{};
+  for (final Map<String, dynamic> row in rows) {
+    final String method = (row['mode_of_payment'] as String? ?? '').trim();
+    // Frappe POS Profile payments child table uses 'account' field name
+    final String account = ((row['account'] as String?)?.trim().isNotEmpty == true
+            ? row['account'] as String
+            : (row['default_account'] as String? ?? ''))
+        .trim();
+    if (method.isNotEmpty && account.isNotEmpty) {
+      result[method.toLowerCase()] = account;
+    }
+  }
+  return Map<String, String>.unmodifiable(result);
+}
+
+List<String> _extractItemGroups(dynamic raw) {
+  if (raw is! List) {
+    return const <String>[];
+  }
+  final List<String> result = <String>[];
+  for (final dynamic row in raw) {
+    if (row is Map) {
+      final String name = (row['item_group'] as String? ?? '').trim();
+      if (name.isNotEmpty) {
+        result.add(name);
+      }
+    }
+  }
+  return List<String>.unmodifiable(result);
 }
 
 List<Map<String, dynamic>> _buildPaymentRows(String modeOfPayment) {

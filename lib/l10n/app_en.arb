@@ -1464,6 +1464,10 @@
   "bluetoothPermissionRequiredToPrintReceiptsMessage": "Bluetooth permission is required to print receipts.",
   "locationPermissionRequiredToScanBluetoothPrintersMessage": "Location permission is required to scan nearby Bluetooth printers.",
   "bluetoothIsOffEnableAndTryAgainMessage": "Bluetooth is off. Please enable it and try again.",
+  "bluetoothPermissionDeniedTitle": "Bluetooth Permission Required",
+  "bluetoothPermissionDeniedMessage": "Nearby Devices permission was permanently denied. Please open App Settings and allow it to use Bluetooth printing.",
+  "bluetoothPermissionRequiredMessage": "Nearby Devices permission is needed to scan for Bluetooth printers.",
+  "allowBluetoothAccessLabel": "Allow Bluetooth Access",
   "usbReceiptPrintingNotSupportedMessage": "USB receipt printing is not supported on this device.",
   "unableToConnectToPrinterMessage": "Unable to connect to {printerName}.",
   "@unableToConnectToPrinterMessage": {

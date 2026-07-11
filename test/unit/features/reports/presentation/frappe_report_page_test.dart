@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/features/reports/presentation/pages/frappe_report_page.dart';
+import 'package:erpnext_mobile/features/reports/presentation/pages/frappe_report_page.dart';
 
 void main() {
   group('FrappeReportPage.filterFieldToApiKey', () {

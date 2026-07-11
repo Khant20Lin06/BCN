@@ -1,18 +1,18 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
+import 'package:erpnext_mobile/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_form_input.dart';
-import 'package:frappe_mobile_item_app/core/printing/esc_pos_text_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/printing/printer_interface.dart';
-import 'package:frappe_mobile_item_app/core/printing/thermal_printer_config.dart';
-import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
-import 'package:frappe_mobile_item_app/features/standalone_receipt/application/standalone_receipt_print_service.dart';
-import 'package:frappe_mobile_item_app/features/standalone_receipt/presentation/pages/standalone_receipt_form_page.dart';
+import 'package:erpnext_mobile/core/printing/app_receipt_form_input.dart';
+import 'package:erpnext_mobile/core/printing/esc_pos_text_receipt_service.dart';
+import 'package:erpnext_mobile/core/printing/printer_interface.dart';
+import 'package:erpnext_mobile/core/printing/thermal_printer_config.dart';
+import 'package:erpnext_mobile/core/printing/thermal_receipt_service.dart';
+import 'package:erpnext_mobile/core/printing/usb_receipt_service.dart';
+import 'package:erpnext_mobile/core/storage/secure_storage_service.dart';
+import 'package:erpnext_mobile/features/standalone_receipt/application/standalone_receipt_print_service.dart';
+import 'package:erpnext_mobile/features/standalone_receipt/presentation/pages/standalone_receipt_form_page.dart';
 
 void main() {
   testWidgets('renders standalone receipt form sections', (

@@ -591,6 +591,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
 
   Future<Map<String, Map<String, double>>> fetchItemRateMap({
     required Iterable<String> itemCodes,
+    String? postingDate,
   }) async {
     final List<String> normalizedCodes = itemCodes
         .map((String value) => value.trim())
@@ -602,6 +603,7 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
       return const <String, Map<String, double>>{};
     }
 
+    final String effectiveDate = (postingDate ?? '').trim();
     final Map<String, Map<String, double>> result =
         <String, Map<String, double>>{};
 
@@ -615,6 +617,8 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
               'item_code',
               'uom',
               'price_list_rate',
+              'valid_from',
+              'valid_upto',
               'modified',
             ]),
             'filters': jsonEncode(<List<dynamic>>[
@@ -655,6 +659,18 @@ class PurchaseInvoicesController extends StateNotifier<PurchaseInvoicesState> {
         if (rate == null) {
           continue;
         }
+
+        if (effectiveDate.isNotEmpty) {
+          final String validFrom = (row['valid_from'] as String? ?? '').trim();
+          final String validUpto = (row['valid_upto'] as String? ?? '').trim();
+          if (validFrom.isNotEmpty && effectiveDate.compareTo(validFrom) < 0) {
+            continue;
+          }
+          if (validUpto.isNotEmpty && effectiveDate.compareTo(validUpto) > 0) {
+            continue;
+          }
+        }
+
         final String normalizedUom =
             (row['uom'] as String? ?? '').trim().toLowerCase();
         final Map<String, double> ratesByUom =

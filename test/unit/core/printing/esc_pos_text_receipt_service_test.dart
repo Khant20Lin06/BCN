@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_models.dart';
-import 'package:frappe_mobile_item_app/core/printing/esc_pos_text_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/printing/thermal_printer_config.dart';
+import 'package:erpnext_mobile/core/printing/app_receipt_models.dart';
+import 'package:erpnext_mobile/core/printing/esc_pos_text_receipt_service.dart';
+import 'package:erpnext_mobile/core/printing/thermal_printer_config.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

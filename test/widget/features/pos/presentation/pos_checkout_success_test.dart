@@ -1,17 +1,17 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
+import 'package:erpnext_mobile/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/printing/sales_invoice_pdf_service.dart';
-import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/printing/wifi_receipt_service.dart';
-import 'package:frappe_mobile_item_app/features/pos/presentation/utils/pos_checkout_success.dart';
-import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/print_action_coordinator.dart';
-import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
+import 'package:erpnext_mobile/core/printing/sales_invoice_pdf_service.dart';
+import 'package:erpnext_mobile/core/printing/thermal_receipt_service.dart';
+import 'package:erpnext_mobile/core/printing/usb_receipt_service.dart';
+import 'package:erpnext_mobile/core/printing/wifi_receipt_service.dart';
+import 'package:erpnext_mobile/features/pos/presentation/utils/pos_checkout_success.dart';
+import 'package:erpnext_mobile/features/sales_invoices/presentation/controllers/print_action_coordinator.dart';
+import 'package:erpnext_mobile/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 
 class _MockPrintService extends Mock implements SalesInvoicePdfService {}
 

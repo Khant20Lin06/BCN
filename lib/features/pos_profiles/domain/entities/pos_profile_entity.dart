@@ -13,6 +13,9 @@ class PosProfileEntity {
     required this.writeOffCostCenter,
     required this.writeOffLimit,
     required this.disabled,
+    this.itemGroups = const <String>[],
+    this.allowedPaymentMethods = const <String>[],
+    this.paymentAccountMap = const <String, String>{},
     this.creation,
     this.modified,
   });
@@ -30,6 +33,10 @@ class PosProfileEntity {
   final String writeOffCostCenter;
   final double writeOffLimit;
   final bool disabled;
+  final List<String> itemGroups;
+  final List<String> allowedPaymentMethods;
+  // mode_of_payment → default_account from POS Profile payments child table
+  final Map<String, String> paymentAccountMap;
   final DateTime? creation;
   final DateTime? modified;
 

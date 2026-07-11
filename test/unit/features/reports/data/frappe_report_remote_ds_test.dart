@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/features/reports/data/datasources/frappe_report_remote_ds.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/definitions/available_batch_report_definition.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/definitions/bcn_sales_analysis_by_qty_report_definition.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/definitions/bcn_sales_summary_by_item_report_definition.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/definitions/bcn_sales_summary_v2_report_definition.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/definitions/bcn_sales_total_by_customer_with_invoice_report_definition.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/definitions/bcn_stock_balance_with_prices_report_definition.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/entities/app_report_definition.dart';
+import 'package:erpnext_mobile/features/reports/data/datasources/frappe_report_remote_ds.dart';
+import 'package:erpnext_mobile/features/reports/domain/definitions/available_batch_report_definition.dart';
+import 'package:erpnext_mobile/features/reports/domain/definitions/bcn_sales_analysis_by_qty_report_definition.dart';
+import 'package:erpnext_mobile/features/reports/domain/definitions/bcn_sales_summary_by_item_report_definition.dart';
+import 'package:erpnext_mobile/features/reports/domain/definitions/bcn_sales_summary_v2_report_definition.dart';
+import 'package:erpnext_mobile/features/reports/domain/definitions/bcn_sales_total_by_customer_with_invoice_report_definition.dart';
+import 'package:erpnext_mobile/features/reports/domain/definitions/bcn_stock_balance_with_prices_report_definition.dart';
+import 'package:erpnext_mobile/features/reports/domain/entities/app_report_definition.dart';
 
 void main() {
   group('FrappeReportRemoteDataSource.selectRunReportPayload', () {

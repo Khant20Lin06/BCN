@@ -3,9 +3,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/permissions/permission_flags.dart';
-import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/entities/session_entity.dart';
+import 'package:erpnext_mobile/core/permissions/permission_flags.dart';
+import 'package:erpnext_mobile/core/storage/secure_storage_service.dart';
+import 'package:erpnext_mobile/features/auth/domain/entities/session_entity.dart';
 
 class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
 

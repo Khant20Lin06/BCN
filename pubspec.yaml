@@ -1,4 +1,4 @@
-﻿name: frappe_mobile_item_app
+﻿name: erpnext_mobile
 description: "Production-grade Flutter mobile app for Frappe Item CRUD"
 publish_to: 'none'
 version: 0.4.1

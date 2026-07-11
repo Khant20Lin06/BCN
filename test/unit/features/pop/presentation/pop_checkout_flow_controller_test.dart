@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/features/pop/domain/entities/pop_models.dart';
-import 'package:frappe_mobile_item_app/features/pop/presentation/controllers/pop_cart_controller.dart';
-import 'package:frappe_mobile_item_app/features/pop/presentation/controllers/pop_checkout_draft_controller.dart';
-import 'package:frappe_mobile_item_app/features/pop/presentation/controllers/pop_checkout_flow_controller.dart';
-import 'package:frappe_mobile_item_app/features/purchase_invoices/presentation/controllers/purchase_invoices_controller.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/features/pop/domain/entities/pop_models.dart';
+import 'package:erpnext_mobile/features/pop/presentation/controllers/pop_cart_controller.dart';
+import 'package:erpnext_mobile/features/pop/presentation/controllers/pop_checkout_draft_controller.dart';
+import 'package:erpnext_mobile/features/pop/presentation/controllers/pop_checkout_flow_controller.dart';
+import 'package:erpnext_mobile/features/purchase_invoices/presentation/controllers/purchase_invoices_controller.dart';
 
 class _MockPurchaseInvoicesController extends Mock
     implements PurchaseInvoicesController {}

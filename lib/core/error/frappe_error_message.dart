@@ -40,8 +40,6 @@ bool isGenericServerMessage(String message) {
   }
   return normalized == 'server error' ||
       normalized == 'unexpected request error' ||
-      normalized == 'validationerror' ||
-      normalized == 'validation error' ||
       normalized.contains('status code of 500') ||
       normalized ==
           'erpnext rejected the request. please check the submitted fields.';

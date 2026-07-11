@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/core/error/app_exception.dart';
-import 'package:frappe_mobile_item_app/core/network/interceptors/error_interceptor.dart';
+import 'package:erpnext_mobile/core/error/app_exception.dart';
+import 'package:erpnext_mobile/core/network/interceptors/error_interceptor.dart';
 
 class _CaptureErrorHandler extends ErrorInterceptorHandler {
   DioException? rejectedError;

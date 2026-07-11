@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/core/printing/sales_invoice_receipt_mapper.dart';
-import 'package:frappe_mobile_item_app/features/sales_invoices/domain/entities/sales_invoice_entity.dart';
+import 'package:erpnext_mobile/core/printing/sales_invoice_receipt_mapper.dart';
+import 'package:erpnext_mobile/features/sales_invoices/domain/entities/sales_invoice_entity.dart';
 
 void main() {
   group('SalesInvoiceReceiptMapper', () {

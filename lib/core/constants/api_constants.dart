@@ -194,6 +194,7 @@ class ApiConstants {
   static const List<String> posProfileDetailFields = <String>[
     ...posProfileFields,
     'payments',
+    'item_groups',
   ];
 
   static const List<String> purchaseInvoiceFields = <String>[

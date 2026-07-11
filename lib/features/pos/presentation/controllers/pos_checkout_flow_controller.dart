@@ -18,11 +18,11 @@ final posCheckoutFlowControllerProvider = Provider<PosCheckoutFlowController>((
   Ref ref,
 ) {
   return PosCheckoutFlowController(
-    salesInvoicesController: ref.read(salesInvoicesControllerProvider.notifier),
-    posProfilesController: ref.read(posProfilesControllerProvider.notifier),
-    posCartController: ref.read(posCartControllerProvider.notifier),
-    checkoutDraftController: ref.read(posCheckoutDraftProvider.notifier),
-    username: ref.read(authControllerProvider).session?.username.trim() ?? '',
+    salesInvoicesController: ref.watch(salesInvoicesControllerProvider.notifier),
+    posProfilesController: ref.watch(posProfilesControllerProvider.notifier),
+    posCartController: ref.watch(posCartControllerProvider.notifier),
+    checkoutDraftController: ref.watch(posCheckoutDraftProvider.notifier),
+    username: ref.watch(authControllerProvider).session?.username.trim() ?? '',
     logger: ref.read(appLoggerProvider),
   );
 });
@@ -310,6 +310,19 @@ class PosCheckoutFlowController {
         'Cart is empty. Add items before confirming payment.',
       );
     }
+    if (!checkoutDraft.isReturnMode) {
+      final bool hasZeroPrice = cartEntries.any(
+        (PosCartEntry entry) => entry.price <= 0,
+      );
+      if (hasZeroPrice) {
+        appTraceWarning(_logger, AppTraceDomain.pos,
+            stage: 'confirm_validation_failed',
+            details: const <String, dynamic>{'reason': 'zero_price_item'});
+        return const PosCheckoutFlowResult.validationError(
+          'One or more items have a price of 0. Set a selling price in the Price List before checking out.',
+        );
+      }
+    }
     if (paymentMode.trim().isEmpty) {
       appTraceWarning(_logger, AppTraceDomain.pos,
           stage: 'confirm_validation_failed',
@@ -348,6 +361,10 @@ class PosCheckoutFlowController {
     final String priceList = checkoutDraft.priceList.trim().isNotEmpty
         ? checkoutDraft.priceList.trim()
         : posProfile?.priceList.trim() ?? '';
+    final String company = posProfile?.company.trim() ?? '';
+    final String posProfileId = posProfile?.id.trim() ?? '';
+    final Map<String, String> paymentAccountMap =
+        posProfile?.paymentAccountMap ?? const <String, String>{};
 
     appTraceInfo(_logger, AppTraceDomain.pos,
         stage: 'profile_resolved',
@@ -357,6 +374,8 @@ class PosCheckoutFlowController {
           'hasWarehouse': warehouse.isNotEmpty,
           'hasCurrency': currency.isNotEmpty,
           'hasPriceList': priceList.isNotEmpty,
+          'hasCompany': company.isNotEmpty,
+          'hasPosProfileId': posProfileId.isNotEmpty,
         });
 
     return _ResolvedCheckoutContext(
@@ -364,6 +383,9 @@ class PosCheckoutFlowController {
       warehouse: warehouse,
       currency: currency,
       priceList: priceList,
+      company: company,
+      posProfileId: posProfileId,
+      paymentAccountMap: paymentAccountMap,
     );
   }
 
@@ -475,6 +497,9 @@ class PosCheckoutFlowController {
     final double paymentAmount =
         checkoutDraft.isReturnMode ? -subtotal : subtotal;
 
+    final String? paymentAccount = ctx.paymentAccountMap[
+        normalizedPaymentMode.trim().toLowerCase()];
+
     final SalesInvoiceCreateResult createResult =
         await _salesInvoicesController.createSalesInvoiceWithResult(
           isReturn: checkoutDraft.isReturnMode,
@@ -484,10 +509,13 @@ class PosCheckoutFlowController {
           currency: ctx.currency,
           priceList: ctx.priceList,
           sourceWarehouse: ctx.warehouse,
+          company: ctx.company.isNotEmpty ? ctx.company : null,
+          posProfile: ctx.posProfileId.isNotEmpty ? ctx.posProfileId : null,
           updateStock: true,
           isPos: true,
           paymentMode: normalizedPaymentMode,
           paymentAmount: paymentAmount,
+          paymentAccount: paymentAccount,
           customerEmail: checkoutDraft.email.trim(),
           customerPhoneNumber: checkoutDraft.phoneNumber.trim(),
           lines: lines,
@@ -545,6 +573,7 @@ class PosCheckoutFlowController {
           itemCodes: cartEntries
               .map(_itemCodeForEntry)
               .where((String value) => value.isNotEmpty),
+          postingDate: postingDate.trim().isNotEmpty ? postingDate.trim() : null,
         );
     final Map<String, List<ItemBatchOption>> batchOptionsCache =
         <String, List<ItemBatchOption>>{};
@@ -562,9 +591,7 @@ class PosCheckoutFlowController {
 
       final Map<String, double> ratesByUom =
           rateMap[itemCode] ?? const <String, double>{};
-      final String normalizedUom = entry.uom.trim().toLowerCase();
-      final double? latestRate =
-          ratesByUom[normalizedUom] ?? ratesByUom[''];
+      final double? latestRate = _resolveCartEntryRate(ratesByUom, entry);
       if (latestRate != null && (latestRate - entry.price).abs() >= 0.0001) {
         nextEntry = nextEntry.copyWith(price: latestRate);
         warnings.add(
@@ -667,6 +694,43 @@ class PosCheckoutFlowController {
   String _itemCodeForEntry(PosCartEntry entry) {
     final String explicitCode = (entry.item.itemCode ?? '').trim();
     return explicitCode.isNotEmpty ? explicitCode : entry.item.id.trim();
+  }
+
+  /// Resolves the server price-list rate for a cart entry, mirroring the
+  /// logic in [PosAddToCartSheet._resolveRateForUom].
+  ///
+  /// Priority:
+  ///   1. Exact UOM match (e.g. server has a "Pcs" price)
+  ///   2. Default/empty-UOM rate scaled by the entry's conversion factor
+  ///   3. Any other UOM rate converted via conversion factor
+  ///   4. null — no matching rate found; revalidation skips the price check
+  double? _resolveCartEntryRate(
+    Map<String, double> ratesByUom,
+    PosCartEntry entry,
+  ) {
+    if (ratesByUom.isEmpty) return null;
+
+    final String normalizedUom = entry.uom.trim().toLowerCase();
+    final double conversionFactor =
+        entry.conversionFactor > 0 ? entry.conversionFactor : 1;
+
+    // 1. Exact UOM match.
+    final double? explicitRate = ratesByUom[normalizedUom];
+    if (normalizedUom.isNotEmpty && explicitRate != null) {
+      return explicitRate;
+    }
+
+    // 2. Default (empty-UOM) rate scaled by conversion factor.
+    final double? defaultRate = ratesByUom[''];
+    if (defaultRate != null) {
+      return defaultRate * conversionFactor;
+    }
+
+    // 3. No exact UOM match and no default rate — cannot safely convert
+    //    without UOM conversion rows (not available at revalidation time).
+    //    Return null so the price check is skipped rather than applying
+    //    a rate from a different UOM that would produce a wrong value.
+    return null;
   }
 
   String _formatMoney(String? currency, double value) {
@@ -774,12 +838,18 @@ class _ResolvedCheckoutContext {
     required this.warehouse,
     required this.currency,
     required this.priceList,
+    required this.company,
+    required this.posProfileId,
+    required this.paymentAccountMap,
   });
 
   final String customer;
   final String warehouse;
   final String currency;
   final String priceList;
+  final String company;
+  final String posProfileId;
+  final Map<String, String> paymentAccountMap;
 }
 
 /// Return value of [PosCheckoutFlowController._revalidateAndUpdateCart].

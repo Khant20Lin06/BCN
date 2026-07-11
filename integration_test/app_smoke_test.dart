@@ -3,20 +3,20 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-import 'package:frappe_mobile_item_app/app/app.dart';
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/core/permissions/permission_flags.dart';
-import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
-import 'package:frappe_mobile_item_app/core/utils/either.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/entities/login_input.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/entities/session_entity.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/repositories/auth_repository.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/get_session_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/login_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/logout_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/request_password_reset_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:frappe_mobile_item_app/features/auth/presentation/state/auth_state.dart';
+import 'package:erpnext_mobile/app/app.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/core/permissions/permission_flags.dart';
+import 'package:erpnext_mobile/core/storage/secure_storage_service.dart';
+import 'package:erpnext_mobile/core/utils/either.dart';
+import 'package:erpnext_mobile/features/auth/domain/entities/login_input.dart';
+import 'package:erpnext_mobile/features/auth/domain/entities/session_entity.dart';
+import 'package:erpnext_mobile/features/auth/domain/repositories/auth_repository.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/get_session_usecase.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/login_usecase.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/logout_usecase.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/request_password_reset_usecase.dart';
+import 'package:erpnext_mobile/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:erpnext_mobile/features/auth/presentation/state/auth_state.dart';
 
 class _MemorySecureStorageService extends SecureStorageService {
   _MemorySecureStorageService({String? preferredBaseUrl, SessionEntity? session})

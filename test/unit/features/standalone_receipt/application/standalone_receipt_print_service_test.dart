@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_form_input.dart';
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_models.dart';
-import 'package:frappe_mobile_item_app/core/printing/esc_pos_text_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/printing/printer_interface.dart';
-import 'package:frappe_mobile_item_app/core/printing/thermal_printer_config.dart';
-import 'package:frappe_mobile_item_app/core/printing/thermal_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/printing/usb_printer_config.dart';
-import 'package:frappe_mobile_item_app/core/printing/usb_receipt_service.dart';
-import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
-import 'package:frappe_mobile_item_app/features/standalone_receipt/application/standalone_receipt_print_service.dart';
+import 'package:erpnext_mobile/core/printing/app_receipt_form_input.dart';
+import 'package:erpnext_mobile/core/printing/app_receipt_models.dart';
+import 'package:erpnext_mobile/core/printing/esc_pos_text_receipt_service.dart';
+import 'package:erpnext_mobile/core/printing/printer_interface.dart';
+import 'package:erpnext_mobile/core/printing/thermal_printer_config.dart';
+import 'package:erpnext_mobile/core/printing/thermal_receipt_service.dart';
+import 'package:erpnext_mobile/core/printing/usb_printer_config.dart';
+import 'package:erpnext_mobile/core/printing/usb_receipt_service.dart';
+import 'package:erpnext_mobile/core/storage/secure_storage_service.dart';
+import 'package:erpnext_mobile/features/standalone_receipt/application/standalone_receipt_print_service.dart';
 
 class _MockSecureStorageService extends Mock implements SecureStorageService {}
 

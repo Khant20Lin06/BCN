@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_form_input.dart';
-import 'package:frappe_mobile_item_app/core/printing/app_receipt_form_mapper.dart';
+import 'package:erpnext_mobile/core/printing/app_receipt_form_input.dart';
+import 'package:erpnext_mobile/core/printing/app_receipt_form_mapper.dart';
 
 void main() {
   group('AppReceiptFormMapper', () {

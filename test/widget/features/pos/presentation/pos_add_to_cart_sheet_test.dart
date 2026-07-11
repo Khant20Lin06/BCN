@@ -1,30 +1,30 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
+import 'package:erpnext_mobile/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/error/failure.dart';
-import 'package:frappe_mobile_item_app/core/utils/either.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/entities/login_input.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/entities/session_entity.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/repositories/auth_repository.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/get_session_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/login_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/logout_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/domain/usecases/request_password_reset_usecase.dart';
-import 'package:frappe_mobile_item_app/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:frappe_mobile_item_app/features/auth/presentation/state/auth_state.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_entity.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_transaction_meta.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_uom_row.dart';
-import 'package:frappe_mobile_item_app/features/pos/data/datasources/pos_local_ds.dart';
-import 'package:frappe_mobile_item_app/features/pos/domain/entities/pos_cart_models.dart';
-import 'package:frappe_mobile_item_app/features/pos/presentation/controllers/pos_checkout_draft_controller.dart';
-import 'package:frappe_mobile_item_app/features/pos/presentation/widgets/pos_add_to_cart_sheet.dart';
-import 'package:frappe_mobile_item_app/features/pos_profiles/domain/entities/pos_profile_entity.dart';
-import 'package:frappe_mobile_item_app/features/pos_profiles/presentation/controllers/pos_profiles_controller.dart';
-import 'package:frappe_mobile_item_app/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
+import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/core/utils/either.dart';
+import 'package:erpnext_mobile/features/auth/domain/entities/login_input.dart';
+import 'package:erpnext_mobile/features/auth/domain/entities/session_entity.dart';
+import 'package:erpnext_mobile/features/auth/domain/repositories/auth_repository.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/get_session_usecase.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/login_usecase.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/logout_usecase.dart';
+import 'package:erpnext_mobile/features/auth/domain/usecases/request_password_reset_usecase.dart';
+import 'package:erpnext_mobile/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:erpnext_mobile/features/auth/presentation/state/auth_state.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_entity.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_transaction_meta.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_uom_row.dart';
+import 'package:erpnext_mobile/features/pos/data/datasources/pos_local_ds.dart';
+import 'package:erpnext_mobile/features/pos/domain/entities/pos_cart_models.dart';
+import 'package:erpnext_mobile/features/pos/presentation/controllers/pos_checkout_draft_controller.dart';
+import 'package:erpnext_mobile/features/pos/presentation/widgets/pos_add_to_cart_sheet.dart';
+import 'package:erpnext_mobile/features/pos_profiles/domain/entities/pos_profile_entity.dart';
+import 'package:erpnext_mobile/features/pos_profiles/presentation/controllers/pos_profiles_controller.dart';
+import 'package:erpnext_mobile/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 
 import '../../../../test_helpers/session_test_fixtures.dart';
 
@@ -226,6 +226,7 @@ void main() {
       () => salesInvoicesController.fetchItemRateMap(
         priceList: 'Retail Selling',
         itemCodes: any(named: 'itemCodes'),
+        postingDate: any(named: 'postingDate'),
       ),
     ).thenAnswer(
       (_) async => <String, Map<String, double>>{

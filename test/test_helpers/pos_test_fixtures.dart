@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 
-import 'package:frappe_mobile_item_app/core/storage/local_database.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_entity.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/entities/item_uom_row.dart';
-import 'package:frappe_mobile_item_app/features/pos/domain/entities/pos_cart_models.dart';
+import 'package:erpnext_mobile/core/storage/local_database.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_entity.dart';
+import 'package:erpnext_mobile/features/items/domain/entities/item_uom_row.dart';
+import 'package:erpnext_mobile/features/pos/domain/entities/pos_cart_models.dart';
 
 const String testPosUserKey = 'Cashier@example.com';
 

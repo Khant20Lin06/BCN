@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/features/items/presentation/widgets/search_field.dart';
+import 'package:erpnext_mobile/features/items/presentation/widgets/search_field.dart';
 
 void main() {
   testWidgets('SearchField shows clear icon when populated and clears text', (

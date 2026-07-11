@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/core/feedback/app_message_controller.dart';
-import 'package:frappe_mobile_item_app/core/feedback/app_message_overlay.dart';
+import 'package:erpnext_mobile/core/feedback/app_message_controller.dart';
+import 'package:erpnext_mobile/core/feedback/app_message_overlay.dart';
 
 void main() {
   Future<void> pumpOverlay(

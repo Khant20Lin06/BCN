@@ -1,14 +1,14 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:frappe_mobile_item_app/l10n/app_localizations.dart';
+import 'package:erpnext_mobile/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/app/theme/theme_customization.dart';
-import 'package:frappe_mobile_item_app/app/theme/theme_customization_controller.dart';
-import 'package:frappe_mobile_item_app/core/feedback/app_message_overlay.dart';
-import 'package:frappe_mobile_item_app/core/storage/secure_storage_service.dart';
-import 'package:frappe_mobile_item_app/features/shell/presentation/pages/theme_customization_page.dart';
+import 'package:erpnext_mobile/app/theme/theme_customization.dart';
+import 'package:erpnext_mobile/app/theme/theme_customization_controller.dart';
+import 'package:erpnext_mobile/core/feedback/app_message_overlay.dart';
+import 'package:erpnext_mobile/core/storage/secure_storage_service.dart';
+import 'package:erpnext_mobile/features/shell/presentation/pages/theme_customization_page.dart';
 
 class _MemorySecureStorageService extends SecureStorageService {
   _MemorySecureStorageService() : super(const FlutterSecureStorage());

@@ -2,11 +2,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:frappe_mobile_item_app/core/constants/api_constants.dart';
-import 'package:frappe_mobile_item_app/core/network/frappe_api_client.dart';
-import 'package:frappe_mobile_item_app/features/items/data/datasources/item_remote_ds.dart';
-import 'package:frappe_mobile_item_app/features/items/data/mappers/item_mapper.dart';
-import 'package:frappe_mobile_item_app/features/items/domain/value_objects/item_query.dart';
+import 'package:erpnext_mobile/core/constants/api_constants.dart';
+import 'package:erpnext_mobile/core/network/frappe_api_client.dart';
+import 'package:erpnext_mobile/features/items/data/datasources/item_remote_ds.dart';
+import 'package:erpnext_mobile/features/items/data/mappers/item_mapper.dart';
+import 'package:erpnext_mobile/features/items/domain/value_objects/item_query.dart';
 
 class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
 

@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/app/router/app_router.dart';
-import 'package:frappe_mobile_item_app/app/navigation/role_navigation_policy.dart';
-import 'package:frappe_mobile_item_app/core/permissions/app_permission_resolver.dart';
-import 'package:frappe_mobile_item_app/core/permissions/permission_flags.dart';
-import 'package:frappe_mobile_item_app/features/auth/presentation/state/auth_state.dart';
+import 'package:erpnext_mobile/app/router/app_router.dart';
+import 'package:erpnext_mobile/app/navigation/role_navigation_policy.dart';
+import 'package:erpnext_mobile/core/permissions/app_permission_resolver.dart';
+import 'package:erpnext_mobile/core/permissions/permission_flags.dart';
+import 'package:erpnext_mobile/features/auth/presentation/state/auth_state.dart';
 
 import '../../test_helpers/session_test_fixtures.dart';
 

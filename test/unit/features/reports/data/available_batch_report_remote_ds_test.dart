@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:frappe_mobile_item_app/features/reports/data/datasources/available_batch_report_remote_ds.dart';
-import 'package:frappe_mobile_item_app/features/reports/domain/entities/frappe_report_filter_seed.dart';
+import 'package:erpnext_mobile/features/reports/data/datasources/available_batch_report_remote_ds.dart';
+import 'package:erpnext_mobile/features/reports/domain/entities/frappe_report_filter_seed.dart';
 
 void main() {
   group('AvailableBatchReportRemoteDataSource.normalizeCheckboxValue', () {
