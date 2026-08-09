@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,7 +38,7 @@ final itemMapperProvider = Provider<ItemMapper>(
 final frappeApiClientProvider = Provider<FrappeApiClient>((Ref ref) {
   return FrappeApiClient(
     storageService: ref.watch(secureStorageServiceProvider),
-    dioFactory: DioFactory(ref.watch(appLoggerProvider)),
+    dioFactory: ref.watch(dioFactoryProvider),
   );
 });
 

@@ -520,8 +520,8 @@ class _SaleOrderCartPageState extends ConsumerState<SaleOrderCartPage> {
                               child: PosCartLineTile(
                                 entry: entry,
                                 baseUrl: baseUrl,
-                                onIncrease: () => _incrementEntry(entry),
-                                onDecrease: () => _decrementEntry(entry),
+                                onIncrease: () async => _incrementEntry(entry),
+                                onDecrease: () async => _decrementEntry(entry),
                               ),
                             ),
                           ),

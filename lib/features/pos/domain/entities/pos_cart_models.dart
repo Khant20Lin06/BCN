@@ -31,6 +31,8 @@ class PosCartEntry {
     required this.expiryDate,
     required this.qty,
     required this.price,
+    this.originalPrice,
+    this.discountPercentage,
     this.revalidationWarning,
     this.stockWarning,
   });
@@ -46,8 +48,20 @@ class PosCartEntry {
   final String expiryDate;
   final double qty;
   final double price;
+  // Set when pricing rule applied — original list price before discount.
+  final double? originalPrice;
+  // Discount percentage from pricing rule (0–100).
+  final double? discountPercentage;
   final String? revalidationWarning;
   final String? stockWarning;
+
+  bool get hasDiscount =>
+      discountPercentage != null &&
+      discountPercentage! > 0 &&
+      originalPrice != null &&
+      originalPrice! > price;
+
+  double get basePrice => hasDiscount ? originalPrice! : price;
 
   double get total => qty * price;
 
@@ -77,6 +91,8 @@ class PosCartEntry {
     String? expiryDate,
     double? qty,
     double? price,
+    Object? originalPrice = _unset,
+    Object? discountPercentage = _unset,
     Object? revalidationWarning = _unset,
     Object? stockWarning = _unset,
   }) {
@@ -90,6 +106,12 @@ class PosCartEntry {
       expiryDate: expiryDate ?? this.expiryDate,
       qty: qty ?? this.qty,
       price: price ?? this.price,
+      originalPrice: identical(originalPrice, _unset)
+          ? this.originalPrice
+          : (originalPrice as num?)?.toDouble(),
+      discountPercentage: identical(discountPercentage, _unset)
+          ? this.discountPercentage
+          : (discountPercentage as num?)?.toDouble(),
       revalidationWarning: identical(revalidationWarning, _unset)
           ? this.revalidationWarning
           : revalidationWarning as String?,
@@ -114,7 +136,7 @@ class PosCartEntry {
         _normalizeSerial(serialNo) == _normalizeSerial(draft.serialNo) &&
         expiryDate.trim().toLowerCase() ==
             draft.expiryDate.trim().toLowerCase() &&
-        (price - draft.price).abs() < 0.0001;
+        (basePrice - draft.price).abs() < 0.0001;
   }
 
   static String _normalizeSerial(String value) {
@@ -132,6 +154,7 @@ class PosCheckoutDraft {
     required this.customer,
     required this.warehouse,
     required this.priceList,
+    this.campaign = '',
     required this.email,
     required this.phoneNumber,
     required this.date,
@@ -151,6 +174,7 @@ class PosCheckoutDraft {
       customer: '',
       warehouse: '',
       priceList: '',
+      campaign: '',
       email: '',
       phoneNumber: '',
       date: '$year-$month-$day',
@@ -165,6 +189,7 @@ class PosCheckoutDraft {
   final String customer;
   final String warehouse;
   final String priceList;
+  final String campaign;
   final String email;
   final String phoneNumber;
   final String date;
@@ -187,6 +212,7 @@ class PosCheckoutDraft {
     String? customer,
     String? warehouse,
     String? priceList,
+    String? campaign,
     String? email,
     String? phoneNumber,
     String? date,
@@ -200,6 +226,7 @@ class PosCheckoutDraft {
       customer: customer ?? this.customer,
       warehouse: warehouse ?? this.warehouse,
       priceList: priceList ?? this.priceList,
+      campaign: campaign ?? this.campaign,
       email: email ?? this.email,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       date: date ?? this.date,
@@ -213,9 +240,4 @@ class PosCheckoutDraft {
   }
 }
 
-enum PosCheckoutStatus {
-  open,
-  returnOpen,
-  createdNotSubmitted,
-  submitFailed,
-}
+enum PosCheckoutStatus { open, returnOpen, createdNotSubmitted, submitFailed }

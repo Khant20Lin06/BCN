@@ -28,6 +28,7 @@ class ApiConstants {
   static const String salesInvoicePath = '/api/resource/Sales Invoice';
   static const String salesOrderPath = '/api/resource/Sales Order';
   static const String priceListPath = '/api/resource/Price List';
+  static const String campaignPath = '/api/resource/Campaign';
   static const String currencyPath = '/api/resource/Currency';
   static const String companyPath = '/api/resource/Company';
   static const String warehousePath = '/api/resource/Warehouse';

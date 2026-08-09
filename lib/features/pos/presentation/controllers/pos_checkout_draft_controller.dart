@@ -11,7 +11,8 @@ final posCheckoutDraftProvider =
     ) {
       return PosCheckoutDraftController(
         localDataSource: ref.watch(posLocalDataSourceProvider),
-        userKey: ref.watch(authControllerProvider).session?.username.trim() ?? '',
+        userKey:
+            ref.watch(authControllerProvider).session?.username.trim() ?? '',
       );
     });
 
@@ -58,6 +59,7 @@ class PosCheckoutDraftController extends StateNotifier<PosCheckoutDraft> {
     required String customer,
     required String warehouse,
     required String priceList,
+    String campaign = '',
     required String email,
     required String phoneNumber,
     required String date,
@@ -68,6 +70,7 @@ class PosCheckoutDraftController extends StateNotifier<PosCheckoutDraft> {
         customer: customer.trim(),
         warehouse: warehouse.trim(),
         priceList: priceList.trim(),
+        campaign: campaign.trim(),
         email: email.trim(),
         phoneNumber: phoneNumber.trim(),
         date: date.trim(),
@@ -85,10 +88,7 @@ class PosCheckoutDraftController extends StateNotifier<PosCheckoutDraft> {
   }) async {
     await _ensureHydrated();
     state = _preserveOpenMode(
-      state.copyWith(
-        paymentMode: paymentMode.trim(),
-        taxAmount: taxAmount,
-      ),
+      state.copyWith(paymentMode: paymentMode.trim(), taxAmount: taxAmount),
     );
     if (_userKey.isEmpty) {
       return;
@@ -106,6 +106,7 @@ class PosCheckoutDraftController extends StateNotifier<PosCheckoutDraft> {
     required String customer,
     required String warehouse,
     required String priceList,
+    String campaign = '',
     required String date,
     String paymentMode = '',
     String email = '',
@@ -116,6 +117,7 @@ class PosCheckoutDraftController extends StateNotifier<PosCheckoutDraft> {
       customer: customer.trim(),
       warehouse: warehouse.trim(),
       priceList: priceList.trim(),
+      campaign: campaign.trim(),
       email: email.trim(),
       phoneNumber: phoneNumber.trim(),
       date: date.trim().isEmpty ? PosCheckoutDraft.initial().date : date.trim(),

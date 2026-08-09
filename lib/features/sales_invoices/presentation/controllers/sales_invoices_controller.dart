@@ -17,19 +17,21 @@ import '../../../../core/settings/system_settings_remote_ds.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/utils/paginated.dart';
 import '../../../../core/utils/number_display.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/data/datasources/item_batch_remote_ds.dart';
 import '../../../items/data/datasources/item_uom_remote_ds.dart';
 import '../../../items/data/datasources/item_lookup_remote_ds.dart';
 import '../../../items/domain/entities/item_batch_option.dart';
 import '../../../items/domain/entities/item_transaction_meta.dart';
 import '../../../items/domain/entities/item_uom_row.dart';
+import '../../../pos/domain/entities/pos_cart_models.dart';
 import '../../domain/entities/sales_invoice_entity.dart';
 import '../state/sales_invoices_state.dart';
 
 final salesInvoicesApiClientProvider = Provider<FrappeApiClient>((Ref ref) {
   return FrappeApiClient(
     storageService: ref.watch(secureStorageServiceProvider),
-    dioFactory: DioFactory(ref.watch(appLoggerProvider)),
+    dioFactory: ref.watch(dioFactoryProvider),
   );
 });
 
@@ -37,9 +39,14 @@ final salesInvoicesControllerProvider =
     StateNotifierProvider<SalesInvoicesController, SalesInvoicesState>((
       Ref ref,
     ) {
+      final String? userEmail = ref
+          .watch(authControllerProvider)
+          .session
+          ?.username;
       return SalesInvoicesController(
         ref.watch(salesInvoicesApiClientProvider),
         logger: ref.watch(appLoggerProvider),
+        userEmail: userEmail,
       );
     });
 
@@ -51,14 +58,19 @@ final salesInvoiceDetailProvider =
     });
 
 class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
-  SalesInvoicesController(this._apiClient, {required Talker logger})
-    : _documentActionService = FrappeDocumentActionService(_apiClient),
-      _logger = logger,
-      _systemSettingsRemoteDataSource = SystemSettingsRemoteDataSource(_apiClient),
-      _itemLookupRemoteDataSource = ItemLookupRemoteDataSource(_apiClient),
-      _itemBatchRemoteDataSource = ItemBatchRemoteDataSource(_apiClient),
-      _itemUomRemoteDataSource = ItemUomRemoteDataSource(_apiClient),
-      super(const SalesInvoicesState.initial());
+  SalesInvoicesController(
+    this._apiClient, {
+    required Talker logger,
+    this.userEmail,
+  }) : _documentActionService = FrappeDocumentActionService(_apiClient),
+       _logger = logger,
+       _systemSettingsRemoteDataSource = SystemSettingsRemoteDataSource(
+         _apiClient,
+       ),
+       _itemLookupRemoteDataSource = ItemLookupRemoteDataSource(_apiClient),
+       _itemBatchRemoteDataSource = ItemBatchRemoteDataSource(_apiClient),
+       _itemUomRemoteDataSource = ItemUomRemoteDataSource(_apiClient),
+       super(const SalesInvoicesState.initial());
 
   final FrappeApiClient _apiClient;
   final FrappeDocumentActionService _documentActionService;
@@ -67,8 +79,42 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   final ItemLookupRemoteDataSource _itemLookupRemoteDataSource;
   final ItemBatchRemoteDataSource _itemBatchRemoteDataSource;
   final ItemUomRemoteDataSource _itemUomRemoteDataSource;
+  final String? userEmail;
+
+  // Resolved customer name for the logged-in user (null = no customer link / admin).
+  String? _linkedCustomer;
+  bool _customerLookupDone = false;
+
+  Future<void> _resolveLinkedCustomer() async {
+    if (_customerLookupDone) return;
+    _customerLookupDone = true;
+    final String email = (userEmail ?? '').trim();
+    if (email.isEmpty) return;
+    try {
+      final Map<String, dynamic> json = await _apiClient.get(
+        ApiConstants.customerPath,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>['name']),
+          'filters': jsonEncode(<List<dynamic>>[
+            <dynamic>['Customer', 'email_id', '=', email],
+          ]),
+          'limit_page_length': 1,
+        },
+      );
+      final List<dynamic> rows =
+          (json['data'] as List<dynamic>?) ?? <dynamic>[];
+      final Iterable<Map<String, dynamic>> typed = rows
+          .whereType<Map<String, dynamic>>();
+      _linkedCustomer = typed.isEmpty
+          ? null
+          : (typed.first['name'] as String?)?.trim();
+    } catch (_) {
+      // No customer linked — show all invoices.
+    }
+  }
+
   Timer? _searchDebounce;
-  bool _isFetching = false;       // deduplication guard for loadSalesInvoices
+  bool _isFetching = false; // deduplication guard for loadSalesInvoices
   bool _isLoadingMoreGuard = false; // deduplication guard for loadMore
   static const int _pageSize = 20;
   static const int _searchScanBatchSize = 100;
@@ -78,6 +124,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   _customerOptionsCache;
   static _TimedCacheEntry<List<String>>? _currencyOptionsCache;
   static _TimedCacheEntry<List<String>>? _priceListOptionsCache;
+  static _TimedCacheEntry<List<String>>? _campaignOptionsCache;
   static _TimedCacheEntry<Map<String, String>>? _priceListCurrencyMapCache;
   static _TimedCacheEntry<List<String>>? _warehouseOptionsCache;
   static _TimedCacheEntry<List<String>>? _modeOfPaymentOptionsCache;
@@ -87,6 +134,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     _customerOptionsCache = null;
     _currencyOptionsCache = null;
     _priceListOptionsCache = null;
+    _campaignOptionsCache = null;
     _priceListCurrencyMapCache = null;
     _warehouseOptionsCache = null;
     _modeOfPaymentOptionsCache = null;
@@ -103,6 +151,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     if (_isFetching) return;
     _isFetching = true;
     _nextOffset = 0;
+    await _resolveLinkedCustomer();
     state = state.copyWith(
       status: SalesInvoicesStatus.loading,
       hasMore: true,
@@ -276,6 +325,13 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       'limit_page_length': limit,
     };
 
+    final String? customer = _linkedCustomer;
+    if (customer != null && customer.isNotEmpty) {
+      params['filters'] = jsonEncode(<List<dynamic>>[
+        <dynamic>['Sales Invoice', 'customer', '=', customer],
+      ]);
+    }
+
     final String normalizedSearch = (search ?? '').trim();
     if (includeServerSearch && normalizedSearch.isNotEmpty) {
       params['or_filters'] = jsonEncode(<List<dynamic>>[
@@ -311,12 +367,14 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       return invoices;
     }
 
-    return invoices.where((SalesInvoiceEntity invoice) {
-      return invoice.id.toLowerCase().contains(normalizedSearch) ||
-          invoice.customer.toLowerCase().contains(normalizedSearch) ||
-          invoice.customerName.toLowerCase().contains(normalizedSearch) ||
-          invoice.status.toLowerCase().contains(normalizedSearch);
-    }).toList(growable: false);
+    return invoices
+        .where((SalesInvoiceEntity invoice) {
+          return invoice.id.toLowerCase().contains(normalizedSearch) ||
+              invoice.customer.toLowerCase().contains(normalizedSearch) ||
+              invoice.customerName.toLowerCase().contains(normalizedSearch) ||
+              invoice.status.toLowerCase().contains(normalizedSearch);
+        })
+        .toList(growable: false);
   }
 
   Future<SalesInvoiceEntity> getSalesInvoiceDetail(String id) async {
@@ -432,6 +490,23 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       );
       return values;
     }
+  }
+
+  Future<List<String>> fetchCampaignOptions() async {
+    final List<String>? cached = _freshStringCache(_campaignOptionsCache);
+    if (cached != null) {
+      return cached;
+    }
+
+    final List<String> values = await _fetchAllFieldOptions(
+      endpoint: ApiConstants.campaignPath,
+      fieldName: 'name',
+      orderBy: 'name asc',
+    );
+    _campaignOptionsCache = _TimedCacheEntry<List<String>>(
+      List<String>.unmodifiable(values),
+    );
+    return values;
   }
 
   Future<Map<String, String>> fetchPriceListCurrencyMap() async {
@@ -620,14 +695,18 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       scope: ItemLookupScope.sales,
       limit: resolvedLimit,
     );
-    unawaited(_itemLookupRemoteDataSource.warmCatalog(scope: ItemLookupScope.sales));
+    unawaited(
+      _itemLookupRemoteDataSource.warmCatalog(scope: ItemLookupScope.sales),
+    );
   }
 
   Future<int> fetchLinkFieldResultsLimit() {
     return _resolveItemLookupLimit(null);
   }
 
-  Future<SalesInvoiceItemOption?> findItemOptionByBarcode(String barcode) async {
+  Future<SalesInvoiceItemOption?> findItemOptionByBarcode(
+    String barcode,
+  ) async {
     final ItemLookupOption? option = await _itemLookupRemoteDataSource
         .findItemByBarcode(scope: ItemLookupScope.sales, barcode: barcode);
     if (option == null) {
@@ -765,8 +844,10 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
 
         final String uom = (row['uom'] as String? ?? '').trim();
         final String normalizedUom = uom.toLowerCase();
-        final Map<String, double> ratesByUom =
-            result.putIfAbsent(code, () => <String, double>{});
+        final Map<String, double> ratesByUom = result.putIfAbsent(
+          code,
+          () => <String, double>{},
+        );
         if (ratesByUom.containsKey(normalizedUom)) {
           continue;
         }
@@ -779,6 +860,483 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     }
   }
 
+  /// Reprices cart entries by fetching applicable Pricing Rules from Frappe
+  /// REST API and calculating discounts client-side.
+  /// Returns updated entries with price, originalPrice and discountPercentage set.
+  /// Entries with no applicable rule are returned unchanged.
+  Future<List<PosCartEntry>> repriceByCatalogPricingRule({
+    required String customer,
+    required String priceList,
+    required String company,
+    required String postingDate,
+    String? campaign,
+    required List<PosCartEntry> entries,
+  }) async {
+    if (entries.isEmpty) return entries;
+
+    final Map<String, _PricingRuleResult>? ruleMap =
+        await _fetchPricingRuleDiscounts(
+          customer: customer,
+          priceList: priceList,
+          company: company,
+          postingDate: postingDate,
+          campaign: campaign,
+          entries: entries,
+        );
+    // A transient API/detail failure is not evidence that an already-applied
+    // rule stopped matching. Keep the reviewed cart price until a successful
+    // fetch can make that decision.
+    if (ruleMap == null) {
+      return entries;
+    }
+
+    return entries
+        .map((PosCartEntry e) {
+          final _PricingRuleResult? result = ruleMap[e.id];
+          if (result != null && result.discountPercentage > 0) {
+            // Rule matched — apply discount % to the entry's current UOM price
+            // (not the stock-UOM base rate) so Dozen / pcs prices are preserved.
+            final double uomPrice = e.hasDiscount ? e.originalPrice! : e.price;
+            final double discounted =
+                uomPrice * (1 - result.discountPercentage / 100);
+            return e.copyWith(
+              price: discounted,
+              originalPrice: uomPrice,
+              discountPercentage: result.discountPercentage,
+            );
+          }
+          // No rule matched (or threshold not met) — revert to original price if
+          // the entry was previously discounted.
+          if (e.hasDiscount) {
+            final double basePrice = e.originalPrice!;
+            return e.copyWith(
+              price: basePrice,
+              originalPrice: null,
+              discountPercentage: null,
+            );
+          }
+          return e;
+        })
+        .toList(growable: false);
+  }
+
+  /// Fetches Pricing Rule records from Frappe REST API and returns a map of
+  /// cart-entry id → discount result. Non-mixed rules are evaluated per cart
+  /// row so separate UOM rows for the same item cannot affect each other.
+  Future<Map<String, _PricingRuleResult>?> _fetchPricingRuleDiscounts({
+    required String customer,
+    required String priceList,
+    required String postingDate,
+    required String company,
+    String? campaign,
+    required List<PosCartEntry> entries,
+  }) async {
+    if (customer.trim().isEmpty || entries.isEmpty) {
+      return const <String, _PricingRuleResult>{};
+    }
+    try {
+      final List<String> itemCodes = entries
+          .map((PosCartEntry entry) => entry.item.id.trim())
+          .where((String code) => code.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+
+      // Step 1: Fetch item prices from the price list to get base rates.
+      final Map<String, double> baseRates = await _fetchBaseRates(
+        priceList: priceList,
+        itemCodes: itemCodes,
+        postingDate: postingDate,
+      );
+
+      // Step 2: Fetch applicable pricing rules for this customer.
+      // We fetch rules that apply to Item Code or All Items, selling=1,
+      // and filter for this customer or customer group.
+      final List<Map<String, dynamic>>? fetchedRules = await _fetchPricingRules(
+        customer: customer,
+        campaign: campaign ?? '',
+        priceList: priceList,
+        company: company,
+        postingDate: postingDate,
+      );
+      if (fetchedRules == null) {
+        return null;
+      }
+      final List<Map<String, dynamic>> rules = fetchedRules;
+
+      _logger.info(
+        'pricing_rule fetch: customer=${customer.trim()} '
+        'campaign=${(campaign ?? '').trim()} priceList=${priceList.trim()} '
+        'company=${company.trim()} date=${postingDate.trim()} '
+        'rules_found=${rules.length} baseRates=$baseRates',
+      );
+
+      if (rules.isEmpty) return const <String, _PricingRuleResult>{};
+
+      final List<Map<String, dynamic>> supportedRules =
+          <Map<String, dynamic>>[];
+      for (final Map<String, dynamic> rule in rules) {
+        final bool isMixed =
+            rule['mixed_conditions'] == true ||
+            (_toInt(rule['mixed_conditions']) ?? 0) == 1;
+        if (isMixed) {
+          _logger.info(
+            'pricing_rule skipped: rule=${rule['name']} '
+            'mixed_conditions is not supported by POS client-side pricing',
+          );
+          continue;
+        }
+        supportedRules.add(rule);
+      }
+
+      // Step 3: For each transaction row, find the best applicable rule.
+      final Map<String, _PricingRuleResult> result =
+          <String, _PricingRuleResult>{};
+
+      for (final PosCartEntry entry in entries) {
+        final String itemCode = entry.item.id.trim();
+        if (itemCode.isEmpty) continue;
+
+        final double stockUomBaseRate = baseRates[itemCode] ?? 0;
+        final double uomBaseRate = entry.hasDiscount
+            ? entry.originalPrice!
+            : entry.price;
+        if (uomBaseRate <= 0) continue;
+
+        _PricingRuleResult? best;
+        int bestPriority = -1; // Frappe: higher number = higher priority
+        String bestRuleName = '';
+
+        for (final Map<String, dynamic> rule in supportedRules) {
+          // Check if this rule applies to this item.
+          final String applyOn = (rule['apply_on'] as String? ?? '')
+              .trim()
+              .toLowerCase();
+          _logger.info(
+            'rule_check: entry=${entry.id} item=$itemCode uom=${entry.uom} '
+            'rule=${rule['name']} applyOn=$applyOn '
+            'item_groups=${rule['item_groups']} items=${rule['items']} '
+            'itemGroupForItem=${entry.item.itemGroup}',
+          );
+          if (applyOn == 'item code') {
+            final List<dynamic> ruleItems =
+                (rule['items'] as List<dynamic>?) ?? <dynamic>[];
+            final bool itemMatches = ruleItems.any((dynamic ri) {
+              if (ri is! Map<String, dynamic>) return false;
+              final String ruleItemCode = (ri['item_code'] as String? ?? '')
+                  .trim();
+              return ruleItemCode.toLowerCase() == itemCode.toLowerCase() &&
+                  _pricingRuleChildUomMatches(ri, entry.uom);
+            });
+            if (!itemMatches) continue;
+          } else if (applyOn == 'item group') {
+            // Item Group rules use the `item_groups` child table (not `items`).
+            final List<dynamic> ruleGroups =
+                (rule['item_groups'] as List<dynamic>?) ?? <dynamic>[];
+            final String itemGroup = entry.item.itemGroup.trim().toLowerCase();
+            final bool groupMatches =
+                itemGroup.isNotEmpty &&
+                ruleGroups.any((dynamic rg) {
+                  if (rg is! Map<String, dynamic>) return false;
+                  final String ruleGroup = (rg['item_group'] as String? ?? '')
+                      .trim()
+                      .toLowerCase();
+                  return ruleGroup == itemGroup &&
+                      _pricingRuleChildUomMatches(rg, entry.uom);
+                });
+            if (!groupMatches) continue;
+          } else if (applyOn == 'brand') {
+            // Brand lookup not supported client-side — skip.
+            continue;
+          } else {
+            // Never broaden an unknown/unsupported target into an all-items
+            // discount. Only explicitly supported target types may match.
+            continue;
+          }
+
+          // Qty / amount threshold checks.
+          final double conversionFactor = entry.conversionFactor > 0
+              ? entry.conversionFactor
+              : 1;
+          final double stockQty = entry.qty * conversionFactor;
+          final double minQty = _toDouble(rule['min_qty']) ?? 0;
+          final double maxQty = _toDouble(rule['max_qty']) ?? 0;
+          if (minQty > 0 && stockQty < minQty) continue;
+          if (maxQty > 0 && stockQty > maxQty) continue;
+
+          // ERPNext amount thresholds are checked against the transaction row's
+          // pre-discount amount in its selected UOM.
+          final double lineAmt = entry.qty * uomBaseRate;
+          final double minAmt = _toDouble(rule['min_amt']) ?? 0;
+          final double maxAmt = _toDouble(rule['max_amt']) ?? 0;
+          if (minAmt > 0 && lineAmt < minAmt) continue;
+          if (maxAmt > 0 && lineAmt > maxAmt) continue;
+
+          final double discountPct =
+              _toDouble(rule['discount_percentage']) ?? 0;
+          final double fixedRate = _toDouble(rule['rate']) ?? 0;
+
+          if (discountPct <= 0 && fixedRate <= 0) continue;
+
+          // Preserve the existing fixed-rate behavior: derive an equivalent
+          // percentage from the stock-UOM list rate and apply it proportionally
+          // to the selected UOM price. A fixed rate cannot be interpreted safely
+          // when the stock-UOM list rate is unavailable.
+          if (discountPct <= 0 && stockUomBaseRate <= 0) continue;
+
+          // Frappe: higher priority number wins (unlike most systems).
+          final int priority = _toInt(rule['priority']) ?? 1;
+          if (priority > bestPriority) {
+            bestPriority = priority;
+            bestRuleName = (rule['name'] as String? ?? '').trim();
+            final double effectiveDiscountPct = discountPct > 0
+                ? discountPct
+                : ((stockUomBaseRate - fixedRate) / stockUomBaseRate * 100);
+            final double originalRate = stockUomBaseRate > 0
+                ? stockUomBaseRate
+                : uomBaseRate;
+            final double discountedRate = fixedRate > 0
+                ? fixedRate
+                : originalRate * (1 - effectiveDiscountPct / 100);
+            best = _PricingRuleResult(
+              originalRate: originalRate,
+              discountedRate: discountedRate,
+              discountPercentage: effectiveDiscountPct,
+            );
+          }
+        }
+
+        if (best != null && best.discountPercentage > 0) {
+          _logger.info(
+            'pricing_rule match: entry=${entry.id} item=$itemCode '
+            'uom=${entry.uom} rule=$bestRuleName priority=$bestPriority '
+            'base=${best.originalRate} discounted=${best.discountedRate} '
+            'discount=${best.discountPercentage}%',
+          );
+          result[entry.id] = best;
+        }
+      }
+
+      return result;
+    } catch (e, st) {
+      _logger.error('pricing_rule fetch error: $e\n$st');
+      return null;
+    }
+  }
+
+  bool _pricingRuleChildUomMatches(
+    Map<String, dynamic> child,
+    String entryUom,
+  ) {
+    final String ruleUom = (child['uom'] as String? ?? '').trim().toLowerCase();
+    return ruleUom.isEmpty || ruleUom == entryUom.trim().toLowerCase();
+  }
+
+  Future<Map<String, double>> _fetchBaseRates({
+    required String priceList,
+    required List<String> itemCodes,
+    required String postingDate,
+  }) async {
+    final List<String> codes = itemCodes
+        .map((String c) => c.trim())
+        .where((String c) => c.isNotEmpty)
+        .toList();
+    if (codes.isEmpty || priceList.trim().isEmpty) {
+      return const <String, double>{};
+    }
+    try {
+      final Map<String, dynamic> json = await _apiClient.get(
+        ApiConstants.itemPricePath,
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>['item_code', 'price_list_rate']),
+          'filters': jsonEncode(<List<dynamic>>[
+            <dynamic>['Item Price', 'price_list', '=', priceList.trim()],
+            <dynamic>['Item Price', 'item_code', 'in', codes],
+            <dynamic>['Item Price', 'selling', '=', 1],
+          ]),
+          'order_by': 'modified desc',
+          'limit_page_length': 500,
+        },
+      );
+      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+      final Map<String, double> result = <String, double>{};
+      for (final Map<String, dynamic> row
+          in raw.whereType<Map<String, dynamic>>()) {
+        final String code = (row['item_code'] as String? ?? '').trim();
+        final double? rate = _toDouble(row['price_list_rate']);
+        if (code.isNotEmpty && rate != null && rate > 0) {
+          result.putIfAbsent(code, () => rate);
+        }
+      }
+      return result;
+    } catch (_) {
+      return const <String, double>{};
+    }
+  }
+
+  Future<List<Map<String, dynamic>>?> _fetchPricingRules({
+    required String customer,
+    required String campaign,
+    required String priceList,
+    required String company,
+    required String postingDate,
+  }) async {
+    final String today = postingDate.trim();
+    try {
+      final List<List<dynamic>> filters = <List<dynamic>>[
+        <dynamic>['Pricing Rule', 'selling', '=', 1],
+        <dynamic>['Pricing Rule', 'disable', '=', 0],
+        <dynamic>['Pricing Rule', 'price_or_product_discount', '=', 'Price'],
+      ];
+      if (company.trim().isNotEmpty) {
+        filters.add(<dynamic>[
+          'Pricing Rule',
+          'company',
+          'in',
+          <String>['', company.trim()],
+        ]);
+      }
+
+      final Map<String, dynamic> json = await _apiClient.get(
+        '/api/resource/Pricing Rule',
+        queryParameters: <String, dynamic>{
+          'fields': jsonEncode(<String>[
+            'name',
+            'apply_on',
+            'applicable_for',
+            'customer',
+            'customer_group',
+            'campaign',
+            'selling',
+            'disable',
+            'mixed_conditions',
+            'discount_percentage',
+            'rate',
+            'priority',
+            'valid_from',
+            'valid_upto',
+            'company',
+            'for_price_list',
+            'min_qty',
+            'max_qty',
+            'min_amt',
+            'max_amt',
+            'items',
+            'item_groups',
+            'brands',
+          ]),
+          'filters': jsonEncode(filters),
+          'limit_page_length': 200,
+        },
+      );
+
+      final List<dynamic> raw = (json['data'] as List<dynamic>?) ?? <dynamic>[];
+      final List<Map<String, dynamic>> rules = raw
+          .whereType<Map<String, dynamic>>()
+          .where((Map<String, dynamic> rule) {
+            // Filter by applicable_for:
+            //   blank  → applies to all customers
+            //   Customer → must match this specific customer
+            //   Campaign → must match the selected campaign
+            //   anything else (Customer Group, Territory, etc.) → skip,
+            //     because we don't have the extra data to verify membership.
+            final String applicableFor =
+                (rule['applicable_for'] as String? ?? '').trim().toLowerCase();
+            if (applicableFor == 'customer') {
+              final String ruleCustomer = (rule['customer'] as String? ?? '')
+                  .trim();
+              if (ruleCustomer.toLowerCase() != customer.trim().toLowerCase()) {
+                return false;
+              }
+            } else if (applicableFor == 'campaign') {
+              final String ruleCampaign = (rule['campaign'] as String? ?? '')
+                  .trim()
+                  .toLowerCase();
+              final String selectedCampaign = campaign.trim().toLowerCase();
+              if (selectedCampaign.isEmpty ||
+                  ruleCampaign.isEmpty ||
+                  ruleCampaign != selectedCampaign) {
+                return false;
+              }
+            } else if (applicableFor.isNotEmpty) {
+              return false;
+            }
+
+            // A blank rule price list is a wildcard; otherwise it must match
+            // the active transaction price list.
+            final String rulePriceList =
+                (rule['for_price_list'] as String? ?? '').trim().toLowerCase();
+            if (rulePriceList.isNotEmpty &&
+                rulePriceList != priceList.trim().toLowerCase()) {
+              return false;
+            }
+
+            // Filter by date range.
+            if (today.isNotEmpty) {
+              final String validFrom = (rule['valid_from'] as String? ?? '')
+                  .trim();
+              final String validUpto = (rule['valid_upto'] as String? ?? '')
+                  .trim();
+              if (validFrom.isNotEmpty && today.compareTo(validFrom) < 0) {
+                return false;
+              }
+              if (validUpto.isNotEmpty && today.compareTo(validUpto) > 0) {
+                return false;
+              }
+            }
+
+            return true;
+          })
+          .toList(growable: false);
+
+      // Fetch child tables for rules that need them (list endpoint returns null
+      // for child table fields — must GET the individual document).
+      final List<Future<Map<String, dynamic>>> futures = rules
+          .map((Map<String, dynamic> rule) async {
+            final String applyOn = (rule['apply_on'] as String? ?? '')
+                .trim()
+                .toLowerCase();
+            if (applyOn != 'item code' && applyOn != 'item group') return rule;
+            try {
+              final String ruleName = (rule['name'] as String? ?? '').trim();
+              final List<String> childFields = applyOn == 'item code'
+                  ? <String>['name', 'items']
+                  : <String>['name', 'item_groups'];
+              final Map<String, dynamic> detail = await _apiClient.get(
+                '/api/resource/Pricing Rule/${Uri.encodeComponent(ruleName)}',
+                queryParameters: <String, dynamic>{
+                  'fields': jsonEncode(childFields),
+                },
+              );
+              final Map<String, dynamic> detailData =
+                  (detail['data'] as Map<String, dynamic>?) ?? rule;
+              return <String, dynamic>{
+                ...rule,
+                if (applyOn == 'item code')
+                  'items': detailData['items'] ?? rule['items'],
+                if (applyOn == 'item group')
+                  'item_groups':
+                      detailData['item_groups'] ?? rule['item_groups'],
+              };
+            } catch (_) {
+              final String childKey = applyOn == 'item code'
+                  ? 'items'
+                  : 'item_groups';
+              final dynamic existingChildren = rule[childKey];
+              if (existingChildren is List && existingChildren.isNotEmpty) {
+                return rule;
+              }
+              rethrow;
+            }
+          })
+          .toList(growable: false);
+
+      return Future.wait(futures);
+    } catch (e, st) {
+      _logger.error('fetch_pricing_rules error: $e\n$st');
+      return null;
+    }
+  }
+
   Future<Failure?> createSalesInvoice({
     String? salesInvoiceId,
     String? amendedFrom,
@@ -788,6 +1346,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     required String postingDate,
     required String currency,
     required String priceList,
+    String? campaign,
     String? sourceWarehouse,
     required bool updateStock,
     required bool isPos,
@@ -806,6 +1365,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       postingDate: postingDate,
       currency: currency,
       priceList: priceList,
+      campaign: campaign,
       sourceWarehouse: sourceWarehouse,
       updateStock: updateStock,
       isPos: isPos,
@@ -827,6 +1387,7 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     required String postingDate,
     required String currency,
     required String priceList,
+    String? campaign,
     String? sourceWarehouse,
     String? company,
     String? posProfile,
@@ -844,11 +1405,12 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       final String normalizedAmendedFrom = (amendedFrom ?? '').trim();
       final String normalizedReturnAgainst = (returnAgainst ?? '').trim();
       final String normalizedWarehouse = (sourceWarehouse ?? '').trim();
+      final String normalizedCampaign = (campaign ?? '').trim();
       final String normalizedCompany = (company ?? '').trim();
       final String normalizedPosProfile = (posProfile ?? '').trim();
       final String normalizedCustomerEmail = (customerEmail ?? '').trim();
-      final String normalizedCustomerPhoneNumber =
-          (customerPhoneNumber ?? '').trim();
+      final String normalizedCustomerPhoneNumber = (customerPhoneNumber ?? '')
+          .trim();
       final List<Map<String, dynamic>> linePayload = lines
           .map(
             (SalesInvoiceLineInput line) =>
@@ -868,10 +1430,12 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         'due_date': postingDate.trim(),
         'currency': currency.trim(),
         'selling_price_list': priceList.trim(),
+        if (normalizedCampaign.isNotEmpty) 'campaign': normalizedCampaign,
         'update_stock': updateStock ? 1 : 0,
         'is_pos': isPos ? 1 : 0,
         if (normalizedCompany.isNotEmpty) 'company': normalizedCompany,
-        if (normalizedPosProfile.isNotEmpty) 'pos_profile': normalizedPosProfile,
+        if (normalizedPosProfile.isNotEmpty)
+          'pos_profile': normalizedPosProfile,
         if (normalizedWarehouse.isNotEmpty)
           'set_warehouse': normalizedWarehouse,
         if (normalizedCustomerEmail.isNotEmpty)
@@ -879,8 +1443,11 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
         if (normalizedCustomerPhoneNumber.isNotEmpty)
           'contact_mobile': normalizedCustomerPhoneNumber,
         if (isPos)
-          'payments': _buildPaymentsPayload(paymentMode, paymentAmount,
-              account: paymentAccount),
+          'payments': _buildPaymentsPayload(
+            paymentMode,
+            paymentAmount,
+            account: paymentAccount,
+          ),
         'items': linePayload,
       };
 
@@ -931,8 +1498,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       final String normalizedReturnAgainst = (returnAgainst ?? '').trim();
       final String normalizedWarehouse = (sourceWarehouse ?? '').trim();
       final String normalizedCustomerEmail = (customerEmail ?? '').trim();
-      final String normalizedCustomerPhoneNumber =
-          (customerPhoneNumber ?? '').trim();
+      final String normalizedCustomerPhoneNumber = (customerPhoneNumber ?? '')
+          .trim();
       final List<Map<String, dynamic>> linePayload = lines
           .map(
             (SalesInvoiceLineInput line) =>
@@ -1077,7 +1644,9 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
     }
     if (paidAmount <= 0) {
       return const SalesInvoicePaymentResult(
-        failure: ValidationFailure(message: 'Paid amount must be greater than zero.'),
+        failure: ValidationFailure(
+          message: 'Paid amount must be greater than zero.',
+        ),
       );
     }
 
@@ -1085,13 +1654,14 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       final Map<String, dynamic> invoice = await _fetchSalesInvoiceDoc(
         normalizedInvoiceId,
       );
-      final Map<String, dynamic> payload = _buildPaymentEntryPayloadForSalesInvoice(
-        invoice: invoice,
-        postingDate: normalizedPostingDate,
-        paymentMode: normalizedPaymentMode,
-        cashBankAccount: normalizedCashBankAccount,
-        paidAmount: paidAmount,
-      );
+      final Map<String, dynamic> payload =
+          _buildPaymentEntryPayloadForSalesInvoice(
+            invoice: invoice,
+            postingDate: normalizedPostingDate,
+            paymentMode: normalizedPaymentMode,
+            cashBankAccount: normalizedCashBankAccount,
+            paidAmount: paidAmount,
+          );
 
       final Map<String, dynamic> response = await _apiClient.post(
         ApiConstants.paymentEntryPath,
@@ -1100,7 +1670,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       final String paymentEntryId = _extractDocumentName(response);
       if (paymentEntryId.isEmpty) {
         throw const ValidationFailure(
-          message: 'ERPNext created Payment Entry without returning a document name.',
+          message:
+              'ERPNext created Payment Entry without returning a document name.',
         );
       }
 
@@ -1171,7 +1742,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   }
 
   void _logFetchedInvoiceBatches(String id, Map<String, dynamic> data) {
-    final List<dynamic> rawItems = (data['items'] as List<dynamic>?) ?? <dynamic>[];
+    final List<dynamic> rawItems =
+        (data['items'] as List<dynamic>?) ?? <dynamic>[];
     final List<Map<String, dynamic>> itemRows = rawItems
         .whereType<Map<String, dynamic>>()
         .toList(growable: false);
@@ -1180,16 +1752,18 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       return;
     }
 
-    final List<Map<String, dynamic>> batchRows = itemRows.map((Map<String, dynamic> row) {
-      return <String, dynamic>{
-        'item_code': (row['item_code'] as String? ?? '').trim(),
-        'qty': row['qty'],
-        'warehouse': (row['warehouse'] as String? ?? '').trim(),
-        'batch_no': (row['batch_no'] as String? ?? '').trim(),
-        'serial_no': (row['serial_no'] as String? ?? '').trim(),
-        'expiry_date': (row['expiry_date'] as String? ?? '').trim(),
-      };
-    }).toList(growable: false);
+    final List<Map<String, dynamic>> batchRows = itemRows
+        .map((Map<String, dynamic> row) {
+          return <String, dynamic>{
+            'item_code': (row['item_code'] as String? ?? '').trim(),
+            'qty': row['qty'],
+            'warehouse': (row['warehouse'] as String? ?? '').trim(),
+            'batch_no': (row['batch_no'] as String? ?? '').trim(),
+            'serial_no': (row['serial_no'] as String? ?? '').trim(),
+            'expiry_date': (row['expiry_date'] as String? ?? '').trim(),
+          };
+        })
+        .toList(growable: false);
 
     _logger.debug(
       'Sales Invoice detail $id item batch rows -> ${jsonEncode(batchRows)}',
@@ -1295,10 +1869,11 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       return const <SalesInvoiceStockIssue>[];
     }
 
-    final Map<String, double> availableByItem = await _fetchWarehouseActualQtyMap(
-      warehouse: normalizedWarehouse,
-      itemCodes: stockItemCodes,
-    );
+    final Map<String, double> availableByItem =
+        await _fetchWarehouseActualQtyMap(
+          warehouse: normalizedWarehouse,
+          itemCodes: stockItemCodes,
+        );
 
     final List<SalesInvoiceStockIssue> issues = <SalesInvoiceStockIssue>[];
     for (final String itemCode in stockItemCodes) {
@@ -1444,7 +2019,8 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
       if (value.isEmpty) {
         continue;
       }
-      final String customerName = (row['customer_name'] as String? ?? '').trim();
+      final String customerName = (row['customer_name'] as String? ?? '')
+          .trim();
       final String label = customerName.isNotEmpty && customerName != value
           ? '$customerName - $value'
           : value;
@@ -1654,17 +2230,20 @@ class SalesInvoicesController extends StateNotifier<SalesInvoicesState> {
   }) {
     final String salesInvoiceId = (invoice['name'] as String? ?? '').trim();
     final String customer = (invoice['customer'] as String? ?? '').trim();
-    final String customerName =
-        (invoice['customer_name'] as String? ?? '').trim();
+    final String customerName = (invoice['customer_name'] as String? ?? '')
+        .trim();
     final String company = (invoice['company'] as String? ?? '').trim();
     final String receivableAccount =
-        (invoice['debit_to'] as String? ?? invoice['receivable_account'] as String? ?? '')
+        (invoice['debit_to'] as String? ??
+                invoice['receivable_account'] as String? ??
+                '')
             .trim();
     final double grandTotal = _toDouble(invoice['grand_total']) ?? 0;
     final double outstandingAmount =
         _toDouble(invoice['outstanding_amount']) ?? grandTotal;
-    final double allocatedAmount =
-        paidAmount < outstandingAmount ? paidAmount : outstandingAmount;
+    final double allocatedAmount = paidAmount < outstandingAmount
+        ? paidAmount
+        : outstandingAmount;
 
     if (salesInvoiceId.isEmpty || customer.isEmpty || company.isEmpty) {
       throw const ValidationFailure(
@@ -1746,10 +2325,7 @@ class SalesInvoiceItemOption {
 }
 
 class SalesInvoiceCreateResult {
-  const SalesInvoiceCreateResult({
-    this.invoiceId = '',
-    this.failure,
-  });
+  const SalesInvoiceCreateResult({this.invoiceId = '', this.failure});
 
   final String invoiceId;
   final Failure? failure;
@@ -1777,8 +2353,7 @@ class SalesInvoiceStockValidationResult {
     this.message,
   });
 
-  const SalesInvoiceStockValidationResult.valid()
-    : this._(isValid: true);
+  const SalesInvoiceStockValidationResult.valid() : this._(isValid: true);
 
   const SalesInvoiceStockValidationResult.invalid(String message)
     : this._(isValid: false, message: message);
@@ -2044,4 +2619,16 @@ int? _toInt(dynamic value) {
     return int.tryParse(value.trim());
   }
   return null;
+}
+
+class _PricingRuleResult {
+  const _PricingRuleResult({
+    required this.originalRate,
+    required this.discountedRate,
+    required this.discountPercentage,
+  });
+
+  final double originalRate;
+  final double discountedRate;
+  final double discountPercentage;
 }

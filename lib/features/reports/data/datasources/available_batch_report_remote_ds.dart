@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -22,7 +22,7 @@ final availableBatchReportRemoteDataSourceProvider =
     Provider<AvailableBatchReportRemoteDataSource>((Ref ref) {
       final FrappeApiClient apiClient = FrappeApiClient(
         storageService: ref.watch(secureStorageServiceProvider),
-        dioFactory: DioFactory(ref.watch(appLoggerProvider)),
+        dioFactory: ref.watch(dioFactoryProvider),
       );
       return AvailableBatchReportRemoteDataSource(
         apiClient: apiClient,

@@ -225,6 +225,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get priceListLabel => 'ဈေးနှုန်းစာရင်း';
 
   @override
+  String get campaignLabel => 'ကမ်ပိန်း';
+
+  @override
   String get actualQtyLabel => 'အမှန်တကယ် အရေအတွက်';
 
   @override
@@ -273,6 +276,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get loadingPriceListsLabel => 'ဈေးနှုန်းစာရင်းများကို တင်နေသည်...';
 
   @override
+  String get loadingCampaignsLabel => 'ကမ်ပိန်းများကို တင်နေသည်...';
+
+  @override
   String get updatingCustomerDetailsLabel =>
       'ဝယ်သူအချက်အလက်များကို ပြင်ဆင်နေသည်...';
 
@@ -292,7 +298,13 @@ class AppLocalizationsMy extends AppLocalizations {
   String get searchPriceListHint => 'ဈေးနှုန်းစာရင်းကို ရှာမည်';
 
   @override
+  String get searchCampaignHint => 'ကမ်ပိန်းကို ရှာမည် (မဖြစ်မနေ မဟုတ်ပါ)';
+
+  @override
   String get enterPriceListHint => 'ဈေးနှုန်းစာရင်း ဖြည့်ပါ';
+
+  @override
+  String get enterCampaignHint => 'ကမ်ပိန်း ထည့်ပါ (မဖြစ်မနေ မဟုတ်ပါ)';
 
   @override
   String get enterEmailAddressHint => 'အီးမေးလ်လိပ်စာ ဖြည့်ပါ';

@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'local_database.g.dart';
 
-@TableIndex(name: 'idx_cached_items_code',   columns: {#itemCode})
-@TableIndex(name: 'idx_cached_items_group',  columns: {#itemGroup})
+@TableIndex(name: 'idx_cached_items_code', columns: {#itemCode})
+@TableIndex(name: 'idx_cached_items_group', columns: {#itemGroup})
 @TableIndex(name: 'idx_cached_items_disabled', columns: {#disabled})
 class CachedItems extends Table {
   TextColumn get id => text()();
@@ -51,6 +51,8 @@ class PosCarts extends Table {
   TextColumn get currency => text().nullable()();
 
   TextColumn get priceList => text().nullable()();
+
+  TextColumn get campaign => text().nullable()();
 
   TextColumn get email => text().nullable()();
 
@@ -193,8 +195,11 @@ class PopCartLines extends Table {
   Set<Column<Object>> get primaryKey => <Column<Object>>{id};
 }
 
-@TableIndex(name: 'idx_catalog_cache_key',          columns: {#cacheKey})
-@TableIndex(name: 'idx_catalog_cache_key_sort', columns: {#cacheKey, #sortOrder})
+@TableIndex(name: 'idx_catalog_cache_key', columns: {#cacheKey})
+@TableIndex(
+  name: 'idx_catalog_cache_key_sort',
+  columns: {#cacheKey, #sortOrder},
+)
 class PosCatalogCacheEntries extends Table {
   TextColumn get id => text()();
 
@@ -226,15 +231,18 @@ class PosCatalogCacheEntries extends Table {
 
   BoolColumn get hasVariants => boolean().withDefault(const Constant(false))();
 
-  BoolColumn get maintainStock => boolean().withDefault(const Constant(false))();
+  BoolColumn get maintainStock =>
+      boolean().withDefault(const Constant(false))();
 
   BoolColumn get hasBatchNo => boolean().withDefault(const Constant(false))();
 
-  BoolColumn get createNewBatch => boolean().withDefault(const Constant(false))();
+  BoolColumn get createNewBatch =>
+      boolean().withDefault(const Constant(false))();
 
   BoolColumn get hasSerialNo => boolean().withDefault(const Constant(false))();
 
-  BoolColumn get hasExpiryDate => boolean().withDefault(const Constant(false))();
+  BoolColumn get hasExpiryDate =>
+      boolean().withDefault(const Constant(false))();
 
   RealColumn get valuationRate => real().nullable()();
 
@@ -265,7 +273,7 @@ class LocalDatabase extends _$LocalDatabase {
     : super(executor ?? driftDatabase(name: 'frappe_mobile_item_app_db'));
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -332,6 +340,12 @@ class LocalDatabase extends _$LocalDatabase {
         await customStatement(
           'CREATE INDEX IF NOT EXISTS idx_catalog_cache_key_sort '
           'ON pos_catalog_cache_entries(cache_key, sort_order)',
+        );
+      }
+      if (from >= 2 && from < 9) {
+        await migrator.addColumn(
+          posCarts,
+          posCarts.campaign as GeneratedColumn<Object>,
         );
       }
     },
@@ -430,7 +444,9 @@ class LocalDatabase extends _$LocalDatabase {
       await (delete(
         posCartLines,
       )..where((PosCartLines tbl) => tbl.cartId.equals(cartId))).go();
-      await (delete(posCarts)..where((PosCarts tbl) => tbl.id.equals(cartId))).go();
+      await (delete(
+        posCarts,
+      )..where((PosCarts tbl) => tbl.id.equals(cartId))).go();
     });
   }
 
@@ -475,7 +491,9 @@ class LocalDatabase extends _$LocalDatabase {
       await (delete(
         popCartLines,
       )..where((PopCartLines tbl) => tbl.cartId.equals(cartId))).go();
-      await (delete(popCarts)..where((PopCarts tbl) => tbl.id.equals(cartId))).go();
+      await (delete(
+        popCarts,
+      )..where((PopCarts tbl) => tbl.id.equals(cartId))).go();
     });
   }
 
@@ -491,10 +509,9 @@ class LocalDatabase extends _$LocalDatabase {
     required List<PosCatalogCacheEntriesCompanion> entries,
   }) async {
     await transaction(() async {
-      await (delete(posCatalogCacheEntries)
-            ..where(
-              (PosCatalogCacheEntries tbl) => tbl.cacheKey.equals(cacheKeyValue),
-            ))
+      await (delete(posCatalogCacheEntries)..where(
+            (PosCatalogCacheEntries tbl) => tbl.cacheKey.equals(cacheKeyValue),
+          ))
           .go();
       if (entries.isEmpty) {
         return;

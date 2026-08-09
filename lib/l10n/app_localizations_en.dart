@@ -225,6 +225,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get priceListLabel => 'Price List';
 
   @override
+  String get campaignLabel => 'Campaign';
+
+  @override
   String get actualQtyLabel => 'Actual Qty';
 
   @override
@@ -273,6 +276,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loadingPriceListsLabel => 'Loading price lists...';
 
   @override
+  String get loadingCampaignsLabel => 'Loading campaigns...';
+
+  @override
   String get updatingCustomerDetailsLabel => 'Updating customer details...';
 
   @override
@@ -291,7 +297,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchPriceListHint => 'Search price list';
 
   @override
+  String get searchCampaignHint => 'Search campaign (optional)';
+
+  @override
   String get enterPriceListHint => 'Enter price list';
+
+  @override
+  String get enterCampaignHint => 'Enter campaign (optional)';
 
   @override
   String get enterEmailAddressHint => 'Enter email address';

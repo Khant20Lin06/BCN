@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
+import '../../../../core/error/frappe_error_message.dart';
 import '../../../../core/feedback/app_feedback.dart';
 import '../../../../core/printing/printer_interface.dart';
 import '../../../../core/printing/sales_invoice_pdf_service.dart';
@@ -565,7 +566,13 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       await storage.saveMyanmarFontScale(_myanmarFontScale);
       await storage.saveLatinFontScale(_latinFontScale);
       await storage.saveShowStandaloneReceiptForm(_showStandaloneReceiptForm);
-      await systemSettings.saveRetailPrintFooter(_receiptFooterController.text);
+      try {
+        await systemSettings.saveRetailPrintFooter(_receiptFooterController.text);
+      } catch (_) {
+        // Saving the print footer requires Write access to BCN Retail Mobile
+        // Settings on the server. Skip silently if the user lacks that permission
+        // — the rest of the printer settings are saved locally and still apply.
+      }
       ref.invalidate(standaloneReceiptVisibilityProvider);
       if (!mounted) {
         return;
@@ -573,7 +580,11 @@ class _PrinterSetupPageState extends ConsumerState<PrinterSetupPage> {
       context.showAppSuccess(l10n.printerSetupSavedMessage);
     } catch (error) {
       if (mounted) {
-        context.showAppError(l10n.localizedPrinterSetupMessage(error.toString()));
+        context.showAppError(
+          l10n.localizedPrinterSetupMessage(
+            extractUsefulServerMessage(error) ?? error.toString(),
+          ),
+        );
       }
     } finally {
       if (mounted) {

@@ -5,6 +5,13 @@ import 'package:dio/dio.dart';
 import '../../error/app_exception.dart';
 
 class ErrorInterceptor extends Interceptor {
+  ErrorInterceptor({this.onUnauthorized});
+
+  /// Called when the server returns 401. Use this to trigger a global
+  /// logout / redirect-to-login without creating a circular dependency
+  /// between the network layer and the auth controller.
+  final void Function()? onUnauthorized;
+
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final dynamic rawData = err.response?.data;
@@ -27,6 +34,7 @@ class ErrorInterceptor extends Interceptor {
         code: code,
         statusCode: statusCode,
       );
+      onUnauthorized?.call();
     } else if (statusCode == 403) {
       appException = ForbiddenException(
         message: message,

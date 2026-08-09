@@ -23,7 +23,7 @@ final frappeReportRemoteDataSourceProvider =
     Provider<FrappeReportRemoteDataSource>((Ref ref) {
       final FrappeApiClient apiClient = FrappeApiClient(
         storageService: ref.watch(secureStorageServiceProvider),
-        dioFactory: DioFactory(ref.watch(appLoggerProvider)),
+        dioFactory: ref.watch(dioFactoryProvider),
       );
       return FrappeReportRemoteDataSource(
         apiClient: apiClient,

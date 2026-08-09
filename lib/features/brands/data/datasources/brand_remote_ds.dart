@@ -1,9 +1,8 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
-import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
@@ -14,7 +13,7 @@ final brandRemoteDataSourceProvider = Provider<BrandRemoteDataSource>((
 ) {
   final FrappeApiClient apiClient = FrappeApiClient(
     storageService: ref.watch(secureStorageServiceProvider),
-    dioFactory: DioFactory(ref.watch(appLoggerProvider)),
+    dioFactory: ref.watch(dioFactoryProvider),
   );
   return BrandRemoteDataSource(apiClient: apiClient);
 });

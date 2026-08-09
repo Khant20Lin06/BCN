@@ -769,6 +769,17 @@ class $PosCartsTable extends PosCarts with TableInfo<$PosCartsTable, PosCart> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _campaignMeta = const VerificationMeta(
+    'campaign',
+  );
+  @override
+  late final GeneratedColumn<String> campaign = GeneratedColumn<String>(
+    'campaign',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _emailMeta = const VerificationMeta('email');
   @override
   late final GeneratedColumn<String> email = GeneratedColumn<String>(
@@ -854,6 +865,7 @@ class $PosCartsTable extends PosCarts with TableInfo<$PosCartsTable, PosCart> {
     postingDate,
     currency,
     priceList,
+    campaign,
     email,
     phoneNumber,
     paymentMode,
@@ -924,6 +936,12 @@ class $PosCartsTable extends PosCarts with TableInfo<$PosCartsTable, PosCart> {
       context.handle(
         _priceListMeta,
         priceList.isAcceptableOrUnknown(data['price_list']!, _priceListMeta),
+      );
+    }
+    if (data.containsKey('campaign')) {
+      context.handle(
+        _campaignMeta,
+        campaign.isAcceptableOrUnknown(data['campaign']!, _campaignMeta),
       );
     }
     if (data.containsKey('email')) {
@@ -1018,6 +1036,10 @@ class $PosCartsTable extends PosCarts with TableInfo<$PosCartsTable, PosCart> {
         DriftSqlType.string,
         data['${effectivePrefix}price_list'],
       ),
+      campaign: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}campaign'],
+      ),
       email: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}email'],
@@ -1064,6 +1086,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
   final String? postingDate;
   final String? currency;
   final String? priceList;
+  final String? campaign;
   final String? email;
   final String? phoneNumber;
   final String? paymentMode;
@@ -1080,6 +1103,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
     this.postingDate,
     this.currency,
     this.priceList,
+    this.campaign,
     this.email,
     this.phoneNumber,
     this.paymentMode,
@@ -1110,6 +1134,9 @@ class PosCart extends DataClass implements Insertable<PosCart> {
     }
     if (!nullToAbsent || priceList != null) {
       map['price_list'] = Variable<String>(priceList);
+    }
+    if (!nullToAbsent || campaign != null) {
+      map['campaign'] = Variable<String>(campaign);
     }
     if (!nullToAbsent || email != null) {
       map['email'] = Variable<String>(email);
@@ -1153,6 +1180,9 @@ class PosCart extends DataClass implements Insertable<PosCart> {
       priceList: priceList == null && nullToAbsent
           ? const Value.absent()
           : Value(priceList),
+      campaign: campaign == null && nullToAbsent
+          ? const Value.absent()
+          : Value(campaign),
       email: email == null && nullToAbsent
           ? const Value.absent()
           : Value(email),
@@ -1187,6 +1217,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
       postingDate: serializer.fromJson<String?>(json['postingDate']),
       currency: serializer.fromJson<String?>(json['currency']),
       priceList: serializer.fromJson<String?>(json['priceList']),
+      campaign: serializer.fromJson<String?>(json['campaign']),
       email: serializer.fromJson<String?>(json['email']),
       phoneNumber: serializer.fromJson<String?>(json['phoneNumber']),
       paymentMode: serializer.fromJson<String?>(json['paymentMode']),
@@ -1208,6 +1239,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
       'postingDate': serializer.toJson<String?>(postingDate),
       'currency': serializer.toJson<String?>(currency),
       'priceList': serializer.toJson<String?>(priceList),
+      'campaign': serializer.toJson<String?>(campaign),
       'email': serializer.toJson<String?>(email),
       'phoneNumber': serializer.toJson<String?>(phoneNumber),
       'paymentMode': serializer.toJson<String?>(paymentMode),
@@ -1227,6 +1259,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
     Value<String?> postingDate = const Value.absent(),
     Value<String?> currency = const Value.absent(),
     Value<String?> priceList = const Value.absent(),
+    Value<String?> campaign = const Value.absent(),
     Value<String?> email = const Value.absent(),
     Value<String?> phoneNumber = const Value.absent(),
     Value<String?> paymentMode = const Value.absent(),
@@ -1243,6 +1276,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
     postingDate: postingDate.present ? postingDate.value : this.postingDate,
     currency: currency.present ? currency.value : this.currency,
     priceList: priceList.present ? priceList.value : this.priceList,
+    campaign: campaign.present ? campaign.value : this.campaign,
     email: email.present ? email.value : this.email,
     phoneNumber: phoneNumber.present ? phoneNumber.value : this.phoneNumber,
     paymentMode: paymentMode.present ? paymentMode.value : this.paymentMode,
@@ -1265,6 +1299,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
           : this.postingDate,
       currency: data.currency.present ? data.currency.value : this.currency,
       priceList: data.priceList.present ? data.priceList.value : this.priceList,
+      campaign: data.campaign.present ? data.campaign.value : this.campaign,
       email: data.email.present ? data.email.value : this.email,
       phoneNumber: data.phoneNumber.present
           ? data.phoneNumber.value
@@ -1292,6 +1327,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
           ..write('postingDate: $postingDate, ')
           ..write('currency: $currency, ')
           ..write('priceList: $priceList, ')
+          ..write('campaign: $campaign, ')
           ..write('email: $email, ')
           ..write('phoneNumber: $phoneNumber, ')
           ..write('paymentMode: $paymentMode, ')
@@ -1313,6 +1349,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
     postingDate,
     currency,
     priceList,
+    campaign,
     email,
     phoneNumber,
     paymentMode,
@@ -1333,6 +1370,7 @@ class PosCart extends DataClass implements Insertable<PosCart> {
           other.postingDate == this.postingDate &&
           other.currency == this.currency &&
           other.priceList == this.priceList &&
+          other.campaign == this.campaign &&
           other.email == this.email &&
           other.phoneNumber == this.phoneNumber &&
           other.paymentMode == this.paymentMode &&
@@ -1351,6 +1389,7 @@ class PosCartsCompanion extends UpdateCompanion<PosCart> {
   final Value<String?> postingDate;
   final Value<String?> currency;
   final Value<String?> priceList;
+  final Value<String?> campaign;
   final Value<String?> email;
   final Value<String?> phoneNumber;
   final Value<String?> paymentMode;
@@ -1368,6 +1407,7 @@ class PosCartsCompanion extends UpdateCompanion<PosCart> {
     this.postingDate = const Value.absent(),
     this.currency = const Value.absent(),
     this.priceList = const Value.absent(),
+    this.campaign = const Value.absent(),
     this.email = const Value.absent(),
     this.phoneNumber = const Value.absent(),
     this.paymentMode = const Value.absent(),
@@ -1386,6 +1426,7 @@ class PosCartsCompanion extends UpdateCompanion<PosCart> {
     this.postingDate = const Value.absent(),
     this.currency = const Value.absent(),
     this.priceList = const Value.absent(),
+    this.campaign = const Value.absent(),
     this.email = const Value.absent(),
     this.phoneNumber = const Value.absent(),
     this.paymentMode = const Value.absent(),
@@ -1405,6 +1446,7 @@ class PosCartsCompanion extends UpdateCompanion<PosCart> {
     Expression<String>? postingDate,
     Expression<String>? currency,
     Expression<String>? priceList,
+    Expression<String>? campaign,
     Expression<String>? email,
     Expression<String>? phoneNumber,
     Expression<String>? paymentMode,
@@ -1423,6 +1465,7 @@ class PosCartsCompanion extends UpdateCompanion<PosCart> {
       if (postingDate != null) 'posting_date': postingDate,
       if (currency != null) 'currency': currency,
       if (priceList != null) 'price_list': priceList,
+      if (campaign != null) 'campaign': campaign,
       if (email != null) 'email': email,
       if (phoneNumber != null) 'phone_number': phoneNumber,
       if (paymentMode != null) 'payment_mode': paymentMode,
@@ -1443,6 +1486,7 @@ class PosCartsCompanion extends UpdateCompanion<PosCart> {
     Value<String?>? postingDate,
     Value<String?>? currency,
     Value<String?>? priceList,
+    Value<String?>? campaign,
     Value<String?>? email,
     Value<String?>? phoneNumber,
     Value<String?>? paymentMode,
@@ -1461,6 +1505,7 @@ class PosCartsCompanion extends UpdateCompanion<PosCart> {
       postingDate: postingDate ?? this.postingDate,
       currency: currency ?? this.currency,
       priceList: priceList ?? this.priceList,
+      campaign: campaign ?? this.campaign,
       email: email ?? this.email,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       paymentMode: paymentMode ?? this.paymentMode,
@@ -1498,6 +1543,9 @@ class PosCartsCompanion extends UpdateCompanion<PosCart> {
     }
     if (priceList.present) {
       map['price_list'] = Variable<String>(priceList.value);
+    }
+    if (campaign.present) {
+      map['campaign'] = Variable<String>(campaign.value);
     }
     if (email.present) {
       map['email'] = Variable<String>(email.value);
@@ -1537,6 +1585,7 @@ class PosCartsCompanion extends UpdateCompanion<PosCart> {
           ..write('postingDate: $postingDate, ')
           ..write('currency: $currency, ')
           ..write('priceList: $priceList, ')
+          ..write('campaign: $campaign, ')
           ..write('email: $email, ')
           ..write('phoneNumber: $phoneNumber, ')
           ..write('paymentMode: $paymentMode, ')
@@ -6338,6 +6387,7 @@ typedef $$PosCartsTableCreateCompanionBuilder =
       Value<String?> postingDate,
       Value<String?> currency,
       Value<String?> priceList,
+      Value<String?> campaign,
       Value<String?> email,
       Value<String?> phoneNumber,
       Value<String?> paymentMode,
@@ -6357,6 +6407,7 @@ typedef $$PosCartsTableUpdateCompanionBuilder =
       Value<String?> postingDate,
       Value<String?> currency,
       Value<String?> priceList,
+      Value<String?> campaign,
       Value<String?> email,
       Value<String?> phoneNumber,
       Value<String?> paymentMode,
@@ -6413,6 +6464,11 @@ class $$PosCartsTableFilterComposer
 
   ColumnFilters<String> get priceList => $composableBuilder(
     column: $table.priceList,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get campaign => $composableBuilder(
+    column: $table.campaign,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6501,6 +6557,11 @@ class $$PosCartsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get campaign => $composableBuilder(
+    column: $table.campaign,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get email => $composableBuilder(
     column: $table.email,
     builder: (column) => ColumnOrderings(column),
@@ -6572,6 +6633,9 @@ class $$PosCartsTableAnnotationComposer
   GeneratedColumn<String> get priceList =>
       $composableBuilder(column: $table.priceList, builder: (column) => column);
 
+  GeneratedColumn<String> get campaign =>
+      $composableBuilder(column: $table.campaign, builder: (column) => column);
+
   GeneratedColumn<String> get email =>
       $composableBuilder(column: $table.email, builder: (column) => column);
 
@@ -6636,6 +6700,7 @@ class $$PosCartsTableTableManager
                 Value<String?> postingDate = const Value.absent(),
                 Value<String?> currency = const Value.absent(),
                 Value<String?> priceList = const Value.absent(),
+                Value<String?> campaign = const Value.absent(),
                 Value<String?> email = const Value.absent(),
                 Value<String?> phoneNumber = const Value.absent(),
                 Value<String?> paymentMode = const Value.absent(),
@@ -6653,6 +6718,7 @@ class $$PosCartsTableTableManager
                 postingDate: postingDate,
                 currency: currency,
                 priceList: priceList,
+                campaign: campaign,
                 email: email,
                 phoneNumber: phoneNumber,
                 paymentMode: paymentMode,
@@ -6672,6 +6738,7 @@ class $$PosCartsTableTableManager
                 Value<String?> postingDate = const Value.absent(),
                 Value<String?> currency = const Value.absent(),
                 Value<String?> priceList = const Value.absent(),
+                Value<String?> campaign = const Value.absent(),
                 Value<String?> email = const Value.absent(),
                 Value<String?> phoneNumber = const Value.absent(),
                 Value<String?> paymentMode = const Value.absent(),
@@ -6689,6 +6756,7 @@ class $$PosCartsTableTableManager
                 postingDate: postingDate,
                 currency: currency,
                 priceList: priceList,
+                campaign: campaign,
                 email: email,
                 phoneNumber: phoneNumber,
                 paymentMode: paymentMode,

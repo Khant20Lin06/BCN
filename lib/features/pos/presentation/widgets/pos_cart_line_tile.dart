@@ -17,8 +17,8 @@ class PosCartLineTile extends StatelessWidget {
 
   final PosCartEntry entry;
   final String baseUrl;
-  final VoidCallback onIncrease;
-  final VoidCallback onDecrease;
+  final Future<void> Function() onIncrease;
+  final Future<void> Function() onDecrease;
 
   @override
   Widget build(BuildContext context) {
@@ -99,12 +99,28 @@ class PosCartLineTile extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 3),
-                Text(
-                  '${l10n.unitPriceLabel}: ${money(priceText)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                if (entry.hasDiscount) ...<Widget>[
+                  Text(
+                    '${l10n.unitPriceLabel}: ${money(NumberDisplay.amount(entry.originalPrice!))}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      decoration: TextDecoration.lineThrough,
+                    ),
                   ),
-                ),
+                  Text(
+                    '${money(priceText)} (${entry.discountPercentage!.toStringAsFixed(0)}% off)',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ] else
+                  Text(
+                    '${l10n.unitPriceLabel}: ${money(priceText)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 const SizedBox(height: 3),
                 Text(
                   '${l10n.subtotalLabel}: ${money(subtotalText)}',

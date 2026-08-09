@@ -10,11 +10,14 @@ import '../../../../core/utils/number_display.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../items/domain/entities/item_entity.dart';
+import '../../../pos_profiles/domain/entities/pos_profile_entity.dart';
+import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../../sales_invoices/domain/entities/sales_invoice_entity.dart';
 import '../../../sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 import '../../domain/entities/pos_cart_models.dart';
 import '../controllers/pos_catalog_controller.dart';
 import '../controllers/pos_cart_controller.dart';
+import '../controllers/pos_cart_debounced_operation.dart';
 import '../controllers/pos_checkout_draft_controller.dart';
 import '../controllers/pos_checkout_flow_controller.dart';
 import '../utils/pos_checkout_success.dart';
@@ -33,16 +36,32 @@ class PosCartPage extends ConsumerStatefulWidget {
 
 class _PosCartPageState extends ConsumerState<PosCartPage> {
   String _lastStockPreviewSignature = '';
-  bool _stockPreviewScheduled = false;
+  String _pendingStockPreviewSignature = '';
   bool _returnInitializationInProgress = false;
   _PosCartFooterAction? _busyFooterAction;
+  final PosCartDebouncedOperation _pricingRuleReprice =
+      PosCartDebouncedOperation(delay: const Duration(milliseconds: 300));
+  final PosCartDebouncedOperation _stockPreviewRefresh =
+      PosCartDebouncedOperation(delay: const Duration(milliseconds: 500));
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_bootstrapReturnCart());
+      // Reprice on open only for normal (non-return) carts so UOM discount
+      // is visible immediately without requiring a qty button tap.
+      if ((widget.returnAgainstInvoiceId ?? '').trim().isEmpty) {
+        unawaited(_repriceForRevision(_pricingRuleReprice.revision));
+      }
     });
+  }
+
+  @override
+  void dispose() {
+    _pricingRuleReprice.dispose();
+    _stockPreviewRefresh.dispose();
+    super.dispose();
   }
 
   Future<void> _bootstrapReturnCart() async {
@@ -103,7 +122,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
         return;
       }
       context.showAppError(
-        AppLocalizations.of(context)!.posUnableToLoadSalesInvoiceForReturnMessage,
+        AppLocalizations.of(
+          context,
+        )!.posUnableToLoadSalesInvoiceForReturnMessage,
       );
       return;
     }
@@ -112,8 +133,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     }
     if (!invoice.canCreateReturn) {
       context.showAppError(
-        AppLocalizations.of(context)!
-            .posReturnNotAllowedCreditNoteIssuedMessage,
+        AppLocalizations.of(
+          context,
+        )!.posReturnNotAllowedCreditNoteIssuedMessage,
       );
       return;
     }
@@ -237,10 +259,71 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
       return;
     }
     context.showAppSuccess(
-      AppLocalizations.of(context)!.posRemovedFromCartMessage(
-        entry.item.itemName,
-      ),
+      AppLocalizations.of(
+        context,
+      )!.posRemovedFromCartMessage(entry.item.itemName),
     );
+  }
+
+  // Keep +/- responsive and debounce only the server-side price calculation.
+  // The revision passed to [_repriceForRevision] prevents an older response
+  // from applying after the user has changed the cart again.
+  void _schedulePricingRuleReprice() {
+    _pricingRuleReprice.schedule(_repriceForRevision);
+  }
+
+  Future<void> _repriceForRevision(int revision) async {
+    if (!mounted) return;
+    await Future.wait<void>(<Future<void>>[
+      ref.read(posCheckoutDraftProvider.notifier).ensureReady(),
+      ref.read(posCartControllerProvider.notifier).ensureReady(),
+    ]);
+    if (!mounted || !_pricingRuleReprice.isCurrent(revision)) return;
+    final PosCheckoutDraft draft = ref.read(posCheckoutDraftProvider);
+    if (draft.isReturnMode) return;
+    final String customer = draft.customer.trim();
+    final String priceList = draft.priceList.trim();
+    if (customer.isEmpty || priceList.isEmpty) return;
+
+    final List<PosCartEntry> entries = ref.read(posCartControllerProvider);
+    if (entries.isEmpty) return;
+
+    try {
+      final String warehouse = draft.warehouse.trim();
+      final String company =
+          ref
+              .read(posProfilesControllerProvider)
+              .posProfiles
+              .cast<PosProfileEntity?>()
+              .firstWhere(
+                (PosProfileEntity? p) =>
+                    p != null &&
+                    (warehouse.isEmpty || p.warehouse.trim() == warehouse),
+                orElse: () => ref
+                    .read(posProfilesControllerProvider)
+                    .posProfiles
+                    .cast<PosProfileEntity?>()
+                    .firstOrNull,
+              )
+              ?.company
+              .trim() ??
+          '';
+
+      final List<PosCartEntry> repriced = await ref
+          .read(salesInvoicesControllerProvider.notifier)
+          .repriceByCatalogPricingRule(
+            customer: customer,
+            priceList: priceList,
+            campaign: draft.campaign.trim(),
+            company: company,
+            postingDate: draft.date.trim(),
+            entries: entries,
+          );
+      if (!mounted || !_pricingRuleReprice.isCurrent(revision)) return;
+      await ref
+          .read(posCartControllerProvider.notifier)
+          .replaceEntries(repriced);
+    } catch (_) {}
   }
 
   bool get _footerActionInProgress => _busyFooterAction != null;
@@ -293,14 +376,18 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
   Future<void> _openInformationSheetThenPayment(
     BuildContext context,
     PosCheckoutDraft initialDraft,
-    List<PosCartEntry> cartEntries,
   ) async {
+    // The information sheet performs its own repricing. Invalidate any older
+    // cart-page request first so it cannot overwrite a campaign/UOM change
+    // after the sheet closes.
+    _pricingRuleReprice.invalidate();
     final PosCheckoutDraft? info = await showModalBottomSheet<PosCheckoutDraft>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (BuildContext context) => PosInformationSheet(
         initialDraft: initialDraft,
+        showCampaign: true,
         title: initialDraft.isReturnMode
             ? AppLocalizations.of(context)!.posReturnInformationTitle
             : AppLocalizations.of(context)!.posCheckoutTitle,
@@ -312,7 +399,29 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     if (info == null || !context.mounted) {
       return;
     }
-    await _openPaymentSheet(context, info, cartEntries);
+    final List<PosCartEntry> repricedEntries = await _repriceNowForCheckout(
+      info,
+    );
+    if (!context.mounted) {
+      return;
+    }
+    await _openPaymentSheet(context, info, repricedEntries);
+  }
+
+  Future<List<PosCartEntry>> _repriceNowForCheckout(
+    PosCheckoutDraft checkoutDraft,
+  ) async {
+    _pricingRuleReprice.invalidate();
+    if (checkoutDraft.isReturnMode) {
+      return ref.read(posCartControllerProvider);
+    }
+
+    final int revision = _pricingRuleReprice.revision;
+    await _repriceForRevision(revision);
+    if (!mounted || !_pricingRuleReprice.isCurrent(revision)) {
+      return ref.read(posCartControllerProvider);
+    }
+    return ref.read(posCartControllerProvider);
   }
 
   Future<void> _retrySubmit(
@@ -336,7 +445,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
       case PosCheckoutFlowResultType.validationError:
         context.showAppError(
           result.message ??
-              AppLocalizations.of(context)!.posNoDraftInvoiceFoundToRetryMessage,
+              AppLocalizations.of(
+                context,
+              )!.posNoDraftInvoiceFoundToRetryMessage,
         );
       case PosCheckoutFlowResultType.failure:
         context.showAppRetryFailure(
@@ -360,26 +471,36 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     PosCheckoutDraft checkoutDraft,
   ) {
     final String signature = _stockPreviewSignature(cartEntries, checkoutDraft);
-    if (_stockPreviewScheduled || _lastStockPreviewSignature == signature) {
+    if (_lastStockPreviewSignature == signature ||
+        _pendingStockPreviewSignature == signature) {
       return;
     }
-    _stockPreviewScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      _stockPreviewScheduled = false;
-      if (!mounted) {
+    _pendingStockPreviewSignature = signature;
+    _stockPreviewRefresh.schedule(_refreshStockPreviewForRevision);
+  }
+
+  Future<void> _refreshStockPreviewForRevision(int revision) async {
+    try {
+      if (!mounted || !_stockPreviewRefresh.isCurrent(revision)) {
         return;
       }
       await _refreshStockWarnings(
         cartEntries: ref.read(posCartControllerProvider),
         checkoutDraft: ref.read(posCheckoutDraftProvider),
+        expectedStockPreviewRevision: revision,
       );
-    });
+    } finally {
+      if (_stockPreviewRefresh.isCurrent(revision)) {
+        _pendingStockPreviewSignature = '';
+      }
+    }
   }
 
   Future<PosCartStockPreview> _refreshStockWarnings({
     required List<PosCartEntry> cartEntries,
     required PosCheckoutDraft checkoutDraft,
     bool showIssueMessage = false,
+    int? expectedStockPreviewRevision,
   }) async {
     if (cartEntries.isEmpty) {
       if (mounted) {
@@ -393,17 +514,17 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
       );
     }
 
-    _lastStockPreviewSignature = _stockPreviewSignature(
-      cartEntries,
-      checkoutDraft,
-    );
-
     final PosCartStockPreview preview = await ref
         .read(posCheckoutFlowControllerProvider)
         .previewCartStockWarnings(
           cartEntries: cartEntries,
           checkoutDraft: checkoutDraft,
         );
+
+    if (expectedStockPreviewRevision != null &&
+        !_stockPreviewRefresh.isCurrent(expectedStockPreviewRevision)) {
+      return preview;
+    }
 
     if (preview.hasStateChanges) {
       await ref
@@ -432,6 +553,8 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     PosCheckoutDraft checkoutDraft,
     List<PosCartEntry> cartEntries,
   ) async {
+    _stockPreviewRefresh.invalidate();
+    _pendingStockPreviewSignature = '';
     if (!checkoutDraft.isReturnMode) {
       final PosCartStockPreview preview = await _refreshStockWarnings(
         cartEntries: cartEntries,
@@ -442,18 +565,17 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
         return;
       }
     }
-    final List<PosCartEntry> effectiveEntries = ref.read(
-      posCartControllerProvider,
-    );
     if (_hasRequiredCheckoutInfo(checkoutDraft)) {
-      await _openPaymentSheet(this.context, checkoutDraft, effectiveEntries);
+      final List<PosCartEntry> repricedEntries = await _repriceNowForCheckout(
+        checkoutDraft,
+      );
+      if (!mounted) {
+        return;
+      }
+      await _openPaymentSheet(this.context, checkoutDraft, repricedEntries);
       return;
     }
-    await _openInformationSheetThenPayment(
-      this.context,
-      checkoutDraft,
-      effectiveEntries,
-    );
+    await _openInformationSheetThenPayment(this.context, checkoutDraft);
   }
 
   String _stockPreviewSignature(
@@ -583,10 +705,18 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                             child: PosCartLineTile(
                               entry: entry,
                               baseUrl: baseUrl,
-                              onIncrease: () =>
-                                  controller.changeQty(entry.id, 1),
-                              onDecrease: () =>
-                                  controller.changeQty(entry.id, -1),
+                              onIncrease: () async {
+                                await controller.changeQty(entry.id, 1);
+                                if (mounted) {
+                                  _schedulePricingRuleReprice();
+                                }
+                              },
+                              onDecrease: () async {
+                                await controller.changeQty(entry.id, -1);
+                                if (mounted) {
+                                  _schedulePricingRuleReprice();
+                                }
+                              },
                             ),
                           ),
                         ),

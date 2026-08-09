@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/error/frappe_error_message.dart';
-import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/network/frappe_document_action_service.dart';
@@ -18,7 +17,7 @@ import '../state/stock_takings_state.dart';
 final stockTakingApiClientProvider = Provider<FrappeApiClient>((Ref ref) {
   return FrappeApiClient(
     storageService: ref.watch(secureStorageServiceProvider),
-    dioFactory: DioFactory(ref.watch(appLoggerProvider)),
+    dioFactory: ref.watch(dioFactoryProvider),
   );
 });
 

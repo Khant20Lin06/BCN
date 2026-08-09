@@ -530,6 +530,12 @@ abstract class AppLocalizations {
   /// **'Price List'**
   String get priceListLabel;
 
+  /// No description provided for @campaignLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Campaign'**
+  String get campaignLabel;
+
   /// No description provided for @actualQtyLabel.
   ///
   /// In en, this message translates to:
@@ -626,6 +632,12 @@ abstract class AppLocalizations {
   /// **'Loading price lists...'**
   String get loadingPriceListsLabel;
 
+  /// No description provided for @loadingCampaignsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading campaigns...'**
+  String get loadingCampaignsLabel;
+
   /// No description provided for @updatingCustomerDetailsLabel.
   ///
   /// In en, this message translates to:
@@ -662,11 +674,23 @@ abstract class AppLocalizations {
   /// **'Search price list'**
   String get searchPriceListHint;
 
+  /// No description provided for @searchCampaignHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search campaign (optional)'**
+  String get searchCampaignHint;
+
   /// No description provided for @enterPriceListHint.
   ///
   /// In en, this message translates to:
   /// **'Enter price list'**
   String get enterPriceListHint;
+
+  /// No description provided for @enterCampaignHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter campaign (optional)'**
+  String get enterCampaignHint;
 
   /// No description provided for @enterEmailAddressHint.
   ///

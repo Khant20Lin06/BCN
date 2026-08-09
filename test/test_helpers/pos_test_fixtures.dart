@@ -78,6 +78,8 @@ PosCartEntry buildPosCartEntry({
   String expiryDate = '2028-03-23',
   double qty = 1,
   double price = 3500,
+  double? originalPrice,
+  double? discountPercentage,
   String? revalidationWarning,
 }) {
   return PosCartEntry(
@@ -90,6 +92,8 @@ PosCartEntry buildPosCartEntry({
     expiryDate: expiryDate,
     qty: qty,
     price: price,
+    originalPrice: originalPrice,
+    discountPercentage: discountPercentage,
     revalidationWarning: revalidationWarning,
   );
 }
@@ -98,6 +102,7 @@ PosCheckoutDraft buildCheckoutDraft({
   String customer = 'Walk In',
   String warehouse = 'Stores - BT',
   String priceList = '',
+  String campaign = '',
   String email = '',
   String phoneNumber = '',
   String date = '2026-03-28',
@@ -111,6 +116,7 @@ PosCheckoutDraft buildCheckoutDraft({
     customer: customer,
     warehouse: warehouse,
     priceList: priceList,
+    campaign: campaign,
     email: email,
     phoneNumber: phoneNumber,
     date: date,

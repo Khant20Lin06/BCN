@@ -105,9 +105,7 @@ class PosLocalDataSource {
     return rows.map(_mapLine).toList(growable: false);
   }
 
-  Future<PosCheckoutDraft> loadOpenCartDraft({
-    required String userKey,
-  }) async {
+  Future<PosCheckoutDraft> loadOpenCartDraft({required String userKey}) async {
     final String normalizedUserKey = userKey.trim();
     if (normalizedUserKey.isEmpty) {
       return PosCheckoutDraft.initial();
@@ -124,6 +122,7 @@ class PosLocalDataSource {
       customer: row.customer ?? '',
       warehouse: row.warehouse ?? '',
       priceList: row.priceList ?? '',
+      campaign: row.campaign ?? '',
       email: row.email ?? '',
       phoneNumber: row.phoneNumber ?? '',
       date: row.postingDate ?? PosCheckoutDraft.initial().date,
@@ -144,6 +143,9 @@ class PosLocalDataSource {
       return;
     }
     final String cartId = _cartIdForUser(normalizedUserKey);
+    // Pricing-rule metadata is transient and recalculated after hydration.
+    // Persisting a discounted rate would apply the same discount again.
+    final double persistedRate = entry.basePrice;
     await _database.upsertPosCart(
       PosCartsCompanion.insert(
         id: cartId,
@@ -162,8 +164,8 @@ class PosLocalDataSource {
         uom: entry.uom.trim(),
         conversionFactor: Value<double>(entry.conversionFactor),
         qty: entry.qty,
-        rate: entry.price,
-        amount: entry.total,
+        rate: persistedRate,
+        amount: entry.qty * persistedRate,
         itemCode: Value<String?>(_nullIfBlank(entry.item.itemCode)),
         image: Value<String?>(_nullIfBlank(entry.item.image)),
         currency: Value<String?>(_nullIfBlank(entry.item.currency)),
@@ -211,6 +213,7 @@ class PosLocalDataSource {
         customer: Value<String?>(_nullIfBlank(draft.customer)),
         warehouse: Value<String?>(_nullIfBlank(draft.warehouse)),
         priceList: Value<String?>(_nullIfBlank(draft.priceList)),
+        campaign: Value<String?>(_nullIfBlank(draft.campaign)),
         email: Value<String?>(_nullIfBlank(draft.email)),
         phoneNumber: Value<String?>(_nullIfBlank(draft.phoneNumber)),
         postingDate: Value<String?>(_nullIfBlank(draft.date)),
@@ -336,7 +339,8 @@ class PosLocalDataSource {
     String? priceList,
     String? warehouse,
   }) {
-    String encode(String? value) => Uri.encodeQueryComponent((value ?? '').trim());
+    String encode(String? value) =>
+        Uri.encodeQueryComponent((value ?? '').trim());
     return <String>[
       'pos_catalog',
       'v=2',

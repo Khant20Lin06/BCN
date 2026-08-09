@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +9,11 @@ import '../../../../core/widgets/app_form_components.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../customers/presentation/controllers/customers_controller.dart';
+import '../../../pos_profiles/domain/entities/pos_profile_entity.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../../sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 import '../../domain/entities/pos_cart_models.dart';
+import '../controllers/pos_cart_controller.dart';
 import '../controllers/pos_checkout_draft_controller.dart';
 
 class PosInformationSheet extends ConsumerStatefulWidget {
@@ -19,11 +22,13 @@ class PosInformationSheet extends ConsumerStatefulWidget {
     required this.initialDraft,
     this.title = 'Check Out',
     this.submitLabel = 'Process To Payment',
+    this.showCampaign = false,
   });
 
   final PosCheckoutDraft initialDraft;
   final String title;
   final String submitLabel;
+  final bool showCampaign;
 
   @override
   ConsumerState<PosInformationSheet> createState() =>
@@ -34,6 +39,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _warehouseController;
   late final TextEditingController _priceListController;
+  late final TextEditingController _campaignController;
   late final TextEditingController _emailController;
   late final TextEditingController _phoneNumberController;
   late final TextEditingController _dateController;
@@ -43,14 +49,22 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
       const <SalesInvoiceCustomerOption>[];
   List<String> _warehouseOptions = const <String>[];
   List<String> _priceListOptions = const <String>[];
+  List<String> _campaignOptions = const <String>[];
   bool _loadingCustomers = true;
   bool _loadingWarehouses = true;
   bool _loadingPriceLists = true;
+  bool _loadingCampaigns = true;
   bool _loadingCustomerDetails = false;
   bool _submitting = false;
   bool _priceListSeededFromPosProfile = false;
   String _posProfilePriceList = '';
   int _customerPrefillRequestId = 0;
+
+  // Cache complete repriced lines only for an exact pricing/cart signature.
+  // Item-code caches are unsafe when the same item has multiple UOM lines.
+  List<PosCartEntry>? _prefetchedPricingEntries;
+  String _prefetchedPricingSignature = '';
+  int _discountPrefetchRequestId = 0;
 
   @override
   void initState() {
@@ -64,6 +78,9 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
     );
     _priceListController = TextEditingController(
       text: widget.initialDraft.priceList,
+    );
+    _campaignController = TextEditingController(
+      text: widget.initialDraft.campaign,
     );
     _emailController = TextEditingController(text: widget.initialDraft.email);
     _phoneNumberController = TextEditingController(
@@ -81,6 +98,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
   void dispose() {
     _warehouseController.dispose();
     _priceListController.dispose();
+    _campaignController.dispose();
     _emailController.dispose();
     _phoneNumberController.dispose();
     _dateController.dispose();
@@ -155,13 +173,18 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
                         _emailController.clear();
                         _phoneNumberController.clear();
                       });
+                      _invalidatePricingPrefetch();
                       return;
                     }
                     unawaited(
                       _autoFillCustomerDetails(
                         normalized,
                         overwriteExistingValues: true,
-                      ),
+                      ).then((_) {
+                        if (mounted) {
+                          unawaited(_prefetchPricing(normalized));
+                        }
+                      }),
                     );
                   },
                   search: _searchCustomerEntries,
@@ -182,6 +205,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
                   },
                   onSelected: (String? value) {
                     _warehouseController.text = (value ?? '').trim();
+                    _refreshPricingPrefetch();
                   },
                 ),
               const SizedBox(height: 12),
@@ -197,6 +221,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
                   onSelected: (String? value) {
                     _priceListController.text = (value ?? '').trim();
                     _priceListSeededFromPosProfile = false;
+                    _refreshPricingPrefetch();
                   },
                 )
               else
@@ -207,8 +232,36 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
                     hintText: l10n.enterPriceListHint,
                     border: const OutlineInputBorder(),
                   ),
+                  onChanged: (_) => _invalidatePricingPrefetch(),
                 ),
               const SizedBox(height: 12),
+              if (widget.showCampaign) ...<Widget>[
+                if (_loadingCampaigns && _campaignOptions.isEmpty)
+                  AppLoadingValueField(label: l10n.loadingCampaignsLabel)
+                else if (_campaignOptions.isNotEmpty)
+                  AppSearchableMenuField(
+                    key: const ValueKey<String>('pos-info-campaign-field'),
+                    controller: _campaignController,
+                    hintText: l10n.searchCampaignHint,
+                    options: _campaignOptions,
+                    onSelected: (String? value) {
+                      _campaignController.text = (value ?? '').trim();
+                      _refreshPricingPrefetch();
+                    },
+                  )
+                else
+                  AppHoverClearTextFormField(
+                    key: const ValueKey<String>('pos-info-campaign-field'),
+                    controller: _campaignController,
+                    decoration: InputDecoration(
+                      labelText: l10n.campaignLabel,
+                      hintText: l10n.enterCampaignHint,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => _invalidatePricingPrefetch(),
+                  ),
+                const SizedBox(height: 12),
+              ],
               if (_loadingCustomerDetails)
                 AppLoadingValueField(label: l10n.updatingEmailLabel)
               else
@@ -315,6 +368,16 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
               return null;
             }
           }(),
+          () async {
+            if (!widget.showCampaign) {
+              return const <String>[];
+            }
+            try {
+              return await controller.fetchCampaignOptions();
+            } catch (_) {
+              return null;
+            }
+          }(),
         ],
       );
       if (!mounted) {
@@ -326,6 +389,8 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
           const <SalesInvoiceCustomerOption>[];
       final List<String> priceListOptions =
           results[2] as List<String>? ?? const <String>[];
+      final List<String> campaignOptions =
+          results[3] as List<String>? ?? const <String>[];
       final String seededCustomer = (posProfile?.customer as String? ?? '')
           .trim();
       final String seededPriceList = (posProfile?.priceList as String? ?? '')
@@ -348,8 +413,8 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
           customerOptions,
           selectedCustomer: _selectedCustomer,
         );
-        final String profileWarehouse =
-            (posProfile?.warehouse as String? ?? '').trim();
+        final String profileWarehouse = (posProfile?.warehouse as String? ?? '')
+            .trim();
         _warehouseOptions = _mergeWarehouseOptions(
           profileWarehouse.isNotEmpty
               ? <String>[profileWarehouse]
@@ -360,9 +425,14 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
           priceListOptions,
           selectedValue: _priceListController.text,
         );
+        _campaignOptions = _mergeStringOptions(
+          campaignOptions,
+          selectedValue: _campaignController.text,
+        );
         _loadingCustomers = false;
         _loadingWarehouses = false;
         _loadingPriceLists = false;
+        _loadingCampaigns = false;
       });
       final bool needsCustomerPrefill =
           (_selectedCustomer ?? '').trim().isNotEmpty &&
@@ -394,9 +464,14 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
           const <String>[],
           selectedValue: _priceListController.text,
         );
+        _campaignOptions = _mergeStringOptions(
+          const <String>[],
+          selectedValue: _campaignController.text,
+        );
         _loadingCustomers = false;
         _loadingWarehouses = false;
         _loadingPriceLists = false;
+        _loadingCampaigns = false;
       });
     }
   }
@@ -556,6 +631,7 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
       _selectedDate = picked;
       _dateController.text = AppDateFormat.formatDisplayDate(picked);
     });
+    _refreshPricingPrefetch();
   }
 
   Future<void> _submit() async {
@@ -569,6 +645,9 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
       customer: (_selectedCustomer ?? '').trim(),
       warehouse: _warehouseController.text.trim(),
       priceList: _priceListController.text.trim(),
+      campaign: widget.showCampaign
+          ? _campaignController.text.trim()
+          : widget.initialDraft.campaign.trim(),
       email: _emailController.text.trim(),
       phoneNumber: _phoneNumberController.text.trim(),
       date: AppDateFormat.toServerDateString(
@@ -578,16 +657,48 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
     );
     setState(() => _submitting = true);
     try {
+      final String campaignForPersistence = widget.showCampaign
+          ? updatedDraft.campaign
+          : ref.read(posCheckoutDraftProvider).campaign;
       await ref
           .read(posCheckoutDraftProvider.notifier)
           .saveInfo(
             customer: updatedDraft.customer,
             warehouse: updatedDraft.warehouse,
             priceList: updatedDraft.priceList,
+            campaign: campaignForPersistence,
             email: updatedDraft.email,
             phoneNumber: updatedDraft.phoneNumber,
             date: updatedDraft.date,
           );
+      if (!mounted) {
+        return;
+      }
+      final List<PosCartEntry> entries = ref.read(posCartControllerProvider);
+      final String company = _resolveCompany(updatedDraft.warehouse);
+      final String currentSignature = _buildPricingSignature(
+        customer: updatedDraft.customer,
+        priceList: updatedDraft.priceList,
+        campaign: updatedDraft.campaign,
+        company: company,
+        postingDate: updatedDraft.date,
+        entries: entries,
+      );
+      final List<PosCartEntry>? cached = _prefetchedPricingEntries;
+      if (entries.isNotEmpty &&
+          cached != null &&
+          _prefetchedPricingSignature == currentSignature) {
+        await ref
+            .read(posCartControllerProvider.notifier)
+            .replaceEntries(cached);
+      } else {
+        await _repricCartWithPricingRule(
+          customer: updatedDraft.customer,
+          priceList: updatedDraft.priceList,
+          campaign: updatedDraft.campaign,
+          postingDate: updatedDraft.date,
+        );
+      }
       if (!mounted) {
         return;
       }
@@ -597,6 +708,193 @@ class _PosInformationSheetState extends ConsumerState<PosInformationSheet> {
         setState(() => _submitting = false);
       }
     }
+  }
+
+  void _invalidatePricingPrefetch() {
+    _discountPrefetchRequestId += 1;
+    _prefetchedPricingEntries = null;
+    _prefetchedPricingSignature = '';
+  }
+
+  void _refreshPricingPrefetch() {
+    _invalidatePricingPrefetch();
+    final String customer = (_selectedCustomer ?? '').trim();
+    if (customer.isNotEmpty) {
+      unawaited(_prefetchPricing(customer));
+    }
+  }
+
+  Future<void> _prefetchPricing(String customer) async {
+    final String normalizedCustomer = customer.trim();
+    _invalidatePricingPrefetch();
+    if (normalizedCustomer.isEmpty) return;
+    final String priceList = _priceListController.text.trim();
+    if (priceList.isEmpty) return;
+
+    final int requestId = ++_discountPrefetchRequestId;
+    final String warehouse = _warehouseController.text.trim();
+    final String company = _resolveCompany(warehouse);
+    final String campaign = widget.showCampaign
+        ? _campaignController.text.trim()
+        : '';
+    final String postingDate = AppDateFormat.toServerDateString(
+      _dateController.text.trim(),
+      fallback: AppDateFormat.formatServerDate(_selectedDate),
+    );
+
+    // Build probe entries from the current cart. An empty cart does not need
+    // a prefetch; the next add-to-cart operation performs normal repricing.
+    final List<PosCartEntry> entries = ref.read(posCartControllerProvider);
+    if (entries.isEmpty) return;
+    final String signature = _buildPricingSignature(
+      customer: normalizedCustomer,
+      priceList: priceList,
+      campaign: campaign,
+      company: company,
+      postingDate: postingDate,
+      entries: entries,
+    );
+
+    try {
+      final List<PosCartEntry> repriced = await ref
+          .read(salesInvoicesControllerProvider.notifier)
+          .repriceByCatalogPricingRule(
+            customer: normalizedCustomer,
+            priceList: priceList,
+            campaign: campaign,
+            company: company,
+            postingDate: postingDate,
+            entries: entries,
+          );
+      if (!mounted || requestId != _discountPrefetchRequestId) return;
+      final List<PosCartEntry> currentEntries = ref.read(
+        posCartControllerProvider,
+      );
+      final String currentSignature = _buildPricingSignature(
+        customer: (_selectedCustomer ?? '').trim(),
+        priceList: _priceListController.text.trim(),
+        campaign: widget.showCampaign ? _campaignController.text.trim() : '',
+        company: _resolveCompany(_warehouseController.text),
+        postingDate: AppDateFormat.toServerDateString(
+          _dateController.text.trim(),
+          fallback: AppDateFormat.formatServerDate(_selectedDate),
+        ),
+        entries: currentEntries,
+      );
+      if (signature != currentSignature) return;
+      _prefetchedPricingEntries = List<PosCartEntry>.unmodifiable(repriced);
+      _prefetchedPricingSignature = signature;
+    } catch (_) {
+      // Prefetch failure is silent; _submit will fall back to its own call.
+    }
+  }
+
+  Future<void> _repricCartWithPricingRule({
+    required String customer,
+    required String priceList,
+    required String campaign,
+    required String postingDate,
+  }) async {
+    final String normalizedCustomer = customer.trim();
+    final String normalizedPriceList = priceList.trim();
+    debugPrint(
+      '[PricingRule] _repricCartWithPricingRule called: customer=$normalizedCustomer priceList=$normalizedPriceList',
+    );
+    if (normalizedCustomer.isEmpty || normalizedPriceList.isEmpty) {
+      debugPrint('[PricingRule] early return: customer or priceList empty');
+      return;
+    }
+
+    final List<PosCartEntry> entries = ref.read(posCartControllerProvider);
+    debugPrint('[PricingRule] cart entries count: ${entries.length}');
+    if (entries.isEmpty) {
+      debugPrint('[PricingRule] early return: cart empty');
+      return;
+    }
+
+    final String company = _resolveCompany(_warehouseController.text);
+
+    debugPrint(
+      '[PricingRule] customer=$normalizedCustomer priceList=$normalizedPriceList '
+      'company=$company postingDate=${postingDate.trim()} entries=${entries.length}',
+    );
+
+    try {
+      final List<PosCartEntry> repriced = await ref
+          .read(salesInvoicesControllerProvider.notifier)
+          .repriceByCatalogPricingRule(
+            customer: normalizedCustomer,
+            priceList: normalizedPriceList,
+            campaign: campaign.trim(),
+            company: company,
+            postingDate: postingDate.trim(),
+            entries: entries,
+          );
+      if (!mounted) return;
+
+      await ref
+          .read(posCartControllerProvider.notifier)
+          .replaceEntries(repriced);
+    } catch (e, st) {
+      debugPrint('[PricingRule] error: $e\n$st');
+    }
+  }
+
+  String _resolveCompany(String warehouse) {
+    final String normalizedWarehouse = warehouse.trim();
+    final List<PosProfileEntity> profiles = ref
+        .read(posProfilesControllerProvider)
+        .posProfiles;
+    return profiles
+            .cast<PosProfileEntity?>()
+            .firstWhere(
+              (PosProfileEntity? profile) =>
+                  profile != null &&
+                  (normalizedWarehouse.isEmpty ||
+                      profile.warehouse.trim() == normalizedWarehouse),
+              orElse: () => profiles.cast<PosProfileEntity?>().firstOrNull,
+            )
+            ?.company
+            .trim() ??
+        '';
+  }
+
+  String _buildPricingSignature({
+    required String customer,
+    required String priceList,
+    required String campaign,
+    required String company,
+    required String postingDate,
+    required List<PosCartEntry> entries,
+  }) {
+    return jsonEncode(<String, Object?>{
+      'customer': customer.trim(),
+      'price_list': priceList.trim(),
+      'campaign': campaign.trim(),
+      'company': company.trim(),
+      'posting_date': postingDate.trim(),
+      'entries': entries
+          .map(
+            (PosCartEntry entry) => <String, Object?>{
+              'id': entry.id,
+              'item_code': entry.item.id.trim(),
+              'item_group': entry.item.itemGroup.trim(),
+              'stock_uom': entry.item.stockUom.trim(),
+              'uom': entry.uom.trim(),
+              'conversion_factor': entry.conversionFactor,
+              'batch_no': entry.batchNo.trim(),
+              'serial_no': entry.serialNo.trim(),
+              'expiry_date': entry.expiryDate.trim(),
+              'qty': entry.qty,
+              'price': entry.price,
+              'original_price': entry.originalPrice,
+              'discount_percentage': entry.discountPercentage,
+              'revalidation_warning': entry.revalidationWarning,
+              'stock_warning': entry.stockWarning,
+            },
+          )
+          .toList(growable: false),
+    });
   }
 
   String? _validateEmail(String? value) {

@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:erpnext_mobile/l10n/app_localizations.dart';
@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:erpnext_mobile/core/error/failure.dart';
+import 'package:erpnext_mobile/core/network/frappe_api_client.dart';
 import 'package:erpnext_mobile/core/permissions/permission_flags.dart';
 import 'package:erpnext_mobile/core/utils/app_date_format.dart';
 import 'package:erpnext_mobile/core/utils/either.dart';
@@ -26,6 +27,7 @@ import 'package:erpnext_mobile/features/pos/presentation/controllers/pos_checkou
 import 'package:erpnext_mobile/features/pos/presentation/widgets/pos_information_sheet.dart';
 import 'package:erpnext_mobile/features/pos_profiles/domain/entities/pos_profile_entity.dart';
 import 'package:erpnext_mobile/features/pos_profiles/presentation/controllers/pos_profiles_controller.dart';
+import 'package:erpnext_mobile/features/pos_profiles/presentation/state/pos_profiles_state.dart';
 import 'package:erpnext_mobile/features/sales_invoices/presentation/controllers/sales_invoices_controller.dart';
 
 import '../../../../test_helpers/session_test_fixtures.dart';
@@ -35,8 +37,26 @@ class _MockSalesInvoicesController extends Mock
 
 class _MockCustomersController extends Mock implements CustomersController {}
 
-class _MockPosProfilesController extends Mock
-    implements PosProfilesController {}
+class _MockFrappeApiClient extends Mock implements FrappeApiClient {}
+
+class _TestPosProfilesController extends PosProfilesController {
+  _TestPosProfilesController(this.profile) : super(_MockFrappeApiClient()) {
+    state = PosProfilesState(
+      status: PosProfilesStatus.success,
+      posProfiles: <PosProfileEntity>[profile],
+      searchQuery: '',
+      companies: <String>[profile.company],
+      warehouses: <String>[profile.warehouse],
+    );
+  }
+
+  final PosProfileEntity profile;
+
+  @override
+  Future<PosProfileEntity?> getDefaultPosProfileForUser(String username) async {
+    return profile;
+  }
+}
 
 class _MockPosLocalDataSource extends Mock implements PosLocalDataSource {}
 
@@ -96,8 +116,12 @@ class _TestAuthController extends AuthController {
 }
 
 class _DelayedPosCheckoutDraftController extends PosCheckoutDraftController {
-  _DelayedPosCheckoutDraftController({required this.saveCompleter})
-    : super(localDataSource: _MockPosLocalDataSource(), userKey: '');
+  _DelayedPosCheckoutDraftController({
+    required this.saveCompleter,
+    String seededCampaign = '',
+  }) : super(localDataSource: _MockPosLocalDataSource(), userKey: '') {
+    state = state.copyWith(campaign: seededCampaign);
+  }
 
   final Completer<void> saveCompleter;
   int saveInfoCallCount = 0;
@@ -107,6 +131,7 @@ class _DelayedPosCheckoutDraftController extends PosCheckoutDraftController {
     required String customer,
     required String warehouse,
     required String priceList,
+    String campaign = '',
     required String email,
     required String phoneNumber,
     required String date,
@@ -116,6 +141,7 @@ class _DelayedPosCheckoutDraftController extends PosCheckoutDraftController {
       customer: customer,
       warehouse: warehouse,
       priceList: priceList,
+      campaign: campaign,
       email: email,
       phoneNumber: phoneNumber,
       date: date,
@@ -127,13 +153,28 @@ class _DelayedPosCheckoutDraftController extends PosCheckoutDraftController {
 void main() {
   late _MockSalesInvoicesController salesInvoicesController;
   late _MockCustomersController customersController;
-  late _MockPosProfilesController posProfilesController;
+  late _TestPosProfilesController posProfilesController;
 
   setUp(() {
     AppDateFormat.updateDisplayFormat('dd/mm/yyyy');
     salesInvoicesController = _MockSalesInvoicesController();
     customersController = _MockCustomersController();
-    posProfilesController = _MockPosProfilesController();
+    posProfilesController = _TestPosProfilesController(
+      const PosProfileEntity(
+        id: 'POS-BT',
+        company: 'BCN Trading',
+        warehouse: 'Stores - BT',
+        priceList: 'Standard Selling',
+        currency: 'MMK',
+        customer: 'Walk In',
+        defaultUsers: <String>['cashier@example.com'],
+        modeOfPayment: 'Cash',
+        writeOffAccount: '',
+        writeOffCostCenter: '',
+        writeOffLimit: 0,
+        disabled: false,
+      ),
+    );
 
     when(
       () => salesInvoicesController.fetchInitialCustomerOptions(
@@ -151,25 +192,8 @@ void main() {
       () => salesInvoicesController.fetchPriceListOptions(),
     ).thenAnswer((_) async => const <String>['Standard Selling']);
     when(
-      () => posProfilesController.getDefaultPosProfileForUser(
-        'cashier@example.com',
-      ),
-    ).thenAnswer(
-      (_) async => const PosProfileEntity(
-        id: 'POS-BT',
-        company: 'BCN Trading',
-        warehouse: 'Stores - BT',
-        priceList: 'Standard Selling',
-        currency: 'MMK',
-        customer: 'Walk In',
-        defaultUsers: <String>['cashier@example.com'],
-        modeOfPayment: 'Cash',
-        writeOffAccount: '',
-        writeOffCostCenter: '',
-        writeOffLimit: 0,
-        disabled: false,
-      ),
-    );
+      () => salesInvoicesController.fetchCampaignOptions(),
+    ).thenAnswer((_) async => const <String>['Way Retail']);
   });
 
   tearDown(() {
@@ -185,7 +209,10 @@ void main() {
     );
     final Completer<void> saveCompleter = Completer<void>();
     final _DelayedPosCheckoutDraftController draftController =
-        _DelayedPosCheckoutDraftController(saveCompleter: saveCompleter);
+        _DelayedPosCheckoutDraftController(
+          saveCompleter: saveCompleter,
+          seededCampaign: 'Way Retail',
+        );
 
     await tester.pumpWidget(
       ProviderScope(
@@ -226,16 +253,95 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('07/04/2026'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('pos-info-campaign-field')),
+      findsNothing,
+    );
 
     final Finder submitButton = find.byKey(
       const ValueKey<String>('pos-info-submit-button'),
     );
 
+    await tester.ensureVisible(submitButton);
+    await tester.pumpAndSettle();
     await tester.tap(submitButton);
     await tester.pump();
 
     expect(draftController.saveInfoCallCount, 1);
     expect(draftController.state.date, '2026-04-07');
+    expect(draftController.state.campaign, 'Way Retail');
+
+    saveCompleter.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('shows and saves the optional campaign for POS callers', (
+    WidgetTester tester,
+  ) async {
+    final SessionEntity session = buildSession(
+      username: 'cashier@example.com',
+      permissions: <String, PermissionFlags>{},
+    );
+    final Completer<void> saveCompleter = Completer<void>();
+    final _DelayedPosCheckoutDraftController draftController =
+        _DelayedPosCheckoutDraftController(saveCompleter: saveCompleter);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          authControllerProvider.overrideWith(
+            (Ref ref) => _TestAuthController(ref: ref, seededSession: session),
+          ),
+          posCheckoutDraftProvider.overrideWith((Ref ref) => draftController),
+          salesInvoicesControllerProvider.overrideWith(
+            (Ref ref) => salesInvoicesController,
+          ),
+          customersControllerProvider.overrideWith(
+            (Ref ref) => customersController,
+          ),
+          posProfilesControllerProvider.overrideWith(
+            (Ref ref) => posProfilesController,
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: PosInformationSheet(
+              showCampaign: true,
+              initialDraft: PosCheckoutDraft.initial().copyWith(
+                customer: 'Walk In',
+                warehouse: 'Stores - BT',
+                priceList: 'Standard Selling',
+                campaign: 'Way Retail',
+                email: 'walkin@example.com',
+                phoneNumber: '09123456789',
+                date: '2026-04-07',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey<String>('pos-info-campaign-field')),
+      findsOneWidget,
+    );
+    expect(find.text('Way Retail'), findsOneWidget);
+
+    final Finder submitButton = find.byKey(
+      const ValueKey<String>('pos-info-submit-button'),
+    );
+    await tester.ensureVisible(submitButton);
+    await tester.pumpAndSettle();
+    await tester.tap(submitButton);
+    await tester.pump();
+
+    expect(draftController.saveInfoCallCount, 1);
+    expect(draftController.state.campaign, 'Way Retail');
 
     saveCompleter.complete();
     await tester.pumpAndSettle();

@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -10,7 +10,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/dio_factory.dart';
 import '../../../../core/network/frappe_api_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
@@ -21,7 +20,7 @@ final reportExcelExportServiceProvider = Provider<ReportExcelExportService>((
 ) {
   final FrappeApiClient apiClient = FrappeApiClient(
     storageService: ref.watch(secureStorageServiceProvider),
-    dioFactory: DioFactory(ref.watch(appLoggerProvider)),
+    dioFactory: ref.watch(dioFactoryProvider),
   );
   return ReportExcelExportService(
     requestServerExport: (Map<String, dynamic> params) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,7 @@ import '../../../items/presentation/pages/item_scan_page.dart';
 import '../../../items/presentation/state/items_state.dart';
 import '../../../items/presentation/widgets/filter_chip_bar.dart';
 import '../../../items/presentation/widgets/search_field.dart';
+import '../../../pos_profiles/domain/entities/pos_profile_entity.dart';
 import '../../../pos_profiles/presentation/controllers/pos_profiles_controller.dart';
 import '../../../sales_invoices/domain/entities/sales_invoice_entity.dart';
 import '../../../sales_invoices/presentation/controllers/sales_invoices_controller.dart';
@@ -34,10 +36,7 @@ import '../widgets/pos_sort_choice.dart';
 enum _PosCatalogLayout { list, card }
 
 class PosPage extends ConsumerStatefulWidget {
-  const PosPage({
-    super.key,
-    this.returnAgainstInvoiceId,
-  });
+  const PosPage({super.key, this.returnAgainstInvoiceId});
 
   final String? returnAgainstInvoiceId;
 
@@ -54,9 +53,9 @@ class _PosPageState extends ConsumerState<PosPage> {
   final List<DoctypeLiveRefreshBinding> _liveRefreshBindings =
       <DoctypeLiveRefreshBinding>[];
   String _searchTerm = '';
+  int _pricingRuleRevision = 0;
 
-  PosPageUiController get _ui =>
-      ref.read(posPageUiControllerProvider.notifier);
+  PosPageUiController get _ui => ref.read(posPageUiControllerProvider.notifier);
 
   @override
   void initState() {
@@ -92,8 +91,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     final bool nearBottomByExtent = position.extentAfter <= _prefetchExtent;
     final bool crossedViewportThreshold =
         position.maxScrollExtent > 0 &&
-        position.pixels >=
-            position.maxScrollExtent * _prefetchViewportFraction;
+        position.pixels >= position.maxScrollExtent * _prefetchViewportFraction;
     if (nearBottomByExtent || crossedViewportThreshold) {
       _loadMore();
     }
@@ -143,10 +141,11 @@ class _PosPageState extends ConsumerState<PosPage> {
     }
 
     final PosCheckoutDraft currentDraft = ref.read(posCheckoutDraftProvider);
-    final List<PosCartEntry> currentEntries = ref.read(posCartControllerProvider);
+    final List<PosCartEntry> currentEntries = ref.read(
+      posCartControllerProvider,
+    );
     if (currentDraft.isReturnMode &&
-        currentDraft.returnAgainstInvoiceId.trim() ==
-            normalizedReturnAgainst &&
+        currentDraft.returnAgainstInvoiceId.trim() == normalizedReturnAgainst &&
         currentEntries.isNotEmpty) {
       _ui.markInitialPromptHandled();
       await _loadCatalogWithPosContext(forceRefresh: true);
@@ -164,7 +163,9 @@ class _PosPageState extends ConsumerState<PosPage> {
         return;
       }
       context.showAppError(
-        AppLocalizations.of(context)!.posUnableToLoadSalesInvoiceForReturnMessage,
+        AppLocalizations.of(
+          context,
+        )!.posUnableToLoadSalesInvoiceForReturnMessage,
       );
       return;
     }
@@ -173,8 +174,9 @@ class _PosPageState extends ConsumerState<PosPage> {
     }
     if (!invoice.canCreateReturn) {
       context.showAppError(
-        AppLocalizations.of(context)!
-            .posReturnNotAllowedCreditNoteIssuedMessage,
+        AppLocalizations.of(
+          context,
+        )!.posReturnNotAllowedCreditNoteIssuedMessage,
       );
       return;
     }
@@ -212,9 +214,9 @@ class _PosPageState extends ConsumerState<PosPage> {
       return;
     }
     context.showAppSuccess(
-      AppLocalizations.of(context)!.posReturnLoadedFromInvoiceMessage(
-        invoice.id,
-      ),
+      AppLocalizations.of(
+        context,
+      )!.posReturnLoadedFromInvoiceMessage(invoice.id),
     );
     _openReturnCartIfNeeded();
   }
@@ -235,8 +237,7 @@ class _PosPageState extends ConsumerState<PosPage> {
       final ItemEntity item = await _resolveReturnItem(catalogController, line);
       entries.add(
         PosCartEntry(
-          id:
-              'return-${invoice.id}-${index++}-${DateTime.now().microsecondsSinceEpoch}',
+          id: 'return-${invoice.id}-${index++}-${DateTime.now().microsecondsSinceEpoch}',
           item: item,
           uom: line.uom.trim().isEmpty ? item.stockUom : line.uom.trim(),
           conversionFactor: line.conversionFactor <= 0
@@ -273,7 +274,9 @@ class _PosPageState extends ConsumerState<PosPage> {
         hasExpiryDate: detail.hasExpiryDate || line.expiryDate != null,
       );
     }
-    final String normalizedUom = line.uom.trim().isEmpty ? 'Unit' : line.uom.trim();
+    final String normalizedUom = line.uom.trim().isEmpty
+        ? 'Unit'
+        : line.uom.trim();
     return ItemEntity(
       id: itemCode,
       itemCode: itemCode,
@@ -337,8 +340,12 @@ class _PosPageState extends ConsumerState<PosPage> {
         // Keep generic catalog behavior when POS profile context cannot be loaded.
       }
     }
-    priceList = draft.priceList.trim().isNotEmpty ? draft.priceList.trim() : priceList;
-    warehouse = draft.warehouse.trim().isNotEmpty ? draft.warehouse.trim() : warehouse;
+    priceList = draft.priceList.trim().isNotEmpty
+        ? draft.priceList.trim()
+        : priceList;
+    warehouse = draft.warehouse.trim().isNotEmpty
+        ? draft.warehouse.trim()
+        : warehouse;
     final bool contextChanged = controller.configureCatalogContext(
       priceList: priceList,
       warehouse: warehouse,
@@ -408,13 +415,14 @@ class _PosPageState extends ConsumerState<PosPage> {
     }
     _ui.setShowingCheckoutInfoSheet(true);
     try {
-      final PosCheckoutDraft? updatedDraft =
-          await showModalBottomSheet<PosCheckoutDraft>(
+      final PosCheckoutDraft?
+      updatedDraft = await showModalBottomSheet<PosCheckoutDraft>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
         builder: (BuildContext context) => PosInformationSheet(
           initialDraft: initialDraft,
+          showCampaign: true,
           title: title ?? AppLocalizations.of(context)!.posUserInformationTitle,
           submitLabel:
               submitLabel ??
@@ -424,7 +432,8 @@ class _PosPageState extends ConsumerState<PosPage> {
       final bool catalogContextChanged =
           updatedDraft != null &&
           (updatedDraft.warehouse.trim() != initialDraft.warehouse.trim() ||
-              updatedDraft.priceList.trim() != initialDraft.priceList.trim());
+              updatedDraft.priceList.trim() != initialDraft.priceList.trim() ||
+              updatedDraft.campaign.trim() != initialDraft.campaign.trim());
       if (catalogContextChanged && mounted) {
         await _loadCatalogWithPosContext(forceRefresh: true);
       }
@@ -458,8 +467,9 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Future<void> _handleUserInfoRetapPrompt(int promptToken) async {
-    final int last =
-        ref.read(posPageUiControllerProvider).lastHandledUserInfoPromptToken;
+    final int last = ref
+        .read(posPageUiControllerProvider)
+        .lastHandledUserInfoPromptToken;
     if (promptToken <= last) {
       return;
     }
@@ -486,7 +496,9 @@ class _PosPageState extends ConsumerState<PosPage> {
     if (!mounted) {
       return false;
     }
-    return _hasRequiredCheckoutInfo(updatedDraft ?? ref.read(posCheckoutDraftProvider));
+    return _hasRequiredCheckoutInfo(
+      updatedDraft ?? ref.read(posCheckoutDraftProvider),
+    );
   }
 
   void _restoreUiStateFromCatalog(ItemsState state) {
@@ -568,9 +580,8 @@ class _PosPageState extends ConsumerState<PosPage> {
     final PosCatalogController controller = ref.read(
       posCatalogControllerProvider.notifier,
     );
-    final PosCatalogLookupResult lookup = await controller.findBarcodeOrCodeLookup(
-      normalized,
-    );
+    final PosCatalogLookupResult lookup = await controller
+        .findBarcodeOrCodeLookup(normalized);
     if (!mounted) {
       return;
     }
@@ -592,15 +603,14 @@ class _PosPageState extends ConsumerState<PosPage> {
     if (matchedItemId.isEmpty) {
       _clearSearch();
       context.showAppError(
-        AppLocalizations.of(
-          context,
-        )!.posNoItemFoundForCodeMessage(normalized),
+        AppLocalizations.of(context)!.posNoItemFoundForCodeMessage(normalized),
       );
       return;
     }
 
     ItemEntity? matchedItem;
-    for (final ItemEntity item in ref.read(posCatalogControllerProvider).items) {
+    for (final ItemEntity item
+        in ref.read(posCatalogControllerProvider).items) {
       if (item.id == matchedItemId) {
         matchedItem = item;
         break;
@@ -712,7 +722,97 @@ class _PosPageState extends ConsumerState<PosPage> {
     if (!mounted || draft == null) {
       return;
     }
-    await ref.read(posCartControllerProvider.notifier).addFromDraft(item, draft);
+    await ref
+        .read(posCartControllerProvider.notifier)
+        .addFromDraft(item, draft);
+    await _applyPricingRuleToCart();
+  }
+
+  Future<void> _applyPricingRuleToCart() async {
+    final int revision = ++_pricingRuleRevision;
+    final PosCheckoutDraft checkoutDraft = ref.read(posCheckoutDraftProvider);
+    final String customer = checkoutDraft.customer.trim();
+    final String priceList = checkoutDraft.priceList.trim();
+    if (customer.isEmpty || priceList.isEmpty) return;
+
+    final List<PosCartEntry> entries = ref.read(posCartControllerProvider);
+    if (entries.isEmpty) return;
+    final String requestSignature = _pricingRuleRequestSignature(
+      checkoutDraft,
+      entries,
+    );
+
+    try {
+      final List<PosProfileEntity> profiles = ref
+          .read(posProfilesControllerProvider)
+          .posProfiles;
+      final String company =
+          profiles
+              .cast<PosProfileEntity?>()
+              .firstWhere(
+                (PosProfileEntity? p) =>
+                    p != null &&
+                    p.warehouse.trim() == checkoutDraft.warehouse.trim(),
+                orElse: () => profiles.cast<PosProfileEntity?>().firstOrNull,
+              )
+              ?.company
+              .trim() ??
+          '';
+
+      final List<PosCartEntry> repriced = await ref
+          .read(salesInvoicesControllerProvider.notifier)
+          .repriceByCatalogPricingRule(
+            customer: customer,
+            priceList: priceList,
+            campaign: checkoutDraft.campaign.trim(),
+            company: company,
+            postingDate: checkoutDraft.date.trim(),
+            entries: entries,
+          );
+      if (!mounted || revision != _pricingRuleRevision) return;
+      final PosCheckoutDraft currentDraft = ref.read(posCheckoutDraftProvider);
+      final List<PosCartEntry> currentEntries = ref.read(
+        posCartControllerProvider,
+      );
+      if (_pricingRuleRequestSignature(currentDraft, currentEntries) !=
+          requestSignature) {
+        return;
+      }
+
+      await ref
+          .read(posCartControllerProvider.notifier)
+          .replaceEntries(repriced);
+    } catch (e) {
+      debugPrint('[PricingRule] addToCart reprice error: $e');
+    }
+  }
+
+  String _pricingRuleRequestSignature(
+    PosCheckoutDraft draft,
+    List<PosCartEntry> entries,
+  ) {
+    return jsonEncode(<String, Object?>{
+      'customer': draft.customer.trim(),
+      'warehouse': draft.warehouse.trim(),
+      'price_list': draft.priceList.trim(),
+      'campaign': draft.campaign.trim(),
+      'posting_date': draft.date.trim(),
+      'entries': entries
+          .map(
+            (PosCartEntry entry) => <String, Object?>{
+              'id': entry.id,
+              'item_code': entry.item.id.trim(),
+              'item_group': entry.item.itemGroup.trim(),
+              'uom': entry.uom.trim(),
+              'conversion_factor': entry.conversionFactor,
+              'qty': entry.qty,
+              'price': entry.price,
+              'original_price': entry.originalPrice,
+              'discount_percentage': entry.discountPercentage,
+            },
+          )
+          .toList(growable: false),
+    });
   }
 
   double _cartQuantityForItem(List<PosCartEntry> cartEntries, String itemId) {
@@ -723,10 +823,7 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<int>(posUserInfoPromptTokenProvider, (
-      int? previous,
-      int next,
-    ) {
+    ref.listen<int>(posUserInfoPromptTokenProvider, (int? previous, int next) {
       unawaited(_handleUserInfoRetapPrompt(next));
     });
 
@@ -734,7 +831,8 @@ class _PosPageState extends ConsumerState<PosPage> {
       ItemsState? previous,
       ItemsState next,
     ) {
-      final bool itemsChanged = previous == null ||
+      final bool itemsChanged =
+          previous == null ||
           previous.items.length != next.items.length ||
           previous.status != next.status;
       if (!itemsChanged) {
@@ -775,10 +873,9 @@ class _PosPageState extends ConsumerState<PosPage> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .colorScheme
-                    .secondaryContainer
-                    .withValues(alpha: 0.55),
+                color: Theme.of(
+                  context,
+                ).colorScheme.secondaryContainer.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: Theme.of(context).colorScheme.outlineVariant,
@@ -790,8 +887,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                   Text(
                     l10n.posReturnModeLabel,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -802,7 +899,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton(
-                      onPressed: () => context.push(AppNavigationConfig.posCartRoute),
+                      onPressed: () =>
+                          context.push(AppNavigationConfig.posCartRoute),
                       child: Text(l10n.posOpenReturnCartLabel),
                     ),
                   ),
@@ -830,7 +928,9 @@ class _PosPageState extends ConsumerState<PosPage> {
                 tooltip: l10n.sortLabel,
                 onSelected: (PosSortChoice value) {
                   _ui.resetVisibleCount();
-                  ref.read(posCatalogControllerProvider.notifier).onSortChanged(
+                  ref
+                      .read(posCatalogControllerProvider.notifier)
+                      .onSortChanged(
                         field: value.field,
                         ascending: value.ascending,
                       );
@@ -967,7 +1067,8 @@ class _PosPageState extends ConsumerState<PosPage> {
     }
     if (state.status == ItemsStatus.error && state.items.isEmpty) {
       final String message =
-          state.errorMessage ?? AppLocalizations.of(context)!.posFailedToLoadItemsMessage;
+          state.errorMessage ??
+          AppLocalizations.of(context)!.posFailedToLoadItemsMessage;
       return AppLoadErrorReporter(
         message: message,
         actionLabel: AppLocalizations.of(context)!.retryLabel,
@@ -992,9 +1093,9 @@ class _PosPageState extends ConsumerState<PosPage> {
             Text(
               searchLabel.isEmpty
                   ? AppLocalizations.of(context)!.posRefreshingItemsLabel
-                  : AppLocalizations.of(context)!.searchingPosItemsFor(
-                      searchLabel,
-                    ),
+                  : AppLocalizations.of(
+                      context,
+                    )!.searchingPosItemsFor(searchLabel),
             ),
           ],
         );
@@ -1040,7 +1141,9 @@ class _PosPageState extends ConsumerState<PosPage> {
                 if (state.status == ItemsStatus.paginating)
                   const Padding(
                     padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    child: Center(
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
                   ),
               ],
             ),
@@ -1055,7 +1158,8 @@ class _PosPageState extends ConsumerState<PosPage> {
             : 2;
         final double mainAxisExtent = width >= 780 ? 286 : 262;
         final int itemCount =
-            visibleItems.length + (state.status == ItemsStatus.paginating ? 1 : 0);
+            visibleItems.length +
+            (state.status == ItemsStatus.paginating ? 1 : 0);
 
         return RefreshIndicator(
           onRefresh: onRefresh,
@@ -1082,26 +1186,29 @@ class _PosPageState extends ConsumerState<PosPage> {
                     mainAxisSpacing: 12,
                     mainAxisExtent: mainAxisExtent,
                   ),
-                  delegate: SliverChildBuilderDelegate(
-                    (BuildContext context, int index) {
-                      if (index >= visibleItems.length) {
-                        return const Center(
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        );
-                      }
-
-                      final ItemEntity item = visibleItems[index];
-                      return RepaintBoundary(
-                        child: PosItemCard(
-                          item: item,
-                          baseUrl: baseUrl,
-                          cartQuantity: _cartQuantityForItem(cartEntries, item.id),
-                          onAddTap: () => _showAddToCartSheet(item),
-                        ),
+                  delegate: SliverChildBuilderDelegate((
+                    BuildContext context,
+                    int index,
+                  ) {
+                    if (index >= visibleItems.length) {
+                      return const Center(
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       );
-                    },
-                    childCount: itemCount,
-                  ),
+                    }
+
+                    final ItemEntity item = visibleItems[index];
+                    return RepaintBoundary(
+                      child: PosItemCard(
+                        item: item,
+                        baseUrl: baseUrl,
+                        cartQuantity: _cartQuantityForItem(
+                          cartEntries,
+                          item.id,
+                        ),
+                        onAddTap: () => _showAddToCartSheet(item),
+                      ),
+                    );
+                  }, childCount: itemCount),
                 ),
               ),
             ],
@@ -1182,10 +1289,7 @@ class _PosCatalogRefreshBanner extends StatelessWidget {
               ),
             ),
           ),
-          TextButton(
-            onPressed: onRefreshTap,
-            child: Text(l10n.refreshLabel),
-          ),
+          TextButton(onPressed: onRefreshTap, child: Text(l10n.refreshLabel)),
           IconButton(
             onPressed: onDismissTap,
             tooltip: l10n.dismissLabel,

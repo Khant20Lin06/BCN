@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:erpnext_mobile/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,17 +67,17 @@ class _FakeAuthRepository implements AuthRepository {
 }
 
 class _TestAuthController extends AuthController {
-  _TestAuthController({
-    required super.ref,
-    required this.seededSession,
-  }) : super(
-         loginUseCase: LoginUseCase(_FakeAuthRepository(seededSession)),
-         getSessionUseCase: GetSessionUseCase(_FakeAuthRepository(seededSession)),
-         logoutUseCase: LogoutUseCase(_FakeAuthRepository(seededSession)),
-         requestPasswordResetUseCase: RequestPasswordResetUseCase(
-           _FakeAuthRepository(seededSession),
-         ),
-       ) {
+  _TestAuthController({required super.ref, required this.seededSession})
+    : super(
+        loginUseCase: LoginUseCase(_FakeAuthRepository(seededSession)),
+        getSessionUseCase: GetSessionUseCase(
+          _FakeAuthRepository(seededSession),
+        ),
+        logoutUseCase: LogoutUseCase(_FakeAuthRepository(seededSession)),
+        requestPasswordResetUseCase: RequestPasswordResetUseCase(
+          _FakeAuthRepository(seededSession),
+        ),
+      ) {
     state = seededSession == null
         ? const AuthState(status: AuthStatus.unauthenticated)
         : AuthState(status: AuthStatus.authenticated, session: seededSession);
@@ -124,7 +124,8 @@ class _TestSalesInvoicesController extends SalesInvoicesController {
       hasExpiryDate: false,
     ),
     this.itemRatesByUom = const <String, double>{'nos': 3500},
-    this.stockValidationResult = const SalesInvoiceStockValidationResult.valid(),
+    this.stockValidationResult =
+        const SalesInvoiceStockValidationResult.valid(),
   }) : super(_MockFrappeApiClient(), logger: Talker());
 
   final SalesInvoiceEntity invoice;
@@ -220,8 +221,7 @@ class _TestSalesInvoicesController extends SalesInvoicesController {
     String? postingDate,
   }) async {
     return <String, Map<String, double>>{
-      for (final String code in itemCodes)
-        code.trim(): itemRatesByUom,
+      for (final String code in itemCodes) code.trim(): itemRatesByUom,
     };
   }
 
@@ -266,6 +266,7 @@ class _TestSalesInvoicesController extends SalesInvoicesController {
     required String postingDate,
     required String currency,
     required String priceList,
+    String? campaign,
     String? sourceWarehouse,
     required bool updateStock,
     required bool isPos,
@@ -390,10 +391,11 @@ void main() {
     testWidgets('shows inline customer required validation before submit', (
       WidgetTester tester,
     ) async {
-      final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
-        invoice: buildInvoice(customer: ''),
-        customerOptions: const <SalesInvoiceCustomerOption>[],
-      );
+      final _TestSalesInvoicesController controller =
+          _TestSalesInvoicesController(
+            invoice: buildInvoice(customer: ''),
+            customerOptions: const <SalesInvoiceCustomerOption>[],
+          );
 
       await pumpForm(tester, salesController: controller);
       await tester.tap(saveButton());
@@ -407,16 +409,19 @@ void main() {
     testWidgets('blocks save when a batch-managed line has no batch number', (
       WidgetTester tester,
     ) async {
-      final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
-        invoice: buildInvoice(),
-        itemMeta: const ItemTransactionMeta(
-          itemCode: 'ITEM-001',
-          uomRows: <ItemUomRow>[ItemUomRow(uom: 'Nos', conversionFactor: 1)],
-          hasBatchNo: true,
-          hasSerialNo: false,
-          hasExpiryDate: false,
-        ),
-      );
+      final _TestSalesInvoicesController controller =
+          _TestSalesInvoicesController(
+            invoice: buildInvoice(),
+            itemMeta: const ItemTransactionMeta(
+              itemCode: 'ITEM-001',
+              uomRows: <ItemUomRow>[
+                ItemUomRow(uom: 'Nos', conversionFactor: 1),
+              ],
+              hasBatchNo: true,
+              hasSerialNo: false,
+              hasExpiryDate: false,
+            ),
+          );
 
       await pumpForm(tester, salesController: controller);
       await tester.tap(saveButton());
@@ -427,35 +432,39 @@ void main() {
       expect(controller.stockValidationCalls, 0);
     });
 
-    testWidgets('requires mode of payment for POS invoices before stock check', (
-      WidgetTester tester,
-    ) async {
-      final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
-        invoice: buildInvoice(isPos: true, paymentMode: ''),
-        modeOfPaymentOptions: const <String>[],
-      );
+    testWidgets(
+      'requires mode of payment for POS invoices before stock check',
+      (WidgetTester tester) async {
+        final _TestSalesInvoicesController controller =
+            _TestSalesInvoicesController(
+              invoice: buildInvoice(isPos: true, paymentMode: ''),
+              modeOfPaymentOptions: const <String>[],
+            );
 
-      await pumpForm(tester, salesController: controller);
-      await tester.tap(saveButton());
-      await tester.pumpAndSettle();
+        await pumpForm(tester, salesController: controller);
+        await tester.tap(saveButton());
+        await tester.pumpAndSettle();
 
-      expect(
-        find.text('Mode of Payment is required for POS invoices.'),
-        findsOneWidget,
-      );
-      expect(controller.updateCalls, 0);
-      expect(controller.stockValidationCalls, 0);
-    });
+        expect(
+          find.text('Mode of Payment is required for POS invoices.'),
+          findsOneWidget,
+        );
+        expect(controller.updateCalls, 0);
+        expect(controller.stockValidationCalls, 0);
+      },
+    );
 
     testWidgets('shows stock validation message and skips update submit', (
       WidgetTester tester,
     ) async {
-      final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
-        invoice: buildInvoice(isPos: false),
-        stockValidationResult: const SalesInvoiceStockValidationResult.invalid(
-          'Insufficient stock for Wireless Mouse.',
-        ),
-      );
+      final _TestSalesInvoicesController controller =
+          _TestSalesInvoicesController(
+            invoice: buildInvoice(isPos: false),
+            stockValidationResult:
+                const SalesInvoiceStockValidationResult.invalid(
+                  'Insufficient stock for Wireless Mouse.',
+                ),
+          );
 
       await pumpForm(tester, salesController: controller);
       await tester.tap(saveButton());
@@ -472,9 +481,8 @@ void main() {
     testWidgets('rejects zero qty before stock validation and update', (
       WidgetTester tester,
     ) async {
-      final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
-        invoice: buildInvoice(),
-      );
+      final _TestSalesInvoicesController controller =
+          _TestSalesInvoicesController(invoice: buildInvoice());
 
       await pumpForm(tester, salesController: controller);
       await tester.enterText(
@@ -496,9 +504,8 @@ void main() {
     testWidgets('qty plus and minus buttons update the line total', (
       WidgetTester tester,
     ) async {
-      final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
-        invoice: buildInvoice(),
-      );
+      final _TestSalesInvoicesController controller =
+          _TestSalesInvoicesController(invoice: buildInvoice());
 
       await pumpForm(tester, salesController: controller);
 
@@ -509,9 +516,7 @@ void main() {
       );
       await tester.ensureVisible(incrementButton);
       await tester.pumpAndSettle();
-      await tester.tap(
-        incrementButton,
-      );
+      await tester.tap(incrementButton);
       await tester.pumpAndSettle();
 
       expect(find.text('Total 7,000.00'), findsOneWidget);
@@ -521,9 +526,7 @@ void main() {
       );
       await tester.ensureVisible(decrementButton);
       await tester.pumpAndSettle();
-      await tester.tap(
-        decrementButton,
-      );
+      await tester.tap(decrementButton);
       await tester.pumpAndSettle();
 
       expect(find.text('Total 3,500.00'), findsOneWidget);
@@ -532,32 +535,25 @@ void main() {
     testWidgets('changing UOM uses an explicit item price for that UOM', (
       WidgetTester tester,
     ) async {
-      final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
-        invoice: buildInvoice(),
-        itemMeta: const ItemTransactionMeta(
-          itemCode: 'ITEM-001',
-          uomRows: <ItemUomRow>[
-            ItemUomRow(uom: 'Nos', conversionFactor: 1),
-            ItemUomRow(uom: 'Box', conversionFactor: 12),
-          ],
-          hasBatchNo: false,
-          hasSerialNo: false,
-          hasExpiryDate: false,
-        ),
-        itemRatesByUom: const <String, double>{
-          'nos': 3500,
-          'box': 40000,
-        },
-      );
+      final _TestSalesInvoicesController controller =
+          _TestSalesInvoicesController(
+            invoice: buildInvoice(),
+            itemMeta: const ItemTransactionMeta(
+              itemCode: 'ITEM-001',
+              uomRows: <ItemUomRow>[
+                ItemUomRow(uom: 'Nos', conversionFactor: 1),
+                ItemUomRow(uom: 'Box', conversionFactor: 12),
+              ],
+              hasBatchNo: false,
+              hasSerialNo: false,
+              hasExpiryDate: false,
+            ),
+            itemRatesByUom: const <String, double>{'nos': 3500, 'box': 40000},
+          );
 
       await pumpForm(tester, salesController: controller);
 
-      await selectUom(
-        tester,
-        currentUom: 'Nos',
-        uomCount: 2,
-        nextUom: 'Box',
-      );
+      await selectUom(tester, currentUom: 'Nos', uomCount: 2, nextUom: 'Box');
 
       expect(find.text('Total 40,000.00'), findsOneWidget);
     });
@@ -565,29 +561,25 @@ void main() {
     testWidgets(
       'changing UOM derives the price from conversion factor when no explicit UOM rate exists',
       (WidgetTester tester) async {
-        final _TestSalesInvoicesController controller = _TestSalesInvoicesController(
-          invoice: buildInvoice(),
-          itemMeta: const ItemTransactionMeta(
-            itemCode: 'ITEM-001',
-            uomRows: <ItemUomRow>[
-              ItemUomRow(uom: 'Nos', conversionFactor: 1),
-              ItemUomRow(uom: 'Box', conversionFactor: 12),
-            ],
-            hasBatchNo: false,
-            hasSerialNo: false,
-            hasExpiryDate: false,
-          ),
-          itemRatesByUom: const <String, double>{'nos': 3500},
-        );
+        final _TestSalesInvoicesController controller =
+            _TestSalesInvoicesController(
+              invoice: buildInvoice(),
+              itemMeta: const ItemTransactionMeta(
+                itemCode: 'ITEM-001',
+                uomRows: <ItemUomRow>[
+                  ItemUomRow(uom: 'Nos', conversionFactor: 1),
+                  ItemUomRow(uom: 'Box', conversionFactor: 12),
+                ],
+                hasBatchNo: false,
+                hasSerialNo: false,
+                hasExpiryDate: false,
+              ),
+              itemRatesByUom: const <String, double>{'nos': 3500},
+            );
 
         await pumpForm(tester, salesController: controller);
 
-        await selectUom(
-          tester,
-          currentUom: 'Nos',
-          uomCount: 2,
-          nextUom: 'Box',
-        );
+        await selectUom(tester, currentUom: 'Nos', uomCount: 2, nextUom: 'Box');
 
         expect(find.text('Total 42,000.00'), findsOneWidget);
       },

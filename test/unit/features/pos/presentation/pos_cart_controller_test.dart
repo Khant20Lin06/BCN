@@ -71,52 +71,87 @@ void main() {
       expect(persisted.single.price, 3500);
     });
 
-    test('addFromDraft merges qty when the draft matches an existing line', () async {
-      await createControllers();
+    test(
+      'addFromDraft merges qty when the draft matches an existing line',
+      () async {
+        await createControllers();
 
-      await cartController.addFromDraft(
-        buildTestItem(),
-        buildPosCartDraft(qty: 2),
-      );
-      await cartController.addFromDraft(
-        buildTestItem(),
-        buildPosCartDraft(qty: 3),
-      );
+        await cartController.addFromDraft(
+          buildTestItem(),
+          buildPosCartDraft(qty: 2),
+        );
+        await cartController.addFromDraft(
+          buildTestItem(),
+          buildPosCartDraft(qty: 3),
+        );
 
-      expect(cartController.state, hasLength(1));
-      expect(cartController.state.single.qty, 5);
+        expect(cartController.state, hasLength(1));
+        expect(cartController.state.single.qty, 5);
 
-      final List<PosCartEntry> persisted = await dataSource.loadOpenCartEntries(
-        userKey: testPosUserKey,
-      );
-      expect(persisted, hasLength(1));
-      expect(persisted.single.qty, 5);
-    });
+        final List<PosCartEntry> persisted = await dataSource
+            .loadOpenCartEntries(userKey: testPosUserKey);
+        expect(persisted, hasLength(1));
+        expect(persisted.single.qty, 5);
+      },
+    );
 
-    test('addFromDraft keeps separate lines when batch, serial, expiry, or price differ', () async {
-      await createControllers();
-      final item = buildTestItem(hasSerialNo: true);
+    test(
+      'addFromDraft merges a base-rate draft into its discounted line',
+      () async {
+        await createControllers();
+        await cartController.addFromDraft(
+          buildTestItem(),
+          buildPosCartDraft(qty: 2, price: 3500),
+        );
+        final PosCartEntry discounted = cartController.state.single.copyWith(
+          price: 3430,
+          originalPrice: 3500,
+          discountPercentage: 2,
+        );
+        await cartController.replaceEntries(<PosCartEntry>[discounted]);
 
-      await cartController.addFromDraft(item, buildPosCartDraft());
-      await cartController.addFromDraft(
-        item,
-        buildPosCartDraft(batchNo: 'BATCH-002'),
-      );
-      await cartController.addFromDraft(
-        item,
-        buildPosCartDraft(serialNo: 'SERIAL-001'),
-      );
-      await cartController.addFromDraft(
-        item,
-        buildPosCartDraft(expiryDate: '2029-01-01'),
-      );
-      await cartController.addFromDraft(
-        item,
-        buildPosCartDraft(price: 4200),
-      );
+        await cartController.addFromDraft(
+          buildTestItem(),
+          buildPosCartDraft(qty: 3, price: 3500),
+        );
 
-      expect(cartController.state, hasLength(5));
-    });
+        expect(cartController.state, hasLength(1));
+        expect(cartController.state.single.qty, 5);
+        expect(cartController.state.single.price, 3430);
+        expect(cartController.state.single.originalPrice, 3500);
+
+        final List<PosCartEntry> persisted = await dataSource
+            .loadOpenCartEntries(userKey: testPosUserKey);
+        expect(persisted, hasLength(1));
+        expect(persisted.single.qty, 5);
+        expect(persisted.single.price, 3500);
+      },
+    );
+
+    test(
+      'addFromDraft keeps separate lines when batch, serial, expiry, or price differ',
+      () async {
+        await createControllers();
+        final item = buildTestItem(hasSerialNo: true);
+
+        await cartController.addFromDraft(item, buildPosCartDraft());
+        await cartController.addFromDraft(
+          item,
+          buildPosCartDraft(batchNo: 'BATCH-002'),
+        );
+        await cartController.addFromDraft(
+          item,
+          buildPosCartDraft(serialNo: 'SERIAL-001'),
+        );
+        await cartController.addFromDraft(
+          item,
+          buildPosCartDraft(expiryDate: '2029-01-01'),
+        );
+        await cartController.addFromDraft(item, buildPosCartDraft(price: 4200));
+
+        expect(cartController.state, hasLength(5));
+      },
+    );
 
     test('changeQty updates persisted qty on positive delta', () async {
       await createControllers();
@@ -136,22 +171,25 @@ void main() {
       expect(persisted.single.qty, 3);
     });
 
-    test('changeQty deletes the line when quantity reaches zero or below', () async {
-      await createControllers();
-      await cartController.addFromDraft(
-        buildTestItem(),
-        buildPosCartDraft(qty: 1),
-      );
+    test(
+      'changeQty deletes the line when quantity reaches zero or below',
+      () async {
+        await createControllers();
+        await cartController.addFromDraft(
+          buildTestItem(),
+          buildPosCartDraft(qty: 1),
+        );
 
-      final String entryId = cartController.state.single.id;
-      await cartController.changeQty(entryId, -1);
+        final String entryId = cartController.state.single.id;
+        await cartController.changeQty(entryId, -1);
 
-      expect(cartController.state, isEmpty);
-      expect(
-        await dataSource.loadOpenCartEntries(userKey: testPosUserKey),
-        isEmpty,
-      );
-    });
+        expect(cartController.state, isEmpty);
+        expect(
+          await dataSource.loadOpenCartEntries(userKey: testPosUserKey),
+          isEmpty,
+        );
+      },
+    );
 
     test('clear removes both in-memory state and persisted lines', () async {
       await createControllers();
@@ -195,61 +233,81 @@ void main() {
       expect(persisted.single.id, entryIdToKeep);
     });
 
-    test('cart mutations reset pending submit state through checkout draft controller', () async {
-      await createControllers();
-      await checkoutDraftController.markSubmitFailed('ACC-SINV-2026-0001');
+    test(
+      'cart mutations reset pending submit state through checkout draft controller',
+      () async {
+        await createControllers();
+        await checkoutDraftController.markSubmitFailed('ACC-SINV-2026-0001');
 
-      expect(checkoutDraftController.state.status, PosCheckoutStatus.submitFailed);
-      expect(checkoutDraftController.state.serverInvoiceId, 'ACC-SINV-2026-0001');
+        expect(
+          checkoutDraftController.state.status,
+          PosCheckoutStatus.submitFailed,
+        );
+        expect(
+          checkoutDraftController.state.serverInvoiceId,
+          'ACC-SINV-2026-0001',
+        );
 
-      await cartController.addFromDraft(
-        buildTestItem(),
-        buildPosCartDraft(qty: 1),
-      );
+        await cartController.addFromDraft(
+          buildTestItem(),
+          buildPosCartDraft(qty: 1),
+        );
 
-      expect(checkoutDraftController.state.status, PosCheckoutStatus.open);
-      expect(checkoutDraftController.state.serverInvoiceId, isEmpty);
+        expect(checkoutDraftController.state.status, PosCheckoutStatus.open);
+        expect(checkoutDraftController.state.serverInvoiceId, isEmpty);
 
-      await checkoutDraftController.markCreatedNotSubmitted('ACC-SINV-2026-0002');
-      await cartController.changeQty(cartController.state.single.id, 1);
+        await checkoutDraftController.markCreatedNotSubmitted(
+          'ACC-SINV-2026-0002',
+        );
+        await cartController.changeQty(cartController.state.single.id, 1);
 
-      expect(checkoutDraftController.state.status, PosCheckoutStatus.open);
-      expect(checkoutDraftController.state.serverInvoiceId, isEmpty);
-    });
+        expect(checkoutDraftController.state.status, PosCheckoutStatus.open);
+        expect(checkoutDraftController.state.serverInvoiceId, isEmpty);
+      },
+    );
 
-    test('cart mutations preserve return mode metadata while return cart is open', () async {
-      await createControllers();
-      await checkoutDraftController.beginReturnMode(
-        returnAgainstInvoiceId: 'ACC-SINV-2026-0042',
-        customer: 'Walk In',
-        warehouse: 'Stores - BT',
-        priceList: 'Standard Selling',
-        date: '2026-04-07',
-      );
-      await cartController.addFromDraft(
-        buildTestItem(hasBatchNo: false),
-        buildPosCartDraft(batchNo: '', expiryDate: ''),
-      );
+    test(
+      'cart mutations preserve return mode metadata while return cart is open',
+      () async {
+        await createControllers();
+        await checkoutDraftController.beginReturnMode(
+          returnAgainstInvoiceId: 'ACC-SINV-2026-0042',
+          customer: 'Walk In',
+          warehouse: 'Stores - BT',
+          priceList: 'Standard Selling',
+          date: '2026-04-07',
+        );
+        await cartController.addFromDraft(
+          buildTestItem(hasBatchNo: false),
+          buildPosCartDraft(batchNo: '', expiryDate: ''),
+        );
 
-      expect(checkoutDraftController.state.status, PosCheckoutStatus.returnOpen);
-      expect(
-        checkoutDraftController.state.returnAgainstInvoiceId,
-        'ACC-SINV-2026-0042',
-      );
+        expect(
+          checkoutDraftController.state.status,
+          PosCheckoutStatus.returnOpen,
+        );
+        expect(
+          checkoutDraftController.state.returnAgainstInvoiceId,
+          'ACC-SINV-2026-0042',
+        );
 
-      await cartController.changeQty(cartController.state.single.id, 1);
+        await cartController.changeQty(cartController.state.single.id, 1);
 
-      expect(checkoutDraftController.state.status, PosCheckoutStatus.returnOpen);
-      expect(
-        checkoutDraftController.state.returnAgainstInvoiceId,
-        'ACC-SINV-2026-0042',
-      );
+        expect(
+          checkoutDraftController.state.status,
+          PosCheckoutStatus.returnOpen,
+        );
+        expect(
+          checkoutDraftController.state.returnAgainstInvoiceId,
+          'ACC-SINV-2026-0042',
+        );
 
-      final PosCheckoutDraft persisted = await dataSource.loadOpenCartDraft(
-        userKey: testPosUserKey,
-      );
-      expect(persisted.status, PosCheckoutStatus.returnOpen);
-      expect(persisted.returnAgainstInvoiceId, 'ACC-SINV-2026-0042');
-    });
+        final PosCheckoutDraft persisted = await dataSource.loadOpenCartDraft(
+          userKey: testPosUserKey,
+        );
+        expect(persisted.status, PosCheckoutStatus.returnOpen);
+        expect(persisted.returnAgainstInvoiceId, 'ACC-SINV-2026-0042');
+      },
+    );
   });
 }

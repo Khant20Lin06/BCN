@@ -185,6 +185,9 @@ class _TestPosCatalogController extends PosCatalogController {
         apiClient: _MockFrappeApiClient(),
         repository: _MockPosCatalogRepository(),
         getItemGroupsUseCase: _MockGetItemGroupsUseCase(),
+        posProfilesController:
+            PosProfilesController(_MockFrappeApiClient()),
+        username: '',
       ) {
     state = _seedState();
   }
@@ -316,6 +319,7 @@ class _TestSalesInvoicesController extends SalesInvoicesController {
   Future<Map<String, Map<String, double>>> fetchItemRateMap({
     required String priceList,
     required Iterable<String> itemCodes,
+    String? postingDate,
   }) async {
     return <String, Map<String, double>>{
       for (final String code in itemCodes)
